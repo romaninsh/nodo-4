@@ -1,0 +1,43 @@
+# Assignee rows: everyone on a to-do sees its assignees; each moves only their own card,
+# and nobody adds themselves (or others) to someone else's to-do.
+# Rows: 37 = Mitchell on 67; 44 = Mitchell on shared 73; 45 = Marc on shared 73.
+app: todo
+table: todo_user
+cases:
+  - name: Marc sees Mitchell's row on their shared to-do
+    as: users.demo
+    record: { id: 44 }
+    read: { visible: true }
+
+  - name: Marc can't see the rows of Mitchell's own to-do
+    as: users.demo
+    record: { id: 37 }
+    read: { visible: false }
+
+  - name: Marc moves his own card on the shared to-do
+    as: users.demo
+    record: { id: 45 }
+    patch: { stage_id: 15 }
+    expect: { allowed: true, then: { visible: true } }
+
+  - name: Marc can't move Mitchell's card on the shared to-do
+    as: users.demo
+    record: { id: 44 }
+    patch: { stage_id: 14 }
+    expect: refused
+
+  - name: Marc can't add himself to Mitchell's to-do
+    as: users.demo
+    insert: { task_id: 67, user_id: 5, stage_id: 14 }
+    expect: refused
+
+  - name: Marc can't add Mitchell to a to-do
+    as: users.demo
+    insert: { task_id: 69, user_id: 2, stage_id: 5 }
+    expect: refused
+
+  - name: Marc can't take Mitchell off the shared to-do
+    as: users.demo
+    record: { id: 44 }
+    delete: true
+    expect: refused

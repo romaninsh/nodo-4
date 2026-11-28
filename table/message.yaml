@@ -1,0 +1,108 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# mail_message: the chatter (we write project.task messages only).
+datasource: odoo
+table: mail_message
+title: Message
+deny: { actions: [delete_all] }
+columns:
+  - { name: id, type: int, flags: [id, auto] }
+  - { name: model, type: string }
+  - { name: res_id, type: int, label: Record }
+  - { name: message_type, type: string, flags: [mandatory] }
+  - { name: subtype_id, type: int, label: Subtype, references: subtype }
+  - { name: author_id, type: int, label: Author, references: partner }
+  # Chunk 03, the chatter (notes/message-list.md): read-only, computed on read.
+  - { name: author_name, type: string, label: Author name, expr: 'table.ref("partner").field("name")' }
+  - { name: subtype_label, type: string, label: Kind, expr: 'table.ref("subtype").field("description")' }
+  - { name: edited, type: bool, expr: 'sql::expr("COALESCE(body LIKE ''%o-mail-Message-edited%'', false)")' }
+  - { name: attachment_ids, type: json, label: Files, expr: 'table.ref("files").order_by("attachment_id").join_json("attachment_id")' }
+  # Set by pin_message / unpin_message only, without touching write_date (Odoo's raw SQL).
+  - { name: pinned_at, type: timestamp, label: Pinned }
+  # The follower invite sets it (add_followers).
+  - { name: reply_to_force_new, type: bool }
+  - { name: email_from, type: string }
+  - { name: reply_to, type: string }
+  - { name: subject, type: string, flags: [title] }
+  - { name: body, type: string }
+  - { name: is_internal, type: bool }
+  - { name: email_layout_xmlid, type: string }
+  - { name: email_add_signature, type: bool }
+  - { name: record_company_id, type: int }
+  - { name: message_id, type: string }
+  - { name: parent_id, type: int }
+  # Set on an activity's done message (chunk 04): the type whose icon it shows.
+  - { name: mail_activity_type_id, type: int }
+  - { name: date, type: timestamp }
+  - { name: create_uid, type: int }
+  - { name: write_uid, type: int }
+  - { name: create_date, type: timestamp }
+  - { name: write_date, type: timestamp }
+references:
+  files: { table: message_attachment, kind: has_many, foreign_key: message_id }
+  reactions: { table: reaction, kind: has_many, foreign_key: message_id }
+  recipients: { table: message_partner, kind: has_many, foreign_key: mail_message_id }
+postgres:
+  # author_name, subtype_label and attachment_ids read these tables.
+  listen: [mail_message, message_attachment_rel, res_partner]
+invariants:
+  res_id:
+    script: |
+      // Chunk 05 (Q-S1): an assignee, or a follower of the to-do (read by its link; never on the board).
+      table.with_condition(sql::expr(
+        "model = 'project.task' AND res_id::integer IN (SELECT r.task_id FROM project_task_user_rel r WHERE r.user_id = {} UNION SELECT f.res_id FROM mail_followers f JOIN res_users fu ON fu.partner_id = f.partner_id JOIN project_task ft ON ft.id = f.res_id WHERE f.res_model = 'project.task' AND fu.id = {} AND ft.project_id IS NULL AND ft.parent_id IS NULL)",
+        [session.uid, session.uid]));
+      table.before_insert(|record| throw "Messages are written by the board's actions only");
+      table.before_update(|record| throw "Messages are written by the board's actions only");
+      table.before_delete(|id| throw "Messages are written by the board's actions only");
+    exceptions:
+      # The chatter (chunk 03): bodies check "I am an assignee" and that the row is this to-do's.
+      - { type: action, name: post_message, when: 'session.uid != ()' }
+      - { type: action, name: edit_message, when: 'session.uid != ()' }
+      - { type: action, name: delete_message, when: 'session.uid != ()' }
+      - { type: action, name: pin_message, when: 'session.uid != ()' }
+      - { type: action, name: unpin_message, when: 'session.uid != ()' }
+      - { type: action, name: react, when: 'session.uid != ()' }
+      - { type: action, name: toggle_bookmark, when: 'session.uid != ()' }
+      - { type: action, name: mark_read, when: 'session.uid != ()' }
+      - { type: action, name: mark_unread, when: 'session.uid != ()' }
+      - { type: action, name: add_followers, when: 'session.uid != ()' }
+      - { type: action, name: quick_add, when: 'session.uid != ()' }
+      - { type: action, name: duplicate, when: 'session.uid != ()' }
+      - { type: action, name: delete_todo, when: 'session.uid != ()' }
+      - { type: action, name: save_todo, when: 'session.uid != ()' }
+      - { type: action, name: create_todo, when: 'session.uid != ()' }
+      - { type: action, name: toggle_done, when: 'session.uid != ()' }
+      - { type: action, name: set_priority, when: 'session.uid != ()' }
+      - { type: action, name: rename, when: 'session.uid != ()' }
+      - { type: action, name: set_deadline, when: 'session.uid != ()' }
+      - { type: action, name: multi_edit, when: 'session.uid != ()' }
+      # Chunk 04, activities: bodies check "I am an assignee" and that the activity is this to-do's.
+      - { type: action, name: schedule_activity, when: 'session.uid != ()' }
+      - { type: action, name: edit_activity, when: 'session.uid != ()' }
+      - { type: action, name: mark_activity_done, when: 'session.uid != ()' }
+      - { type: action, name: create_todo_from_anywhere, when: 'session.uid != ()' }
+hook:
+  normalise: |
+    // Audit columns; an insert that names them (backfill_created) keeps its own.
+    if op == "insert" {
+      if session != () && session.uid != () {
+        if record.create_uid == () { record.create_uid = session.uid; }
+        if record.write_uid == () { record.write_uid = session.uid; }
+      }
+      if record.create_date == () { record.create_date = now(); }
+      if record.write_date == () { record.write_date = now(); }
+    } else {
+      // A pin or unpin changes only pinned_at and keeps write_date / write_uid, as Odoo's
+      // set_message_pin (plain SQL) does.
+      let pin_only = stored != () && record.pinned_at != stored.pinned_at;
+      if pin_only {
+        for k in record.keys() {
+          if k != "pinned_at" && k != "write_date" && k != "write_uid" && record[k] != stored[k] { pin_only = false; }
+        }
+      }
+      if !pin_only {
+        if session != () && session.uid != () { record.write_uid = session.uid; }
+        record.write_date = now();
+      }
+    }
+    record

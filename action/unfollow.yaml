@@ -1,0 +1,29 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Stop following this to-do: my follower row and its subtype rows go (Odoo's cascade, done
+# explicitly). Spec: agents/chunks/03-chatter/notes/followers.md.
+# atomic: the subtype rows and the follower go together.
+kind: script
+label: Unfollow
+# Runs on `todo_detail` (chunk 05, Q-S1): the one record both assignees and followers read.
+table: todo_detail
+atomic: true
+body: |
+  let me = session.uid;
+  if me == () { fail("Sign in first"); }
+  let tid = parse_int(`${row.id}`);
+  // Q-S1 (chunk 05): an assignee, or a follower who opened the to-do by its link.
+  if table("todo_user").where("task_id", tid).where("user_id", me).count() == 0 {
+    let mp = table("person").get(me);
+    if mp == () || table("follower").where("res_model", "project.task").where("res_id", tid).where("partner_id", mp.partner_id).count() == 0 { fail("You are not on this to-do"); }
+  }
+  let t = table("todo").get(tid);
+  if t == () { fail("You are not on this to-do"); }
+  if t.project_id != () || t.parent_id != () { fail("Only to-dos can be changed here, not project tasks"); }
+  let author = table("person").get(me);
+  let n = 0;
+  for f in table("follower").where("res_model", "project.task").where("res_id", tid).where("partner_id", author.partner_id).list() {
+    for s in table("follower_subtype").where("mail_followers_id", f.id).list() { table("follower_subtype").delete(s.id); }
+    table("follower").delete(f.id);
+    n += 1;
+  }
+  #{ removed: n }

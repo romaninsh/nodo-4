@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Personal stages
+body:
+  - kind: binder
+    name: personal_stages
+    observe: personal_stage
+    params:
+      columns: [label, user_id, sequence, fold]

@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Pin a message of this to-do (any assignee, any message, as Odoo lets anyone who can write
+# the to-do). Only pinned_at changes: the message's normalise hook keeps write_date, as
+# Odoo's plain-SQL set_message_pin does. No message is posted.
+# Spec: agents/chunks/03-chatter/notes/send-and-log.md.
+kind: script
+label: Pin
+table: todo
+params:
+  message_id: { type: int }
+body: |
+  import "odoo_mail" as m;
+  let me = session.uid;
+  if me == () { fail("Sign in first"); }
+  let tid = parse_int(`${row.id}`);
+  if table("todo_user").where("task_id", tid).where("user_id", me).count() == 0 { fail("You are not on this to-do"); }
+  let t = table("todo").get(tid);
+  if t == () { fail("You are not on this to-do"); }
+  if t.project_id != () || t.parent_id != () { fail("Only to-dos can be changed here, not project tasks"); }
+  let msg = table("message").get(args.message_id);
+  if msg == () || msg.model != "project.task" || parse_int(`${msg.res_id}`) != tid { fail("That message isn't on this to-do"); }
+  if msg.pinned_at == () { table("message").patch(msg.id, #{ pinned_at: m::seconds(now()) }); }
+  #{ id: msg.id }

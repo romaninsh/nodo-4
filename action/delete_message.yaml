@@ -1,0 +1,48 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Delete my own message or note, as Odoo does: the row stays with only the "edited" marker
+# as its body and no subject (Odoo: "This message has been removed"), its files are removed (their bytes stay on Odoo's
+# disk, Q-C7); recipients and notifications stay. Only the author, administrators included
+# (Q-C6). Spec: agents/chunks/03-chatter/notes/send-and-log.md, attachments.md.
+# atomic: the body and the file removals land together.
+kind: script
+label: Delete message
+table: todo
+atomic: true
+params:
+  message_id: { type: int }
+body: |
+  import "odoo_mail" as m;
+  let me = session.uid;
+  if me == () { fail("Sign in first"); }
+  let tid = parse_int(`${row.id}`);
+  if table("todo_user").where("task_id", tid).where("user_id", me).count() == 0 { fail("You are not on this to-do"); }
+  let t = table("todo").get(tid);
+  if t == () { fail("You are not on this to-do"); }
+  if t.project_id != () || t.parent_id != () { fail("Only to-dos can be changed here, not project tasks"); }
+  let author = table("person").get(me);
+
+  let msg = table("message").get(args.message_id);
+  if msg == () || msg.model != "project.task" || parse_int(`${msg.res_id}`) != tid { fail("That message isn't on this to-do"); }
+  if msg.message_type != "comment" { fail("Only messages and notes can be deleted"); }
+  if msg.author_id == () || parse_int(`${msg.author_id}`) != author.partner_id { fail("You can only delete your own messages"); }
+
+  let mid = msg.id;
+  // Odoo's delete also clears the subject; with it left, Odoo shows an empty "(edited)" message
+  // instead of "This message has been removed" (compared with Odoo's own delete of 5177).
+  table("message").patch(mid, #{ body: m::edited_span(now()), subject: () });
+  let files = [];
+  for l in table("message_attachment").where("message_id", mid).list() {
+    files.push(l.attachment_id);
+    table("message_attachment").delete(l.id);
+  }
+  for aid in files {
+    for l in table("message_attachment").where("attachment_id", aid).list() { table("message_attachment").delete(l.id); }
+    let a = table("attachment").get(aid);
+    if a != () {
+      if t.displayed_image_id != () && parse_int(`${t.displayed_image_id}`) == parse_int(`${aid}`) {
+        table("todo").patch(tid, #{ displayed_image_id: () });
+      }
+      table("attachment").delete(aid);
+    }
+  }
+  #{ id: mid }

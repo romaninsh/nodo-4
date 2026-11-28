@@ -1,0 +1,131 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Quick add a to-do in one of my columns, writing every row Odoo's own quick add writes.
+# Spec: agents/chunks/01-board/notes/create-side-effects.md, quick-add-keywords.md.
+# atomic: the to-do, its assignee rows (and any new default columns), tags, followers and
+# messages must land together, or Odoo shows a to-do without its chatter or a co-assignee
+# without a column.
+kind: script
+label: Add to-do
+atomic: true
+params:
+  name: { type: string }
+  stage_id: { type: int }
+  date_deadline: { type: string, required: false }
+  # The list's "Add a line" (list-view.md): the title is kept as typed (Odoo's list edits
+  # `name`, not the keyword-parsed `display_name`) and date_assign is stamped.
+  parse: { type: bool, required: false }
+  assign_date: { type: bool, required: false }
+body: |
+  import "quick_add" as q;
+  import "odoo_mail" as m;
+  import "board" as b;
+
+  let me = session.uid;
+  if me == () { fail("Sign in first"); }
+  let text = if args.name == () { "" } else { args.name };
+  let check = text;
+  check.trim();
+  if check == "" { fail("Give the to-do a title"); }
+
+  // The datasource rule is lifted in this action: check the column's owner here.
+  let stage = table("personal_stage").get(args.stage_id);
+  if stage == () || stage.user_id != me || stage.active == false { fail("That column is not one of yours"); }
+  let author = table("person").get(me);
+  let at = now();
+
+  // Keywords: users (colleagues only: active, internal, To-do users; chunk 05), then tags.
+  let p = if args.parse == false { q::parse("") } else { q::parse(text) };
+  if args.parse == false { p.raw = text; }
+  let users = [];
+  let resolved = [];
+  let people = [];
+  for x in table("person").where("active", true).where("share", false).list() {
+    if m::colleague(x) { people.push(x); }
+  }
+  for w in p.user_words {
+    let lw = w.to_lower();
+    let found = [];
+    for x in people { if x.login == w { found.push(x); } }
+    if found.len() != 1 {
+      found = [];
+      for x in people {
+        let n = x["partner.name"];
+        if n != () && n.to_lower().contains(lw) { found.push(x); }
+      }
+    }
+    if found.len() == 1 {
+      let u = found[0];
+      let uid = parse_int(`${u.id}`);
+      resolved.push(w);
+      let dup = uid == me;
+      for x in users { if x.uid == uid { dup = true; } }
+      if !dup { u.uid = uid; users.push(u); }
+    }
+  }
+  let title = q::name(p, resolved);
+  if title == "" { fail("Give the to-do a title"); }
+
+  // 4. The to-do, with exactly Odoo's quick-add values (date_assign etc. stay NULL).
+  let task = b::new_todo_row(title, `${p.priority}`, at);
+  if args.assign_date == true { task.date_assign = m::seconds(at); }
+  if args.date_deadline != () && args.date_deadline != "" {
+    task.date_deadline = m::seconds(date(args.date_deadline));
+  }
+  let id = table("todo").insert(task);
+
+  // 5. Assignee rows: mine in the clicked column, then each co-assignee in their first column.
+  table("todo_user").insert(#{ task_id: id, user_id: me, stage_id: args.stage_id });
+  for u in users {
+    let first = ();
+    for s in table("personal_stage").where("user_id", u.uid).where("active", true).list() {
+      if first == () || s.sequence < first.sequence || (s.sequence == first.sequence && parse_int(`${s.id}`) < parse_int(`${first.id}`)) { first = s; }
+    }
+    let first_id = ();
+    if first == () {
+      for s in m::default_stages(u.uid, at) {
+        let sid = table("personal_stage").insert(s);
+        if first_id == () { first_id = sid; }
+      }
+    } else {
+      first_id = parse_int(`${first.id}`);
+    }
+    table("todo_user").insert(#{ task_id: id, user_id: u.uid, stage_id: first_id });
+  }
+
+  // 6. Tags: matched by exact case-insensitive name, else created (one per spelling group).
+  let seen = [];
+  for w in p.tag_words {
+    let lw = w.to_lower();
+    if seen.contains(lw) { continue; }
+    seen.push(lw);
+    let hit = ();
+    for t in table("tag").where("label", "like", w).list() {
+      if hit == () && t.label != () && t.label.to_lower() == lw { hit = t; }
+    }
+    let tag_id = if hit == () {
+      table("tag").insert(#{ label: w, color: random_int(1, 11) })
+    } else {
+      parse_int(`${hit.id}`)
+    };
+    table("todo_tag").insert(#{ project_task_id: id, project_tags_id: tag_id });
+  }
+
+  // 7. Followers: each co-assignee's partner, then mine (subtype 1, "Messages").
+  let partners = [];
+  for u in users { partners.push(u.partner_id); }
+  partners.push(author.partner_id);
+  for pid in partners {
+    if table("follower").where("res_model", "project.task").where("res_id", id).where("partner_id", pid).count() == 0 {
+      let fid = table("follower").insert(#{ res_model: "project.task", res_id: id, partner_id: pid });
+      table("follower_subtype").insert(#{ mail_followers_id: fid, mail_message_subtype_id: 1 });
+    }
+  }
+
+  // 8. "Task Created", then one assignment notice per co-assignee (Odoo's inbox only, Q1/Q2).
+  table("message").insert(m::created(id, author, at));
+  for u in users {
+    let mid = table("message").insert(m::assigned(id, title, u, author, at));
+    table("message_partner").insert(#{ mail_message_id: mid, res_partner_id: u.partner_id });
+    table("notification").insert(m::inbox_notification(mid, u, author));
+  }
+  #{ id: id }

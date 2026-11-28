@@ -1,0 +1,35 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Cancel an open activity: Odoo's Delete (unlink), immediate, no message. The answer carries
+# the deleted row (`restore`) for the toast's Undo, which calls restore_activity with it (Q-A6).
+# Spec: agents/chunks/04-activities/notes/schedule-edit-cancel.md.
+kind: script
+label: Cancel activity
+table: todo
+atomic: true
+params:
+  activity_id: { type: int, required: false }
+body: |
+  let me = session.uid;
+  if me == () { fail("Sign in first"); }
+  let tid = parse_int(`${row.id}`);
+  if table("todo_user").where("task_id", tid).where("user_id", me).count() == 0 { fail("You are not on this to-do"); }
+  let t = table("todo").get(tid);
+  if t == () { fail("You are not on this to-do"); }
+  if t.project_id != () || t.parent_id != () { fail("Only to-dos can be changed here, not project tasks"); }
+
+  let a = if args.activity_id == () { () } else { table("activity").get(args.activity_id) };
+  if a == () || a.res_model != "project.task" || `${a.res_id}` != `${tid}` { fail("That activity is not on this to-do"); }
+  if a.active == false { fail("This activity is already done"); }
+  let aid = parse_int(`${a.id}`);
+
+  // The row as stored, for Undo (stored columns only; ids as ints).
+  let restore = #{ id: aid };
+  for k in ["res_id", "activity_type_id", "user_id", "create_uid"] {
+    if a[k] != () { restore[k] = parse_int(`${a[k]}`); }
+  }
+  for k in ["res_name", "summary", "note", "date_deadline", "user_tz", "automated", "technical_usage", "phone", "create_date"] {
+    if a[k] != () { restore[k] = a[k]; }
+  }
+  // Its activity_attachment_rel rows go with it (ON DELETE CASCADE; none today: files are postponed).
+  table("activity").delete(aid);
+  #{ id: aid, restore: restore }

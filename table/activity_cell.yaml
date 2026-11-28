@@ -1,0 +1,55 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# The activity view's cells: one row per (to-do, activity type) with ongoing activities, on
+# to-dos I am on. state is that of the earliest deadline, "today" judged in each activity's own
+# time zone (as todo_activity), so the bar, the card and the cell agree. Lists are text,
+# ordered by deadline: summaries " · ", user_ids and activity_ids comma separated.
+# Spec: agents/chunks/04-activities/notes/activity-view.md, "Our design".
+datasource: odoo
+title: Activity cell
+columns:
+  - { name: id, type: string, flags: [id] }
+  - { name: task_id, type: int, label: To-do }
+  - { name: activity_type_id, type: int, label: Type }
+  - { name: state, type: string, enum: [overdue, today, planned] }
+  - { name: count_overdue, type: int }
+  - { name: count_today, type: int }
+  - { name: count_planned, type: int }
+  - { name: reporting_date, type: date, label: Earliest deadline }
+  - { name: summaries, type: string, flags: [title] }
+  - { name: user_ids, type: string }
+  - { name: activity_ids, type: string }
+invariants:
+  task_id:
+    script: |
+      table.with_condition(sql::expr(
+        "task_id::integer IN (SELECT r.task_id FROM project_task_user_rel r WHERE r.user_id = {})",
+        [session.uid]));
+postgres:
+  listen: [mail_activity]
+  rhai: |
+    // Each ongoing activity on a to-do with its state; urn = 1 on an assignee's first one per cell.
+    let acts = sql::select()
+        .from("mail_activity")
+        .expression(sql::expr("mail_activity.id").alias("aid"))
+        .expression(sql::expr("mail_activity.res_id").alias("res_id"))
+        .expression(sql::expr("mail_activity.activity_type_id").alias("type_id"))
+        .expression(sql::expr("mail_activity.date_deadline").alias("deadline"))
+        .expression(sql::expr("mail_activity.summary").alias("summary"))
+        .expression(sql::expr("mail_activity.user_id").alias("uid"))
+        .expression(sql::expr("CASE WHEN mail_activity.date_deadline < (now() AT TIME ZONE coalesce(mail_activity.user_tz, 'UTC'))::date THEN 'overdue' WHEN mail_activity.date_deadline = (now() AT TIME ZONE coalesce(mail_activity.user_tz, 'UTC'))::date THEN 'today' ELSE 'planned' END").alias("st"))
+        .expression(sql::expr("row_number() OVER (PARTITION BY mail_activity.res_id, mail_activity.activity_type_id, mail_activity.user_id ORDER BY mail_activity.date_deadline, mail_activity.id)").alias("urn"))
+        .where(sql::expr("mail_activity.res_model = 'project.task' AND mail_activity.active IS NOT FALSE AND mail_activity.res_id IN (SELECT t.id FROM project_task t WHERE t.project_id IS NULL AND t.parent_id IS NULL)"));
+    sql::select()
+        .from_as(acts, "x")
+        .expression(sql::expr("x.res_id::text || ':' || x.type_id::text").alias("id"))
+        .expression(sql::expr("x.res_id").alias("task_id"))
+        .expression(sql::expr("x.type_id").alias("activity_type_id"))
+        .expression(sql::expr("(array_agg(x.st ORDER BY x.deadline, x.aid))[1]").alias("state"))
+        .expression(sql::expr("(count(*) FILTER (WHERE x.st = 'overdue'))::int").alias("count_overdue"))
+        .expression(sql::expr("(count(*) FILTER (WHERE x.st = 'today'))::int").alias("count_today"))
+        .expression(sql::expr("(count(*) FILTER (WHERE x.st = 'planned'))::int").alias("count_planned"))
+        .expression(sql::expr("min(x.deadline)").alias("reporting_date"))
+        .expression(sql::expr("string_agg(nullif(x.summary, ''), ' · ' ORDER BY x.deadline, x.aid)").alias("summaries"))
+        .expression(sql::expr("string_agg(x.uid::text, ',' ORDER BY x.deadline, x.aid) FILTER (WHERE x.urn = 1)").alias("user_ids"))
+        .expression(sql::expr("string_agg(x.aid::text, ',' ORDER BY x.deadline, x.aid)").alias("activity_ids"))
+        .group_by(sql::expr("x.res_id, x.type_id"))

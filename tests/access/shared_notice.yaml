@@ -1,0 +1,24 @@
+# "New · shared by <name>" (chunk 05, Q-S2 A): my own inbox assignment notices on the to-dos
+# I am on; read-only. Notification 272 is Mitchell's notice for to-do 140 (Marc shared it).
+app: todo
+table: shared_notice
+cases:
+  - name: Mitchell reads his own assignment notice
+    as: users.admin
+    record: { id: 272 }
+    read: { visible: true }
+
+  - name: Marc can't read Mitchell's notice, though both are on 140
+    as: users.demo
+    record: { id: 272 }
+    read: { visible: false }
+
+  - name: Activity notices are not "shared with me" (Marc's Call on 140, notification 307)
+    as: users.demo
+    list: { count: 0, where: { mail_message_id: 5220 } }
+
+  - name: Nobody marks a notice read here
+    as: users.admin
+    record: { id: 272 }
+    patch: { is_read: false }
+    expect: refused

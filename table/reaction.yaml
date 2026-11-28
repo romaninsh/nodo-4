@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# mail_message_reaction: one emoji by one partner on one message (unique per message,
+# content, partner). Read on my to-dos' messages; written only by `react`.
+# Spec: agents/chunks/03-chatter/notes/send-and-log.md.
+datasource: odoo
+table: mail_message_reaction
+title: Reaction
+deny: { actions: [delete_all] }
+columns:
+  - { name: id, type: int, flags: [id, auto] }
+  - { name: message_id, type: int, label: Message, flags: [mandatory], references: message }
+  - { name: partner_id, type: int, label: Partner, references: partner }
+  - { name: content, type: string, label: Emoji, flags: [title, mandatory] }
+invariants:
+  message_id:
+    script: |
+      // Chunk 05 (Q-S1): an assignee, or a follower of the to-do (read by its link; never on the board).
+      table.with_condition(sql::expr(
+        "message_id::integer IN (SELECT m.id FROM mail_message m WHERE m.model = 'project.task' AND m.res_id IN (SELECT r.task_id FROM project_task_user_rel r WHERE r.user_id = {} UNION SELECT f.res_id FROM mail_followers f JOIN res_users fu ON fu.partner_id = f.partner_id JOIN project_task ft ON ft.id = f.res_id WHERE f.res_model = 'project.task' AND fu.id = {} AND ft.project_id IS NULL AND ft.parent_id IS NULL))",
+        [session.uid, session.uid]));
+      table.before_insert(|record| throw "Reactions are written by the chatter's actions only");
+      table.before_update(|record| throw "Reactions are written by the chatter's actions only");
+      table.before_delete(|id| throw "Reactions are written by the chatter's actions only");
+    exceptions:
+      - { type: action, name: react, when: 'session.uid != ()' }

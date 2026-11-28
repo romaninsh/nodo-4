@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Activities
+body:
+  - kind: binder
+    name: activities
+    observe: activity
+    params:
+      columns: [res_id, res_name, activity_type_id, summary, user_id, date_deadline, active, date_done, feedback]

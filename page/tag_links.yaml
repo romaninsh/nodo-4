@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Tag links
+body:
+  - kind: binder
+    name: tag_links
+    observe: todo_tag
+    params:
+      columns: [project_task_id, project_tags_id, tag_name]

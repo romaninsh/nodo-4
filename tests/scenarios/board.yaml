@@ -1,0 +1,599 @@
+# Board actions (chunk 01): what quick_add, toggle_done, move_card and set_priority write,
+# refuse or compute, on Odoo's own tables. Specs: agents/chunks/01-board/notes/
+# create-side-effects.md, quick-add-keywords.md, toggle-done.md, move-and-priority.md.
+# The expected rows were read from Odoo 20 on 2026-11-28 (to-dos 137-139, messages 5015-5025).
+# Ids of rows the actions create are assigned by the store, so asserts look rows up by
+# result.id and fixed values, never by a guessed id. Asserts read tables with table("…")
+# and the vistas below; on the first test_run adjust the lookups, never the expected values.
+fixtures: board
+vars:
+  cable:     { record: todo, id: 68 }
+  bins:      { record: todo, id: 73 }
+  gate:      { record: todo, id: 77 }
+  offsite:   { record: todo, id: 90 }
+  plumber:   { record: todo, id: 137 }
+  todos:     { vista: todo, where: { active: true } }
+  mine:     { vista: todo_user, where: { user_id: 2 } }
+  marcs:     { vista: todo_user, where: { user_id: 5 } }
+  followers: { vista: follower, where: { res_model: "project.task" } }
+  messages:  { vista: message, where: { model: "project.task" } }
+  receivers: { vista: message_partner, where: { res_partner_id: 6 } }
+  notices:   { vista: notification, where: { author_id: 3 } }
+  stages:    { vista: personal_stage, where: { active: true } }
+
+scenarios:
+
+  # ---------------------------------------------------------------- create side effects
+  quick-add:
+    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-11-28T08:17:32Z
+    steps:
+      - step: Mitchell quick adds a plain to-do in Today
+        do: { action: quick_add, args: { name: "Buy printer paper", stage_id: 6 } }
+        assert:
+          - result.id != ()
+          - 'table("todo").get(result.id).name == "Buy printer paper"'
+          - 'table("todo").get(result.id).priority == "0"'
+          - 'table("todo").get(result.id).state == "01_in_progress"'
+          - 'table("todo").get(result.id).sequence == 10'
+          - 'table("todo").get(result.id).display_in_project == true'
+          - 'table("todo").get(result.id).has_template_ancestor == false'
+          # Odoo leaves these NULL on a quick add (create-side-effects.md)
+          - 'table("todo").get(result.id).date_assign == ()'
+          - 'table("todo").get(result.id).date_last_stage_update == ()'
+          - 'table("todo").get(result.id).date_end == ()'
+          - 'table("todo").get(result.id).is_template == ()'
+          - 'table("todo").get(result.id).allocated_hours == ()'
+          - 'table("todo").get(result.id).working_days_open == 0.0'
+          - 'table("todo").get(result.id).duration_tracking.s == 0'
+          - 'table("todo").get(result.id).create_uid == 2'
+          # my assignee row, in the column I clicked; nobody else
+          - 'mine.where("task_id", result.id).first().stage_id == 6'
+          - 'marcs.where("task_id", result.id).count() == 0'
+          # one follower: me (partner 3), subtype Messages (1)
+          - 'followers.where("res_id", result.id).count() == 1'
+          - 'followers.where("res_id", result.id).first().partner_id == 3'
+          - 'table("follower_subtype").where("mail_followers_id", followers.where("res_id", result.id).first().id).first().mail_message_subtype_id == 1'
+          # "Task Created", nothing else, no notification
+          - 'messages.where("res_id", result.id).count() == 1'
+          - 'messages.where("res_id", result.id).first().message_type == "notification"'
+          - 'messages.where("res_id", result.id).first().subtype_id == 29'
+          - 'messages.where("res_id", result.id).first().body == "<div><p>This new task is not part of any project.</p></div>"'
+          - 'messages.where("res_id", result.id).first().author_id == 3'
+          - 'messages.where("res_id", result.id).first().email_from == "\"Mitchell Admin\" <admin@example.com>"'
+          - 'messages.where("res_id", result.id).first().record_company_id == 1'
+          - 'messages.where("res_id", result.id).first().message_id.contains("-openerp-")'
+          - 'messages.where("res_id", result.id).first().email_add_signature == true'
+          - 'notices.count() == 0'
+        what_if: [empty-title, not-my-column]
+
+      - step: Mitchell quick adds a to-do for Marc
+        do: { action: quick_add, args: { name: "Pay rent #home #Bills @Marc !!", stage_id: 5 } }
+        assert:
+          - 'table("todo").get(result.id).name == "Pay rent"'
+          - 'table("todo").get(result.id).priority == "2"'
+          # Home matched case-insensitively; Bills created
+          - 'table("todo_tag").where("project_task_id", result.id).count() == 2'
+          - 'table("todo_tag").where("project_task_id", result.id).where("project_tags_id", 14).count() == 1'
+          - 'table("tag").where("label", "Bills").count() == 1'
+          - 'table("tag").where("label", "Bills").first().color >= 1 && table("tag").where("label", "Bills").first().color <= 11'
+          # Marc is an assignee, in his first column (Inbox 12); mine is Inbox 5
+          - 'mine.where("task_id", result.id).first().stage_id == 5'
+          - 'marcs.where("task_id", result.id).first().stage_id == 12'
+          # still NULL: the co-assignee arrives after the creator (Odoo)
+          - 'table("todo").get(result.id).date_assign == ()'
+          # followers: Marc's partner, then mine
+          - 'followers.where("res_id", result.id).count() == 2'
+          - 'followers.where("res_id", result.id).where("partner_id", 6).count() == 1'
+          - 'followers.where("res_id", result.id).where("partner_id", 3).count() == 1'
+          # "Task Created" plus one assignment notice to Marc (Q2 answered: one, Odoo writes two)
+          - 'messages.where("res_id", result.id).where("message_type", "notification").count() == 1'
+          - 'messages.where("res_id", result.id).where("message_type", "user_notification").count() == 1'
+          - 'messages.where("res_id", result.id).where("message_type", "user_notification").first().subtype_id == 2'
+          - 'messages.where("res_id", result.id).where("message_type", "user_notification").first().is_internal == true'
+          - 'messages.where("res_id", result.id).where("message_type", "user_notification").first().subject == "You have been assigned to Pay rent"'
+          - 'messages.where("res_id", result.id).where("message_type", "user_notification").first().body == "<div>\n    Dear Marc Demo,\n    <br><br>\n    <span style=\"margin-top:8px\">You have been assigned to the Task Pay rent.</span>\n</div>"'
+          - 'messages.where("res_id", result.id).where("message_type", "user_notification").first().email_layout_xmlid == "mail.mail_notification_layout"'
+          - 'receivers.count() == 1'
+          - 'notices.where("res_partner_id", 6).count() == 1'
+        what_if: [assignee-without-columns, assignment-email, odoo-duplicate-notice]
+
+  empty-title:
+    steps:
+      - step: Mitchell presses Add with only spaces in the title
+        do: { action: quick_add, args: { name: "   ", stage_id: 6 } }
+        fails: "Give the to-do a title"
+
+  not-my-column:
+    steps:
+      - step: Mitchell quick adds into Marc's Today column
+        do: { action: quick_add, args: { name: "Sneaky", stage_id: 13 } }
+        fails: "That column is not one of yours"
+
+  assignee-without-columns:
+    steps:
+      - step: Mitchell quick adds a to-do for Sam, who has no columns yet
+        do: { action: quick_add, args: { name: "Brief the new hire @sam", stage_id: 5 } }
+        assert:
+          - 'table("todo").get(result.id).name == "Brief the new hire"'
+          # Sam gets Odoo's seven default columns, Done and Cancelled folded
+          - 'stages.where("user_id", 8).count() == 7'
+          - 'stages.where("user_id", 8).where("sequence", 1).first().label == "Inbox"'
+          - 'stages.where("user_id", 8).where("sequence", 1).first().fold == false'
+          - 'stages.where("user_id", 8).where("sequence", 6).first().label == "Done"'
+          - 'stages.where("user_id", 8).where("sequence", 6).first().fold == true'
+          - 'stages.where("user_id", 8).where("sequence", 7).first().label == "Cancelled"'
+          - 'stages.where("user_id", 8).where("sequence", 7).first().rating_status == "stage"'
+          # and the to-do lands in his Inbox
+          - 'table("todo_user").where("task_id", result.id).where("user_id", 8).first().stage_id == parse_int(stages.where("user_id", 8).where("sequence", 1).first().id)'
+          # Sam's preference is inbox: notified in Odoo's inbox, unread
+          - 'notices.where("res_partner_id", 9).first().notification_type == "inbox"'
+          - 'notices.where("res_partner_id", 9).first().is_read == ()'
+
+  # Q1, answered: the notice goes to the history and Odoo's inbox only. Marc's setting is
+  # "email", yet his notification is an unread inbox one, and no email is queued (no mail_mail
+  # row: we don't declare that table at all).
+  assignment-email:
+    steps:
+      - step: Mitchell assigns Marc, whose Odoo setting is email
+        assert:
+          - 'notices.where("res_partner_id", 6).count() == 1'
+          - 'notices.where("res_partner_id", 6).first().notification_type == "inbox"'
+          - 'notices.where("res_partner_id", 6).first().notification_status == "sent"'
+          - 'notices.where("res_partner_id", 6).first().is_read == ()'
+          - 'notices.where("res_partner_id", 6).first().read_date == ()'
+          - 'notices.where("res_partner_id", 6).first().mail_email_address == ()'
+          - 'notices.where("res_partner_id", 6).first().failure_type == ()'
+
+  # Q2, answered: one notice, with the clean title (Odoo writes a second one with the raw text).
+  odoo-duplicate-notice:
+    steps:
+      - step: Mitchell assigns Marc with keywords in the title
+        assert:
+          - 'messages.where("res_id", result.id).where("message_type", "user_notification").count() == 1'
+          - 'messages.where("res_id", result.id).where("subject", "You have been assigned to Pay rent #home #Bills @Marc !!").count() == 0'
+          - 'messages.where("res_id", result.id).where("subject", "You have been assigned to Pay rent").count() == 1'
+          - 'receivers.count() == 1'
+          - 'notices.count() == 1'
+
+  # ---------------------------------------------------------------- keyword grammar
+  keywords:
+    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-11-28T08:18:05Z
+    steps:
+      - step: Tags and users in the middle count when the title ends with a keyword
+        do: { action: quick_add, args: { name: "Call #home about @Marc", stage_id: 5 } }
+        assert:
+          - 'table("todo").get(result.id).name == "Call about"'
+          - 'table("todo_tag").where("project_task_id", result.id).where("project_tags_id", 14).count() == 1'
+          - 'marcs.where("task_id", result.id).count() == 1'
+
+      - step: Keywords not at the end are kept as text
+        do: { action: quick_add, args: { name: "Buy #milk for mom", stage_id: 5 } }
+        assert:
+          - 'table("todo").get(result.id).name == "Buy #milk for mom"'
+          - 'table("todo_tag").where("project_task_id", result.id).count() == 0'
+          - 'table("tag").where("label", "milk").count() == 0'
+
+      - step: A title starting with a keyword is kept as typed
+        do: { action: quick_add, args: { name: "#home Buy milk !", stage_id: 5 } }
+        assert:
+          - 'table("todo").get(result.id).name == "#home Buy milk !"'
+          - 'table("todo").get(result.id).priority == "0"'
+
+      - step: A tag at the end takes the tags but not an earlier bang
+        do: { action: quick_add, args: { name: "Fix ! now #bug", stage_id: 5 } }
+        assert:
+          - 'table("todo").get(result.id).name == "Fix ! now"'
+          - 'table("todo").get(result.id).priority == "0"'
+          - 'table("tag").where("label", "bug").count() == 1'
+
+      - step: A bang at the end takes the priority but not an earlier tag
+        do: { action: quick_add, args: { name: "Fix #bug now !", stage_id: 5 } }
+        assert:
+          - 'table("todo").get(result.id).name == "Fix #bug now"'
+          - 'table("todo").get(result.id).priority == "1"'
+          - 'table("todo_tag").where("project_task_id", result.id).count() == 0'
+
+      - step: The first bang word sets the priority and all bang words go
+        do: { action: quick_add, args: { name: "Plan ! trip !!!", stage_id: 5 } }
+        assert:
+          - 'table("todo").get(result.id).name == "Plan trip"'
+          - 'table("todo").get(result.id).priority == "1"'
+
+      - step: Four bangs are not a keyword
+        do: { action: quick_add, args: { name: "Wow !!!!", stage_id: 5 } }
+        assert:
+          - 'table("todo").get(result.id).name == "Wow !!!!"'
+          - 'table("todo").get(result.id).priority == "0"'
+
+      - step: An ambiguous or unknown name stays in the title
+        do: { action: quick_add, args: { name: "Call @M @Nobody #office", stage_id: 5 } }
+        assert:
+          - 'table("todo").get(result.id).name == "Call @M @Nobody"'
+          - 'table("todo_user").where("task_id", result.id).count() == 1'
+          - 'table("todo_tag").where("project_task_id", result.id).where("project_tags_id", 11).count() == 1'
+
+      - step: A login matches exactly before names are searched
+        # (was "@light": Monica Light is no colleague since chunk 05, sharing.yaml#quick-add-light-user)
+        do: { action: quick_add, args: { name: "Review budget @demo", stage_id: 5 } }
+        assert:
+          - 'table("todo").get(result.id).name == "Review budget"'
+          - 'table("todo_user").where("task_id", result.id).where("user_id", 5).count() == 1'
+
+      - step: Two spellings of one new tag make one tag
+        do: { action: quick_add, args: { name: "Sort photos #Album #album", stage_id: 5 } }
+        assert:
+          - 'table("todo").get(result.id).name == "Sort photos"'
+          - 'table("tag").where("label", "Album").count() + table("tag").where("label", "album").count() == 1'
+          - 'table("todo_tag").where("project_task_id", result.id).count() == 1'
+
+      - step: Percent and underscore are plain characters in a tag
+        do: { action: quick_add, args: { name: "Tidy desk #off%", stage_id: 5 } }
+        assert:
+          - 'table("todo_tag").where("project_task_id", result.id).where("project_tags_id", 11).count() == 0'
+          - 'table("tag").where("label", "off%").count() == 1'
+
+      - step: Mitchell mentions Joel, a portal customer
+        do: { action: quick_add, args: { name: "Send the quote @Joel", stage_id: 5 } }
+        assert:
+          - 'table("todo").get(result.id) != ()'
+        what_if: [portal-mention]
+
+  # Q3, answered: @name matches internal users only. Odoo would assign Joel, a portal customer,
+  # and create seven columns for him; we leave "@Joel" in the title.
+  portal-mention:
+    steps:
+      - step: Mitchell mentions Joel, a customer, who stays out
+        assert:
+          - 'table("todo").get(result.id).name == "Send the quote @Joel"'
+          - 'table("todo_user").where("task_id", result.id).where("user_id", 7).count() == 0'
+          - 'table("todo_user").where("task_id", result.id).count() == 1'
+          - 'stages.where("user_id", 7).count() == 0'
+          - 'followers.where("res_id", result.id).where("partner_id", 8).count() == 0'
+          - 'messages.where("res_id", result.id).where("message_type", "user_notification").count() == 0'
+
+  # ---------------------------------------------------------------- mark as done
+  toggle-done:
+    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-11-28T08:19:32Z
+    steps:
+      - step: Mitchell marks Change left screen cable done
+        do: { record: $cable, action: toggle_done }
+        assert:
+          - result.state == "1_done"
+          - cable.state == "1_done"
+          - cable.date_last_stage_update != ()
+          - cable.date_end == ()
+          - cable.write_uid == 2
+          # the card stays in its column
+          - 'mine.where("task_id", 68).first().stage_id == 7'
+          - 'messages.where("res_id", 68).where("message_type", "tracking").count() == 1'
+          - 'messages.where("res_id", 68).where("message_type", "tracking").first().subtype_id == 35'
+          - 'messages.where("res_id", 68).where("message_type", "tracking").first().body == "<div>In Progress → <b>Done</b> <i>(State)</i>\n</div>"'
+          - 'messages.where("res_id", 68).where("message_type", "tracking").first().parent_id == 4001'
+          - 'messages.where("res_id", 68).where("message_type", "tracking").first().record_company_id == 1'
+          - 'messages.where("res_id", 68).where("message_type", "tracking").first().is_internal == ()'
+          - 'notices.count() == 0'
+        what_if: [cancelled-todo]
+
+      - step: Mitchell undoes it a minute later
+        clock: +1m
+        do: { record: $cable, action: toggle_done }
+        assert:
+          - cable.state == "01_in_progress"
+          - 'messages.where("res_id", 68).where("subtype_id", 31).count() == 1'
+          - 'messages.where("res_id", 68).where("subtype_id", 31).first().body == "<div>Done → <b>In Progress</b> <i>(State)</i>\n</div>"'
+          # threaded under the previous tracking message
+          - 'messages.where("res_id", 68).where("subtype_id", 31).first().parent_id == parse_int(messages.where("res_id", 68).where("subtype_id", 35).first().id)'
+
+  # Q4, answered: the check marks a cancelled to-do done (as Odoo), and unticking always
+  # returns to 01_in_progress (Odoo's page would return it to Cancelled until a reload).
+  cancelled-todo:
+    steps:
+      - step: Mitchell ticks the cancelled Plan the offsite
+        do: { record: $offsite, action: toggle_done }
+        assert:
+          - result.state == "1_done"
+          - offsite.state == "1_done"
+          - 'mine.where("task_id", 90).first().stage_id == 6'
+          - 'messages.where("res_id", 90).where("subtype_id", 35).count() == 1'
+          - 'messages.where("res_id", 90).where("subtype_id", 35).first().body == "<div>Cancelled → <b>Done</b> <i>(State)</i>\n</div>"'
+      - step: Mitchell unticks it
+        clock: +1m
+        do: { record: $offsite, action: toggle_done }
+        assert:
+          - offsite.state == "01_in_progress"
+          - 'messages.where("res_id", 90).where("subtype_id", 31).first().body == "<div>Done → <b>In Progress</b> <i>(State)</i>\n</div>"'
+
+  # ---------------------------------------------------------------- move, reorder, priority
+  move-and-priority:
+    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-11-28T08:20:38Z
+    steps:
+      - step: Mitchell drags Call the plumber from Today to This Week, below Change left screen cable
+        do: { record: $plumber, action: move_card, args: { stage_id: 7, after_id: 68 } }
+        assert:
+          - 'mine.where("task_id", 137).first().stage_id == 7'
+          - plumber.state == "01_in_progress"
+          - plumber.date_last_stage_update == ()
+          - plumber.write_uid == 2
+          # equal sequences: the whole column is renumbered in display order
+          # (Fix the gate: priority 3; Empty Trash Bins: deadline; then sequence)
+          - gate.sequence == 10
+          - bins.sequence == 11
+          - cable.sequence == 12
+          - plumber.sequence == 13
+          - 'messages.where("res_id", 137).count() == 1'
+        what_if: [other-users-column]
+
+      - step: Mitchell drags it up, just below Fix the gate
+        do: { record: $plumber, action: move_card, args: { stage_id: 7, after_id: 77 } }
+        assert:
+          # increasing sequences: only the range between old and new place is renumbered
+          - gate.sequence == 10
+          - plumber.sequence == 11
+          - bins.sequence == 12
+          - cable.sequence == 13
+        what_if: [hand-order-wins]
+
+      - step: Mitchell drops it on the folded Done column
+        do: { record: $plumber, action: move_card, args: { stage_id: 10 } }
+        assert:
+          - 'mine.where("task_id", 137).first().stage_id == 10'
+          # the column does not change the state
+          - plumber.state == "01_in_progress"
+          - plumber.date_end == ()
+          - plumber.sequence == 11
+          - 'messages.where("res_id", 137).count() == 1'
+        what_if: [done-column-marks-done]
+
+      - step: Mitchell clicks the second star
+        do: { record: $plumber, action: set_priority, args: { priority: "2" } }
+        assert:
+          - result.priority == "2"
+          - plumber.priority == "2"
+          - 'messages.where("res_id", 137).where("message_type", "tracking").count() == 1'
+          - 'messages.where("res_id", 137).where("message_type", "tracking").first().subtype_id == 2'
+          - 'messages.where("res_id", 137).where("message_type", "tracking").first().is_internal == true'
+          - 'messages.where("res_id", 137).where("message_type", "tracking").first().body == "<div>Low priority → <b>High priority</b> <i>(Priority)</i>\n</div>"'
+          - 'messages.where("res_id", 137).where("message_type", "tracking").first().parent_id == ()'
+          - 'messages.where("res_id", 137).where("message_type", "tracking").first().record_company_id == ()'
+          - 'messages.where("res_id", 137).where("message_type", "tracking").first().email_add_signature == false'
+          - 'messages.where("res_id", 137).where("message_type", "tracking").first().message_id.contains("-openerp-message-notify@")'
+        what_if: [bad-priority]
+
+      - step: Mitchell clicks the lit second star again
+        clock: +1m
+        do: { record: $plumber, action: set_priority, args: { priority: "2" } }
+        assert:
+          - plumber.priority == "0"
+          - 'messages.where("res_id", 137).where("message_type", "tracking").count() == 2'
+          - 'messages.where("res_id", 137).where("body", "<div>High priority → <b>Low priority</b> <i>(Priority)</i>\n</div>").count() == 1'
+
+      # round 2, search-filters-groupby.md: the board grouped by priority
+      - step: Mitchell, grouping by priority, drags the card into the Urgent column below Fix the gate
+        do: { record: $plumber, action: set_priority, args: { priority: "3", exact: true, after_id: 77 } }
+        assert:
+          - plumber.priority == "3"
+          - plumber.sequence > gate.sequence
+          - 'messages.where("res_id", 137).where("body", "<div>Low priority → <b>Urgent</b> <i>(Priority)</i>\n</div>").count() == 1'
+
+      - step: The same value again with exact changes nothing
+        do: { record: $plumber, action: set_priority, args: { priority: "3", exact: true } }
+        assert:
+          - plumber.priority == "3"
+          - 'messages.where("res_id", 137).where("message_type", "tracking").count() == 3'
+
+  other-users-column:
+    steps:
+      - step: Mitchell tries to move his card into Marc's This Week column
+        do: { record: $plumber, action: move_card, args: { stage_id: 14 } }
+        fails: "That column is not one of yours"
+
+  bad-priority:
+    steps:
+      - step: A client sends priority 5
+        do: { record: $plumber, action: set_priority, args: { priority: "5" } }
+        fails: "Priority is 0 to 3"
+
+  # Q5, answered: Odoo's order wins. The drop still renumbers like Odoo, giving Call the
+  # plumber a lower sequence than Empty Trash Bins, but the deadline sorts Empty Trash Bins
+  # first, so the card shows below it straight after the drop.
+  hand-order-wins:
+    steps:
+      - step: Mitchell drops Call the plumber above Empty Trash Bins, which keeps its place
+        assert:
+          - gate.sequence == 10
+          - plumber.sequence == 11
+          - bins.sequence == 12
+          - cable.sequence == 13
+          # sorting: same state and priority; Empty Trash Bins has a deadline, the plumber none
+          - bins.state == plumber.state
+          - bins.priority == plumber.priority
+          - bins.date_deadline != ()
+          - plumber.date_deadline == ()
+
+  # Q6, answered: the Done column and the done tick are independent, as in Odoo.
+  done-column-marks-done:
+    steps:
+      - step: Mitchell drops the card on Done and it stays open
+        assert:
+          - 'mine.where("task_id", 137).first().stage_id == 10'
+          - plumber.state == "01_in_progress"
+          - plumber.date_last_stage_update == ()
+          - 'messages.where("res_id", 137).where("message_type", "tracking").count() == 0'
+
+  # ---------------------------------------------------------------- round 2: list edits
+  # notes/list-view.md. Seen in Odoo on to-do 142 (messages 5036-5038).
+  list-edits:
+    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-11-28T09:08:03Z
+    steps:
+      - step: Mitchell adds a line under Today in the list
+        do: { action: quick_add, args: { name: "Order toner #office !", stage_id: 6, parse: false, assign_date: true } }
+        assert:
+          # the list edits the title as typed: no keyword parsing
+          - 'table("todo").get(result.id).name == "Order toner #office !"'
+          - 'table("todo").get(result.id).priority == "0"'
+          - 'table("todo_tag").where("project_task_id", result.id).count() == 0'
+          # the list sends the assignees, so Odoo stamps date_assign
+          - 'table("todo").get(result.id).date_assign != ()'
+          - 'table("todo").get(result.id).date_last_stage_update == ()'
+          - 'mine.where("task_id", result.id).first().stage_id == 6'
+          - 'messages.where("res_id", result.id).where("subtype_id", 29).count() == 1'
+
+      - step: Mitchell renames Call the plumber
+        do: { record: $plumber, action: rename, args: { name: "Call the plumber & electrician" } }
+        assert:
+          - plumber.name == "Call the plumber & electrician"
+          - 'messages.where("res_id", 137).where("message_type", "tracking").count() == 1'
+          - 'messages.where("res_id", 137).where("message_type", "tracking").first().body == "<div>Call the plumber → <b>Call the plumber &amp; electrician</b> <i>(Title)</i>\n</div>"'
+          - 'messages.where("res_id", 137).where("message_type", "tracking").first().subtype_id == 2'
+          - 'messages.where("res_id", 137).where("message_type", "tracking").first().is_internal == true'
+        what_if: [empty-rename]
+
+      - step: Mitchell sets a deadline on it
+        do: { record: $plumber, action: set_deadline, args: { date_deadline: "2026-12-05T09:00:00Z" } }
+        assert:
+          - plumber.date_deadline != ()
+          # Mitchell's time zone is Europe/London (GMT+00:00 in December)
+          - 'messages.where("res_id", 137).where("body", "<div>None → <b>Dec 5, 2026, 9:00 AM (GMT+00:00)</b> <i>(Deadline)</i>\n</div>").count() == 1'
+        what_if: [deadline-impossible-year]
+
+      # Q9, answered: multi-edit is all or none, like Odoo (one atomic action over the ticked ids)
+      - step: Mitchell multi-edits Change left screen cable and Fix the gate to High priority
+        do: { action: multi_edit, args: { ids: [68, 77], field: "priority", value: "2" } }
+        assert:
+          - result.updated == 2
+          - cable.priority == "2"
+          - gate.priority == "2"
+          - 'messages.where("res_id", 68).where("body", "<div>Low priority → <b>High priority</b> <i>(Priority)</i>\n</div>").count() == 1'
+          - 'messages.where("res_id", 77).where("body", "<div>Urgent → <b>High priority</b> <i>(Priority)</i>\n</div>").count() == 1'
+        what_if: [multi-edit-refused, multi-edit-empty-title]
+
+  multi-edit-refused:
+    steps:
+      - step: One of the ticked to-dos is Marc's, so nothing changes
+        do: { action: multi_edit, args: { ids: [68, 95], field: "priority", value: "2" } }
+        fails: "To-do 95 can't be changed"
+      - step: Change left screen cable kept its priority and got no message
+        assert:
+          - cable.priority == "0"
+          - 'messages.where("res_id", 68).where("message_type", "tracking").count() == 0'
+          - 'table("todo").get(95).priority == "0"'
+
+  multi-edit-empty-title:
+    steps:
+      - step: Mitchell clears the title of two ticked to-dos
+        do: { action: multi_edit, args: { ids: [68, 77], field: "name", value: " " } }
+        fails: "can't be changed: Give the to-do a title"
+      - step: Both titles are unchanged
+        assert:
+          - cable.name == "Change left screen cable"
+          - gate.name == "Fix the gate"
+          - 'messages.where("res_id", 77).where("message_type", "tracking").count() == 0'
+
+  empty-rename:
+    steps:
+      - step: Mitchell clears the title
+        do: { record: $plumber, action: rename, args: { name: "  " } }
+        fails: "Give the to-do a title"
+
+  # UX review (chunk 04): an impossible year is refused in plain words.
+  deadline-impossible-year:
+    steps:
+      - step: Mitchell sets a deadline in the year 122026
+        do: { record: $plumber, action: set_deadline, args: { date_deadline: "122026-12-05T09:00:00Z" } }
+        fails: "Pick a date between 1900 and 2100"
+
+  # ---------------------------------------------------------------- round 2: archive, duplicate, delete
+  # notes/archive-duplicate-delete.md. Seen in Odoo on 138 → 141.
+  archive-duplicate-delete:
+    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-11-28T09:03:57Z
+    steps:
+      - step: Mitchell duplicates Empty Trash Bins
+        do: { record: $bins, action: duplicate }
+        assert:
+          - 'table("todo").get(result.id).name == "Empty Trash Bins (copy)"'
+          - 'table("todo").get(result.id).state == "01_in_progress"'
+          - 'table("todo").get(result.id).date_deadline == ()'
+          - 'table("todo").get(result.id).date_assign != ()'
+          - 'table("todo").get(result.id).date_last_stage_update == ()'
+          # same tags; each active assignee in their FIRST column, not the original's
+          - 'table("todo_tag").where("project_task_id", result.id).where("project_tags_id", 15).count() == 1'
+          - 'mine.where("task_id", result.id).first().stage_id == 5'
+          - 'marcs.where("task_id", result.id).first().stage_id == 12'
+          # followers: me, then Marc; no assignment notice; one "Task Created" log note
+          - 'followers.where("res_id", result.id).count() == 2'
+          - 'messages.where("res_id", result.id).count() == 1'
+          - 'messages.where("res_id", result.id).first().body == "<p>Task Created</p>"'
+          - 'messages.where("res_id", result.id).first().message_type == "notification"'
+          - 'messages.where("res_id", result.id).first().subtype_id == 2'
+          - 'messages.where("res_id", result.id).first().is_internal == true'
+          - 'messages.where("res_id", result.id).first().email_add_signature == false'
+          - 'notices.count() == 0'
+          # the original is untouched
+          - bins.name == "Empty Trash Bins"
+          - 'marcs.where("task_id", 73).first().stage_id == 14'
+        vars:
+          bins_copy: { record: todo, from: result.id }
+
+      - step: Mitchell archives the copy
+        do: |
+          actions.archive(bins_copy)
+        assert:
+          - bins_copy.active == false
+          - 'table("todo_user").where("task_id", bins_copy.id).count() == 2'
+          - 'messages.where("res_id", bins_copy.id).count() == 1'
+
+      - step: Mitchell unarchives it
+        do: |
+          actions.unarchive(bins_copy)
+        assert:
+          - bins_copy.active == true
+          - 'mine.where("task_id", bins_copy.id).first().stage_id == 5'
+          - 'messages.where("res_id", bins_copy.id).count() == 1'
+
+      - step: Mitchell deletes it
+        do: |
+          actions.delete_todo(bins_copy)
+        assert:
+          - bins_copy == ()
+          - 'table("todo").get(result.deleted) == ()'
+          - 'table("todo_user").where("task_id", result.deleted).count() == 0'
+          - 'table("todo_tag").where("project_task_id", result.deleted).count() == 0'
+          - 'followers.where("res_id", result.deleted).count() == 0'
+          - 'table("follower_subtype").count() == 0'
+          - 'messages.where("res_id", result.deleted).count() == 0'
+          # the tag itself stays
+          - 'table("tag").where("id", 15).count() == 1'
+
+  # Not written yet: a delete refused because the to-do has attachments ("This to-do has
+  # attachments; delete it in Odoo for now"). Add it as a what-if on "Mitchell deletes it" once
+  # an `attachment` table over ir_attachment exists (chunk 03); the fixture can't hold rows of a
+  # table the project doesn't declare. Activities (mail_activity) are deleted too: add a fixture
+  # row once the writable `activity` table exists, and assert it is gone.
+
+  # ---------------------------------------------------------------- round 2: first sign-in
+  # notes/first-sign-in-columns.md. Sam (uid 8) is internal and has no columns in the fixture.
+  first-sign-in:
+    session: { app: todo, uid: 8, name: "Sam Newman" }
+    clock: 2026-11-28T09:10:00Z
+    steps:
+      - step: Sam opens To-do for the first time
+        do: { action: ensure_my_columns }
+        assert:
+          - result.created == 7
+          - 'stages.where("user_id", 8).count() == 7'
+          - 'stages.where("user_id", 8).where("sequence", 1).first().label == "Inbox"'
+          - 'stages.where("user_id", 8).where("sequence", 6).first().fold == true'
+          - 'stages.where("user_id", 8).where("sequence", 7).first().label == "Cancelled"'
+          - 'stages.where("user_id", 8).where("sequence", 1).first().create_uid == 8'
+
+      - step: Sam opens it again
+        do: { action: ensure_my_columns }
+        assert:
+          - result.created == 0
+          - 'stages.where("user_id", 8).count() == 7'

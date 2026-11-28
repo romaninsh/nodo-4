@@ -1,0 +1,40 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# The header's Activities menu: one row per to-do I am on with at least one active activity
+# assigned to me; state of my most urgent one (earliest deadline, then id), "today" in that
+# activity's own time zone; deadline = my earliest deadline. Late / Today / Future are counts
+# of these rows by state. The query has one row per (to-do, assignee); the row rule keeps mine.
+# Spec: agents/chunks/04-activities/notes/systray-group.md, "Our design".
+datasource: odoo
+title: My to-do activity
+columns:
+  - { name: id, type: int, flags: [id], label: To-do }
+  - { name: user_id, type: int, label: Assigned to }
+  - { name: state, type: string, enum: [overdue, today, planned] }
+  - { name: deadline, type: date }
+  - { name: summary, type: string, flags: [title] }
+invariants:
+  # user_id is the activity's assignee: this table's own rule (mine only, on to-dos I am on)
+  # replaces the datasource's.
+  user_id:
+    script: |
+      table.with_condition(sql::expr(
+        "user_id = {} AND id::integer IN (SELECT r.task_id FROM project_task_user_rel r WHERE r.user_id = {})",
+        [session.uid, session.uid]));
+postgres:
+  listen: [mail_activity]
+  rhai: |
+    let acts = sql::select()
+        .from("mail_activity")
+        .expression(sql::expr("DISTINCT ON (mail_activity.res_id, mail_activity.user_id) mail_activity.res_id").alias("id"))
+        .expression(sql::expr("mail_activity.user_id").alias("user_id"))
+        .expression(sql::expr("CASE WHEN mail_activity.date_deadline < (now() AT TIME ZONE coalesce(mail_activity.user_tz, 'UTC'))::date THEN 'overdue' WHEN mail_activity.date_deadline = (now() AT TIME ZONE coalesce(mail_activity.user_tz, 'UTC'))::date THEN 'today' ELSE 'planned' END").alias("state"))
+        .expression(sql::expr("mail_activity.date_deadline").alias("deadline"))
+        .expression(sql::expr("mail_activity.summary").alias("summary"))
+        .where(sql::expr("mail_activity.res_model = 'project.task' AND mail_activity.active IS NOT FALSE AND mail_activity.user_id IS NOT NULL AND mail_activity.res_id IN (SELECT t.id FROM project_task t WHERE t.project_id IS NULL AND t.parent_id IS NULL)"))
+        .order_by(sql::expr("mail_activity.res_id, mail_activity.user_id, mail_activity.date_deadline, mail_activity.id"), "asc");
+    sql::select().from_as(acts, "m")
+        .expression(sql::expr("m.id").alias("id"))
+        .expression(sql::expr("m.user_id").alias("user_id"))
+        .expression(sql::expr("m.state").alias("state"))
+        .expression(sql::expr("m.deadline").alias("deadline"))
+        .expression(sql::expr("m.summary").alias("summary"))

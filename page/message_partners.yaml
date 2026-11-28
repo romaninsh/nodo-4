@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Message recipients
+body:
+  - kind: binder
+    name: message_partners
+    observe: message_partner
+    params:
+      columns: [mail_message_id, res_partner_id]

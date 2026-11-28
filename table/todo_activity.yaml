@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# One row per to-do with active activities: its activity state (Odoo's progress bar colour)
+# and the next activity's icon and title. "today" is judged in each activity's own time zone.
+datasource: odoo
+title: To-do activity
+columns:
+  - { name: id, type: int, flags: [id] }
+  - { name: activity_state, type: string, enum: [overdue, today, planned] }
+  - { name: next_icon, type: string }
+  - { name: next_title, type: string, flags: [title] }
+invariants:
+  id:
+    script: |
+      table.with_condition(sql::expr(
+        "id::integer IN (SELECT r.task_id FROM project_task_user_rel r WHERE r.user_id = {})",
+        [session.uid]));
+postgres:
+  # Activities change only in mail_activity (a deleted to-do's activities go with it).
+  listen: [mail_activity]
+  rhai: |
+    sql::select()
+        .from("project_task")
+        .field("id")
+        .expression(sql::expr("(SELECT CASE WHEN bool_or(a.date_deadline < (now() AT TIME ZONE coalesce(a.user_tz, 'UTC'))::date) THEN 'overdue' WHEN bool_or(a.date_deadline = (now() AT TIME ZONE coalesce(a.user_tz, 'UTC'))::date) THEN 'today' ELSE 'planned' END FROM mail_activity a WHERE a.res_model = 'project.task' AND a.res_id = project_task.id AND a.active IS NOT FALSE)").alias("activity_state"))
+        .expression(sql::expr("(SELECT ty.icon FROM mail_activity a LEFT JOIN mail_activity_type ty ON ty.id = a.activity_type_id WHERE a.res_model = 'project.task' AND a.res_id = project_task.id AND a.active IS NOT FALSE ORDER BY a.date_deadline, a.id LIMIT 1)").alias("next_icon"))
+        .expression(sql::expr("(SELECT coalesce(nullif(a.summary, ''), ty.name->>'en_US') FROM mail_activity a LEFT JOIN mail_activity_type ty ON ty.id = a.activity_type_id WHERE a.res_model = 'project.task' AND a.res_id = project_task.id AND a.active IS NOT FALSE ORDER BY a.date_deadline, a.id LIMIT 1)").alias("next_title"))
+        .where(sql::expr("project_id IS NULL AND EXISTS (SELECT 1 FROM mail_activity a WHERE a.res_model = 'project.task' AND a.res_id = project_task.id AND a.active IS NOT FALSE)"))

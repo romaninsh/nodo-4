@@ -1,0 +1,153 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Odoo project.task rows used as private to-dos (project_id, parent_id NULL, not a template).
+datasource: odoo
+table: project_task
+title: To-do
+# Deletes go through delete_todo (which removes the chatter rows first); the API entity
+# denies plain deletes, and no bulk delete here.
+deny: { actions: [delete_all] }
+columns:
+  - { name: id, type: int, flags: [id, auto] }
+  - { name: name, type: string, label: Title, flags: [title, mandatory, searchable] }
+  - name: priority
+    type: string
+    enum: ["0", "1", "2", "3"]
+    default: "0"
+  - name: state
+    type: string
+    enum: [01_in_progress, 02_changes_requested, 03_approved, 04_waiting_normal, 1_done, 1_canceled]
+    default: 01_in_progress
+  - { name: active, type: bool, default: true }
+  - { name: sequence, type: int, default: 10 }
+  - { name: color, type: int }
+  # The description and its versions are on `todo_text` (actions) and `todo_detail` (API):
+  # the board's rows don't carry them.
+  - { name: date_deadline, type: timestamp, label: Deadline }
+  - { name: date_last_stage_update, type: timestamp }
+  - { name: date_assign, type: timestamp }
+  - { name: date_end, type: timestamp }
+  - { name: project_id, type: int }
+  - { name: parent_id, type: int }
+  # The card's cover image (chunk 10); delete_attachment clears it when its file goes.
+  - { name: displayed_image_id, type: int }
+  - { name: company_id, type: int }
+  - { name: is_template, type: bool }
+  - { name: display_in_project, type: bool }
+  - { name: has_template_ancestor, type: bool }
+  - { name: recurring_task, type: bool }
+  - { name: working_days_open, type: float }
+  - { name: working_days_close, type: float }
+  - { name: working_hours_open, type: decimal }
+  - { name: working_hours_close, type: decimal }
+  - { name: allocated_hours, type: float }
+  - { name: rating_last_value, type: float }
+  - { name: remaining_hours, type: float }
+  - { name: effective_hours, type: float }
+  - { name: total_hours_spent, type: float }
+  - { name: progress, type: float }
+  - { name: overtime, type: float }
+  - { name: subtask_effective_hours, type: float }
+  - { name: duration_tracking, type: json }
+  - { name: create_uid, type: int }
+  - { name: write_uid, type: int }
+  - { name: create_date, type: timestamp }
+  - { name: write_date, type: timestamp }
+  # Odoo's card order (state, priority desc, deadline asc nulls last, sequence, id desc) as
+  # one sortable key: the API sorts by a single column.
+  - name: board_rank
+    type: string
+    expr: >-
+      sql::expr("state || '|' || (3 - coalesce(nullif(priority, ''), '0')::int)::text || '|' || coalesce(to_char(date_deadline, 'YYYYMMDDHH24MISS'), '99999999999999') || '|' || lpad(coalesce(sequence, 0)::text, 10, '0') || '|' || lpad((2147483647 - id)::text, 10, '0')")
+  - name: tag_names
+    type: string
+    label: Tags
+    expr: 'table.ref("tag_links").order_by("tag_name").join_concat("tag_name", ", ")'
+  - name: tag_ids
+    type: json
+    expr: 'table.ref("tag_links").order_by("tag_name").join_json("project_tags_id")'
+  - name: assignee_ids
+    type: json
+    expr: 'table.ref("assignees").order_by("user_id").join_json("user_id")'
+references:
+  assignees: { table: todo_user, kind: has_many, foreign_key: task_id }
+  tag_links: { table: todo_tag, kind: has_many, foreign_key: project_task_id }
+invariants:
+  id:
+    script: |
+      // Sessions see only to-dos (not project tasks) on which they are an assignee.
+      table.with_condition(sql::expr(
+        // Casts: write checks re-run this over the written values as untyped parameters.
+        "project_id IS NULL AND parent_id IS NULL AND is_template::boolean IS NOT TRUE AND id::integer IN (SELECT r.task_id FROM project_task_user_rel r WHERE r.user_id = {})",
+        [session.uid]));
+      // Every to-do write goes through the board's actions (excepted below), which check
+      // "I am an assignee" themselves; a direct write is refused for everyone signed in
+      table.before_insert(|record| throw "To-dos are changed through the board's actions only");
+      table.before_update(|record| throw "To-dos are changed through the board's actions only");
+      table.before_delete(|id| throw "To-dos are changed through the board's actions only");
+    exceptions:
+      # The chatter (chunk 03): bodies check "I am an assignee" and that the row is this to-do's.
+      - { type: action, name: post_message, when: 'session.uid != ()' }
+      - { type: action, name: edit_message, when: 'session.uid != ()' }
+      - { type: action, name: delete_message, when: 'session.uid != ()' }
+      - { type: action, name: pin_message, when: 'session.uid != ()' }
+      - { type: action, name: unpin_message, when: 'session.uid != ()' }
+      - { type: action, name: react, when: 'session.uid != ()' }
+      - { type: action, name: toggle_bookmark, when: 'session.uid != ()' }
+      - { type: action, name: mark_read, when: 'session.uid != ()' }
+      - { type: action, name: mark_unread, when: 'session.uid != ()' }
+      - { type: action, name: follow, when: 'session.uid != ()' }
+      - { type: action, name: unfollow, when: 'session.uid != ()' }
+      - { type: action, name: add_followers, when: 'session.uid != ()' }
+      - { type: action, name: remove_follower, when: 'session.uid != ()' }
+      - { type: action, name: set_follower_subtypes, when: 'session.uid != ()' }
+      - { type: action, name: delete_attachment, when: 'session.uid != ()' }
+      # The new task is nobody's until its assignee row lands; quick_add writes both.
+      - { type: action, name: quick_add, when: 'session.uid != ()' }
+      # The row actions check "I am an assignee" in their bodies (a subquery rule can't run
+      # on the scenario tests' in-memory store); the API only offers them on visible rows.
+      - { type: action, name: toggle_done, when: 'session.uid != ()' }
+      - { type: action, name: set_priority, when: 'session.uid != ()' }
+      - { type: action, name: move_card, when: 'session.uid != ()' }
+      - { type: action, name: archive, when: 'session.uid != ()' }
+      - { type: action, name: unarchive, when: 'session.uid != ()' }
+      - { type: action, name: duplicate, when: 'session.uid != ()' }
+      - { type: action, name: delete_todo, when: 'session.uid != ()' }
+      # The form (chunk 02): bodies check "I am an assignee" and the column's owner.
+      - { type: action, name: save_todo, when: 'session.uid != ()' }
+      - { type: action, name: create_todo, when: 'session.uid != ()' }
+      - { type: action, name: description_version, when: 'session.uid != ()' }
+      - { type: action, name: rename, when: 'session.uid != ()' }
+      - { type: action, name: set_deadline, when: 'session.uid != ()' }
+      - { type: action, name: multi_edit, when: 'session.uid != ()' }
+      # Chunk 04, activities: bodies check "I am an assignee" and that the activity is this to-do's.
+      - { type: action, name: schedule_activity, when: 'session.uid != ()' }
+      - { type: action, name: edit_activity, when: 'session.uid != ()' }
+      - { type: action, name: cancel_activity, when: 'session.uid != ()' }
+      - { type: action, name: restore_activity, when: 'session.uid != ()' }
+      - { type: action, name: mark_activity_done, when: 'session.uid != ()' }
+      - { type: action, name: create_todo_from_anywhere, when: 'session.uid != ()' }
+postgres:
+  # Only what can change a card without touching project_task itself: a tag's name (tag_names).
+  # Odoo writes the task (write_date) whenever it changes its assignees or tags, and so do our
+  # actions, so project_task's own channel already covers assignee_ids and tag_ids. Listening
+  # to the link tables too made one change re-pull every todo window once per channel.
+  listen: [project_task, project_tags]
+hook:
+  # This table key is for private to-dos only. The board's actions lift the row rules, so this
+  # guard is what keeps every caller (actions, desktop, MCP) off project tasks and sub-tasks.
+  validate: |
+    if (stored != () && (stored.project_id != () || stored.parent_id != ()))
+       || record.project_id != () || record.parent_id != () {
+      throw "Only to-dos can be changed here, not project tasks";
+    }
+  before_delete: |
+    if row.project_id != () || row.parent_id != () { throw "Only to-dos can be changed here, not project tasks"; }
+  normalise: |
+    // Odoo's audit columns, stamped on every write.
+    if session != () && session.uid != () {
+      if op == "insert" { record.create_uid = session.uid; }
+      record.write_uid = session.uid;
+    }
+    if op == "insert" { record.create_date = now(); }
+    record.write_date = now();
+    record

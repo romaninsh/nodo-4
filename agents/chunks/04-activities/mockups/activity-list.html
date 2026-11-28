@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wireframe: Planned Activities in the chatter + Mark Done popover (chunk 04)</title>
+<!-- Spec: notes/schedule-edit-cancel.md, notes/mark-done.md. Grey wireframe. -->
+<style>
+  body { font-family: sans-serif; font-size: 14px; margin: 0; background: #f4f4f4; }
+  h2 { margin: 24px 12px 4px; font-size: 16px; }
+  .anno { font-size: 12px; color: #555; font-style: italic; margin: 2px 12px 8px; max-width: 900px; }
+  .row-of { display: flex; gap: 24px; align-items: flex-start; margin: 0 12px; flex-wrap: wrap; }
+  .chatter { width: 460px; border: 2px solid #000; background: #fff; padding: 10px 12px; }
+  .phone { width: 390px; border: 2px solid #000; background: #fff; padding: 10px 12px; }
+  .bar { display: flex; gap: 6px; align-items: center; border-bottom: 1px solid #000; padding-bottom: 8px; margin-bottom: 8px; }
+  .btn { border: 1px solid #000; padding: 3px 10px; display: inline-block; }
+  .btn.primary { background: #bbb; font-weight: bold; }
+  .btn.off { color: #aaa; border-color: #aaa; }
+  .grow { flex: 1; }
+  .sec { color: #555; text-align: center; border-top: 1px solid #ccc; line-height: 0; margin: 14px 0 12px; }
+  .sec span { background: #fff; padding: 0 8px; }
+  .act { display: flex; gap: 10px; padding: 6px 0 10px; }
+  .av { position: relative; width: 34px; height: 34px; border: 1px solid #000; text-align: center; line-height: 34px; font-size: 12px; flex: none; }
+  .badge { position: absolute; right: -7px; bottom: -7px; width: 18px; height: 18px; border-radius: 50%; border: 1px solid #000; font-size: 10px; line-height: 18px; background: #fff; }
+  .b-over { background: #e8b4b4; } .b-today { background: #f3dc9b; } .b-plan { background: #bfe3c0; }
+  .due-over { color: #900; font-weight: bold; } .due-today { color: #8a6500; font-weight: bold; } .due-plan { color: #176b1a; font-weight: bold; }
+  .tools { margin-top: 4px; display: flex; gap: 14px; font-size: 13px; }
+  .tools span { text-decoration: underline; }
+  .note { font-size: 13px; }
+  .tip { border: 1px solid #000; background: #fff; padding: 6px 8px; font-size: 12px; width: 220px; }
+  .pop { border: 2px solid #000; background: #fff; width: 300px; padding: 10px; }
+  .ta { border: 1px solid #666; min-height: 60px; padding: 6px; white-space: pre-wrap; margin: 6px 0; }
+  .ph { color: #999; }
+  .msg { display: flex; gap: 8px; padding: 6px 0; }
+  .toast { border: 1px solid #000; background: #fff; padding: 8px 12px; display: inline-flex; gap: 16px; align-items: center; }
+  .err { border: 1px solid #900; color: #900; padding: 6px 8px; margin: 6px 0; font-size: 13px; }
+  .skel { background: #ddd; height: 12px; margin: 6px 0; }
+</style>
+</head>
+<body>
+
+<h2>1. Planned Activities on to-do "Analyst4: wizard to-do" (computer chatter, 460 px)</h2>
+<p class="anno">The chatter's "Activity" button is now enabled. Planned Activities sits above the messages,
+collapsible (▾), with a count; sorted by due date. Avatar = the assignee, badge = type icon coloured by state.
+Each row: Done (opens the popover below), Edit (dialog), Cancel (immediate, Undo toast). No Send/Call/upload
+buttons (Q-A3). ⓘ shows the tooltip.</p>
+<div class="row-of">
+  <div class="chatter">
+    <div class="bar"><span class="btn primary">Send message</span><span class="btn">Log note</span><span class="btn">Activity</span><span class="grow"></span><span>🔍</span><span>👤 2</span></div>
+    <div class="sec"><span>▾ Planned Activities (3)</span></div>
+    <div class="act"><div class="av">MA<span class="badge b-over">☏</span></div><div>
+      <div><span class="due-over">Yesterday:</span> <b>Analyst4: call the plumber</b> for Mitchell Admin ⓘ</div>
+      <div class="note">Ask about &lt;the&gt; leak &amp; price</div>
+      <div class="tools"><span>✓ Done</span><span>✎ Edit</span><span>✕ Cancel</span></div></div></div>
+    <div class="act"><div class="av">MD<span class="badge b-today">✓</span></div><div>
+      <div><span class="due-today">Today:</span> <b>Analyst4: for Marc</b> for Marc Demo ⓘ</div>
+      <div class="tools"><span>✓ Done</span><span>✎ Edit</span><span>✕ Cancel</span></div></div></div>
+    <div class="act"><div class="av">MA<span class="badge b-plan">✓</span></div><div>
+      <div><span class="due-plan">Due in 4 days:</span> <b>Analyst4: next step</b> for Mitchell Admin ⓘ</div>
+      <div class="tools"><span>✓ Done</span><span>✎ Edit</span><span>✕ Cancel</span></div></div></div>
+    <div class="sec"><span>Today</span></div>
+    <div class="msg"><div class="av">MA</div><div><b>Mitchell Admin</b> <span class="ph">4:37 PM</span><br>Task Created<br>This new task is not part of any project.</div></div>
+  </div>
+  <div>
+    <p class="anno" style="margin-left:0">ⓘ tooltip</p>
+    <div class="tip">Activity type: Call<br>Created on: 11/28/2026 4:39 PM<br>Created by: Mitchell Admin<br>Assigned to: Mitchell Admin<br>Due on: 11/27/2026</div>
+    <p class="anno" style="margin-left:0;margin-top:14px">Due labels: "Due in N days:" / "Tomorrow:" green,
+    "Today:" amber, "Yesterday:" / "N days overdue:" red (Odoo's words).</p>
+  </div>
+</div>
+
+<h2>2. Mark Done popover (from ✓ Done)</h2>
+<p class="anno">Feedback is optional, multi-line. Done (primary, Ctrl/Cmd+Enter) posts the done message and
+removes the row; "Done &amp; schedule next" then opens the dialog prefilled (schedule-activity-dialog.html §5);
+Discard closes. Esc = Discard (nothing typed is lost silently: with feedback typed, Esc asks
+"Discard your feedback?").</p>
+<div class="row-of">
+  <div class="pop">
+    <b>Mark Done</b>
+    <div class="ta">Called &lt;him&gt; &amp; agreed
+second line</div>
+    <span class="btn primary">Done</span> <span class="btn">Done &amp; schedule next</span> <span class="btn">Discard</span>
+  </div>
+  <div class="pop">
+    <b>Mark Done</b>
+    <div class="ta ph">Write Feedback</div>
+    <span class="btn primary off">Saving…</span> <span class="btn off">Done &amp; schedule next</span> <span class="btn off">Discard</span>
+  </div>
+  <div class="pop">
+    <b>Mark Done</b>
+    <div class="err">This activity is already done (someone else marked it).</div>
+    <span class="btn">Close</span>
+  </div>
+</div>
+
+<h2>3. After Done: the message in the chatter</h2>
+<p class="anno">Drawn from the stored HTML (Odoo's template): type icon + summary, "(originally assigned to …)" when it
+wasn't mine, the note in italics, the feedback lines.</p>
+<div class="row-of">
+  <div class="chatter">
+    <div class="msg"><div class="av">MA</div><div><b>Mitchell Admin</b> <span class="ph">4:41 PM</span><br>
+      ✓ Analyst4: for Marc (originally assigned to Marc Demo)<br>Called &lt;him&gt; &amp; agreed<br>second line</div></div>
+    <div class="msg"><div class="av">MA</div><div><b>Mitchell Admin</b> <span class="ph">4:41 PM</span><br>
+      ☏ Analyst4: call the plumber<br><i>Ask about &lt;the&gt; leak &amp; price</i><br>Called &lt;him&gt; &amp; agreed<br>second line</div></div>
+  </div>
+</div>
+
+<h2>4. Cancel: immediate, with Undo</h2>
+<p class="anno">✕ Cancel removes the row at once; toast for 8 s, bottom left. Undo puts the same activity back (same
+assignee, date, note; no second notice).</p>
+<div class="row-of">
+  <div class="toast">Activity cancelled <b><u>Undo</u></b> <span>✕</span></div>
+  <div class="toast">Couldn't cancel: This activity is already done <span>✕</span></div>
+</div>
+
+<h2>5. Other states</h2>
+<div class="row-of">
+  <div class="chatter">
+    <p class="anno" style="margin:0 0 6px">No activities: the section is not shown at all (as Odoo).</p>
+    <div class="bar"><span class="btn primary">Send message</span><span class="btn">Log note</span><span class="btn">Activity</span></div>
+    <div class="sec"><span>Today</span></div>
+    <div class="msg"><div class="av">MA</div><div><b>Mitchell Admin</b><br>Task Created</div></div>
+  </div>
+  <div class="chatter">
+    <p class="anno" style="margin:0 0 6px">Loading</p>
+    <div class="sec"><span>Planned Activities</span></div>
+    <div class="skel" style="width:80%"></div><div class="skel" style="width:60%"></div>
+  </div>
+  <div class="chatter">
+    <p class="anno" style="margin:0 0 6px">Collapsed (▸), remembered per browser</p>
+    <div class="sec"><span>▸ Planned Activities (3)</span></div>
+  </div>
+</div>
+
+<h2>6. Phone (390 px)</h2>
+<p class="anno">The chatter is the to-do's second tab on the phone (chunk 03). Rows stack; Done / Edit / Cancel are
+44 px targets; the Mark Done popover becomes a bottom sheet.</p>
+<div class="row-of">
+  <div class="phone">
+    <div class="bar"><span class="btn primary">Message</span><span class="btn">Note</span><span class="btn">Activity</span></div>
+    <div class="sec"><span>▾ Planned Activities (2)</span></div>
+    <div class="act"><div class="av">MA<span class="badge b-over">☏</span></div><div>
+      <div><span class="due-over">Yesterday:</span> <b>Analyst4: call the plumber</b></div>
+      <div class="ph" style="font-size:12px">for Mitchell Admin</div>
+      <div class="tools" style="gap:8px"><span class="btn">✓ Done</span><span class="btn">✎ Edit</span><span class="btn">✕ Cancel</span></div></div></div>
+    <div class="act"><div class="av">MA<span class="badge b-plan">✓</span></div><div>
+      <div><span class="due-plan">Due in 4 days:</span> <b>Analyst4: next step</b></div>
+      <div class="tools" style="gap:8px"><span class="btn">✓ Done</span><span class="btn">✎ Edit</span><span class="btn">✕ Cancel</span></div></div></div>
+    <div style="border-top:2px solid #000;margin-top:16px;padding-top:10px">
+      <b>Mark Done</b> <span class="ph">(bottom sheet)</span>
+      <div class="ta ph" style="min-height:90px">Write Feedback</div>
+      <div style="display:flex;flex-direction:column;gap:6px"><span class="btn primary" style="text-align:center">Done</span><span class="btn" style="text-align:center">Done &amp; schedule next</span><span class="btn" style="text-align:center">Discard</span></div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

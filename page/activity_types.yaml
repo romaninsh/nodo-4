@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Activity types
+body:
+  - kind: grid
+    name: activity_types
+    observe: activity_type
+    params:
+      columns: [label, summary_label, sequence, active, delay_count, delay_unit, delay_from, icon, category, res_model]

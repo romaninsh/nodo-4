@@ -1,0 +1,63 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# "Add Followers": colleagues only (Q-C3). Each picked person not yet following gets a
+# follower row with the default subtypes; with `notify`, the added people get one "You’ve
+# been added as a follower" notice (recipient rows and inbox notifications, never email,
+# Q-C1). People who already follow are skipped and not notified.
+# Spec: agents/chunks/03-chatter/notes/followers.md.
+# atomic: followers, their subtypes and the notice land together.
+kind: script
+label: Add Followers
+table: todo
+atomic: true
+params:
+  # res_users ids.
+  user_ids: { type: array, required: false }
+  notify: { type: bool, required: false }
+  message: { type: string, required: false }
+body: |
+  import "odoo_mail" as m;
+  let me = session.uid;
+  if me == () { fail("Sign in first"); }
+  let tid = parse_int(`${row.id}`);
+  if table("todo_user").where("task_id", tid).where("user_id", me).count() == 0 { fail("You are not on this to-do"); }
+  let t = table("todo").get(tid);
+  if t == () { fail("You are not on this to-do"); }
+  if t.project_id != () || t.parent_id != () { fail("Only to-dos can be changed here, not project tasks"); }
+  let author = table("person").get(me);
+
+  if args.user_ids == () || args.user_ids.len() == 0 { fail("Pick someone to add"); }
+  let people = [];
+  let seen = [];
+  for raw in args.user_ids {
+    let uid = parse_int(`${raw}`);
+    if seen.contains(uid) { continue; }
+    seen.push(uid);
+    let p = table("person").get(uid);
+    if p == () { fail(`User ${uid} can't follow this to-do`); }
+    if !m::colleague(p) { fail(`${p["partner.name"]} can't follow this to-do`); }
+    people.push(p);
+  }
+
+  let at = now();
+  let subtypes = table("subtype").list();
+  let added = [];
+  for p in people {
+    let pid = parse_int(`${p.partner_id}`);
+    if table("follower").where("res_model", "project.task").where("res_id", tid).where("partner_id", pid).count() > 0 { continue; }
+    let fid = table("follower").insert(m::follower_row(tid, pid));
+    for s in m::default_subtypes(subtypes, p.share != true) {
+      table("follower_subtype").insert(#{ mail_followers_id: fid, mail_message_subtype_id: s });
+    }
+    added.push(pid);
+  }
+
+  let notice = ();
+  if args.notify == true && added.len() > 0 {
+    let text = if args.message == () { "" } else { `${args.message}` };
+    notice = table("message").insert(m::invite(tid, t.name, text, author, at));
+    for pid in added {
+      table("message_partner").insert(#{ mail_message_id: notice, res_partner_id: pid });
+      table("notification").insert(m::inbox_notification(notice, #{ partner_id: pid }, author));
+    }
+  }
+  #{ added: added.len(), message_id: notice }

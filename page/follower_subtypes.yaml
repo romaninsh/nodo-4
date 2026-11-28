@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Follower subtypes
+body:
+  - kind: binder
+    name: follower_subtypes
+    observe: follower_subtype
+    params:
+      columns: [mail_followers_id, mail_message_subtype_id]

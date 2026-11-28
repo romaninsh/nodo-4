@@ -1,0 +1,36 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Delete a to-do and everything Odoo deletes with it: its messages (with their notifications
+# and recipients), followers (with their subtypes), activities, tag links and assignee rows.
+# The tags themselves stay. Spec: agents/chunks/01-board/notes/archive-duplicate-delete.md.
+# atomic: the to-do and its rows go together, or nothing goes.
+kind: script
+label: Delete
+table: todo
+atomic: true
+params:
+  # Only when another body calls it with a to-do's row map instead of a record.
+  id: { type: int, required: false }
+body: |
+  let me = session.uid;
+  let tid = parse_int(if is_def_var("row") { `${row.id}` } else { `${args.id}` });
+  // The row rules are lifted in this action: only an assignee may delete it.
+  if table("todo_user").where("task_id", tid).where("user_id", me).count() == 0 { fail("You are not on this to-do"); }
+  if table("attachment").where("res_model", "project.task").where("res_id", tid).count() > 0 {
+    fail("This to-do has attachments; delete it in Odoo for now");
+  }
+  for msg in table("message").where("model", "project.task").where("res_id", tid).list() {
+    let mid = parse_int(`${msg.id}`);
+    for n in table("notification").where("mail_message_id", mid).list() { table("notification").delete(n.id); }
+    for r in table("message_partner").where("mail_message_id", mid).list() { table("message_partner").delete(r.id); }
+    table("message").delete(msg.id);
+  }
+  for f in table("follower").where("res_model", "project.task").where("res_id", tid).list() {
+    let fid = parse_int(`${f.id}`);
+    for s in table("follower_subtype").where("mail_followers_id", fid).list() { table("follower_subtype").delete(s.id); }
+    table("follower").delete(f.id);
+  }
+  for a in table("activity").where("res_model", "project.task").where("res_id", tid).list() { table("activity").delete(a.id); }
+  for l in table("todo_tag").where("project_task_id", tid).list() { table("todo_tag").delete(l.id); }
+  for r in table("todo_user").where("task_id", tid).list() { table("todo_user").delete(r.id); }
+  table("todo").delete(tid);
+  #{ deleted: tid }

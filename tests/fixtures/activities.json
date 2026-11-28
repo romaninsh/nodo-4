@@ -1,0 +1,574 @@
+{
+ "partner": [
+  {
+   "id": 3,
+   "name": "Mitchell Admin",
+   "email": "admin@example.com",
+   "active": true
+  },
+  {
+   "id": 6,
+   "name": "Marc Demo",
+   "email": "mark.brown23@example.com",
+   "active": true
+  },
+  {
+   "id": 7,
+   "name": "Monica Light",
+   "email": "light@example.com",
+   "active": true
+  },
+  {
+   "id": 8,
+   "name": "Joel Willis",
+   "email": "joel.willis63@example.com",
+   "active": true
+  },
+  {
+   "id": 9,
+   "name": "Sam Newman",
+   "email": "sam@example.com",
+   "active": true
+  }
+ ],
+ "person": [
+  {
+   "id": 2,
+   "login": "admin",
+   "partner_id": 3,
+   "partner.name": "Mitchell Admin",
+   "partner.email": "admin@example.com",
+   "active": true,
+   "share": false,
+   "company_id": 1,
+   "notification_type": "email",
+   "is_regular": true,
+   "partner.tz": "Europe/London"
+  },
+  {
+   "id": 5,
+   "login": "demo",
+   "partner_id": 6,
+   "partner.name": "Marc Demo",
+   "partner.email": "mark.brown23@example.com",
+   "active": true,
+   "share": false,
+   "company_id": 1,
+   "notification_type": "email",
+   "is_regular": true,
+   "partner.tz": "Europe/Brussels"
+  },
+  {
+   "id": 6,
+   "login": "light",
+   "partner_id": 7,
+   "partner.name": "Monica Light",
+   "partner.email": "light@example.com",
+   "active": true,
+   "share": false,
+   "company_id": 1,
+   "notification_type": "email",
+   "is_regular": false,
+   "partner.tz": "Europe/Brussels"
+  },
+  {
+   "id": 7,
+   "login": "portal",
+   "partner_id": 8,
+   "partner.name": "Joel Willis",
+   "partner.email": "joel.willis63@example.com",
+   "active": true,
+   "share": true,
+   "company_id": 1,
+   "notification_type": "email",
+   "is_regular": false,
+   "partner.tz": "Europe/Brussels"
+  },
+  {
+   "id": 8,
+   "login": "sam",
+   "partner_id": 9,
+   "partner.name": "Sam Newman",
+   "partner.email": "sam@example.com",
+   "active": true,
+   "share": false,
+   "company_id": 1,
+   "notification_type": "inbox",
+   "is_regular": true,
+   "partner.tz": "Europe/London"
+  }
+ ],
+ "todo": [
+  {
+   "id": 205,
+   "name": "Analyst4: wizard to-do",
+   "priority": "0",
+   "state": "01_in_progress",
+   "active": true,
+   "sequence": 10,
+   "display_in_project": true,
+   "has_template_ancestor": false,
+   "is_template": false,
+   "recurring_task": false,
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-11-28T16:37:18Z",
+   "write_date": "2026-11-28T16:37:18Z",
+   "date_assign": "2026-11-28T16:37:18Z",
+   "date_deadline": "2026-12-02T00:00:00Z"
+  },
+  {
+   "id": 95,
+   "name": "Marc's private errand",
+   "priority": "0",
+   "state": "01_in_progress",
+   "active": true,
+   "sequence": 10,
+   "display_in_project": true,
+   "has_template_ancestor": false,
+   "is_template": false,
+   "recurring_task": false,
+   "create_uid": 5,
+   "write_uid": 5,
+   "create_date": "2026-11-27T09:00:00Z",
+   "write_date": "2026-11-27T09:00:00Z",
+   "date_assign": "2026-11-27T09:00:00Z"
+  }
+ ],
+ "personal_stage": [
+  {
+   "id": 5,
+   "name": {
+    "en_US": "Inbox"
+   },
+   "label": "Inbox",
+   "sequence": 1,
+   "fold": false,
+   "user_id": 2,
+   "active": true
+  },
+  {
+   "id": 12,
+   "name": {
+    "en_US": "Inbox"
+   },
+   "label": "Inbox",
+   "sequence": 1,
+   "fold": false,
+   "user_id": 5,
+   "active": true
+  }
+ ],
+ "todo_user": [
+  {
+   "id": 193,
+   "task_id": 205,
+   "user_id": 2,
+   "stage_id": 5
+  },
+  {
+   "id": 194,
+   "task_id": 205,
+   "user_id": 5,
+   "stage_id": 12
+  },
+  {
+   "id": 702,
+   "task_id": 95,
+   "user_id": 5,
+   "stage_id": 12
+  }
+ ],
+ "follower": [
+  {
+   "id": 656,
+   "res_model": "project.task",
+   "res_id": 205,
+   "partner_id": 3
+  },
+  {
+   "id": 640,
+   "res_model": "project.task",
+   "res_id": 95,
+   "partner_id": 6
+  }
+ ],
+ "follower_subtype": [
+  {
+   "id": "656:1",
+   "mail_followers_id": 656,
+   "mail_message_subtype_id": 1
+  },
+  {
+   "id": "640:1",
+   "mail_followers_id": 640,
+   "mail_message_subtype_id": 1
+  }
+ ],
+ "subtype": [
+  {
+   "id": 1,
+   "label": "Messages",
+   "description": null,
+   "res_model": null,
+   "internal": false,
+   "default": true,
+   "hidden": false,
+   "sequence": 0
+  },
+  {
+   "id": 4,
+   "label": "Important Notification",
+   "description": null,
+   "res_model": null,
+   "internal": true,
+   "default": false,
+   "hidden": false,
+   "sequence": 1
+  },
+  {
+   "id": 2,
+   "label": "Notes",
+   "description": null,
+   "res_model": null,
+   "internal": true,
+   "default": false,
+   "hidden": false,
+   "sequence": 90
+  },
+  {
+   "id": 3,
+   "label": "Activities",
+   "description": null,
+   "res_model": null,
+   "internal": true,
+   "default": false,
+   "hidden": false,
+   "sequence": 100
+  },
+  {
+   "id": 29,
+   "label": "Task Created",
+   "description": "Task Created",
+   "res_model": "project.task",
+   "internal": false,
+   "default": false,
+   "hidden": true,
+   "sequence": 1
+  },
+  {
+   "id": 30,
+   "label": "Stage Changed",
+   "description": "Stage changed",
+   "res_model": "project.task",
+   "internal": false,
+   "default": false,
+   "hidden": false,
+   "sequence": 1
+  },
+  {
+   "id": 35,
+   "label": "Task Done",
+   "description": "Task done",
+   "res_model": "project.task",
+   "internal": false,
+   "default": false,
+   "hidden": false,
+   "sequence": 105
+  },
+  {
+   "id": 37,
+   "label": "Task Rating",
+   "description": null,
+   "res_model": "project.task",
+   "internal": false,
+   "default": false,
+   "hidden": true,
+   "sequence": 108
+  }
+ ],
+ "message": [
+  {
+   "id": 5214,
+   "model": "project.task",
+   "res_id": 205,
+   "message_type": "notification",
+   "subtype_id": 29,
+   "author_id": 3,
+   "body": "<div><p>This new task is not part of any project.</p></div>",
+   "record_company_id": 1,
+   "email_add_signature": true,
+   "date": "2026-11-28T16:37:18Z",
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-11-28T16:37:18Z",
+   "write_date": "2026-11-28T16:37:18Z"
+  }
+ ],
+ "activity_type": [
+  {
+   "id": 4,
+   "name": {
+    "en_US": "To-Do"
+   },
+   "label": "To-Do",
+   "summary": {
+    "en_US": "To-Do"
+   },
+   "summary_label": "To-Do",
+   "sequence": 2,
+   "active": true,
+   "delay_count": 5,
+   "delay_unit": "days",
+   "delay_from": "previous_activity",
+   "icon": "check",
+   "category": "default",
+   "res_model": null,
+   "suggested_next_type_id": null,
+   "default_user_id": null,
+   "default_note": null
+  },
+  {
+   "id": 1,
+   "name": {
+    "en_US": "Email"
+   },
+   "label": "Email",
+   "summary": {
+    "en_US": "Email"
+   },
+   "summary_label": "Email",
+   "sequence": 3,
+   "active": true,
+   "delay_count": 0,
+   "delay_unit": "days",
+   "delay_from": "previous_activity",
+   "icon": "mail",
+   "category": "default",
+   "res_model": null,
+   "suggested_next_type_id": null,
+   "default_user_id": null,
+   "default_note": null
+  },
+  {
+   "id": 2,
+   "name": {
+    "en_US": "Call"
+   },
+   "label": "Call",
+   "summary": {
+    "en_US": "Call"
+   },
+   "summary_label": "Call",
+   "sequence": 6,
+   "active": true,
+   "delay_count": 2,
+   "delay_unit": "days",
+   "delay_from": "previous_activity",
+   "icon": "phone",
+   "category": "phonecall",
+   "res_model": null,
+   "suggested_next_type_id": null,
+   "default_user_id": null,
+   "default_note": null
+  },
+  {
+   "id": 3,
+   "name": {
+    "en_US": "Meeting"
+   },
+   "label": "Meeting",
+   "summary": {
+    "en_US": "Meeting"
+   },
+   "summary_label": "Meeting",
+   "sequence": 9,
+   "active": true,
+   "delay_count": 0,
+   "delay_unit": "days",
+   "delay_from": "previous_activity",
+   "icon": "calendar_today",
+   "category": "meeting",
+   "res_model": null,
+   "suggested_next_type_id": null,
+   "default_user_id": null,
+   "default_note": null
+  },
+  {
+   "id": 7,
+   "name": {
+    "en_US": "Contract to Renew"
+   },
+   "label": "Contract to Renew",
+   "summary": {
+    "en_US": "Contract to Renew"
+   },
+   "summary_label": "Contract to Renew",
+   "sequence": 10,
+   "active": true,
+   "delay_count": 0,
+   "delay_unit": "days",
+   "delay_from": "previous_activity",
+   "icon": "directions_car",
+   "category": "default",
+   "res_model": "fleet.vehicle.log.contract",
+   "suggested_next_type_id": null,
+   "default_user_id": null,
+   "default_note": null
+  },
+  {
+   "id": 5,
+   "name": {
+    "en_US": "Document"
+   },
+   "label": "Document",
+   "summary": {
+    "en_US": "Document"
+   },
+   "summary_label": "Document",
+   "sequence": 25,
+   "active": true,
+   "delay_count": 5,
+   "delay_unit": "days",
+   "delay_from": "previous_activity",
+   "icon": "upload",
+   "category": "upload_file",
+   "res_model": null,
+   "suggested_next_type_id": null,
+   "default_user_id": null,
+   "default_note": null
+  },
+  {
+   "id": 6,
+   "name": {
+    "en_US": "Exception"
+   },
+   "label": "Exception",
+   "summary": null,
+   "summary_label": null,
+   "sequence": 99,
+   "active": false,
+   "delay_count": 0,
+   "delay_unit": "days",
+   "delay_from": "previous_activity",
+   "icon": "warning",
+   "category": "default",
+   "res_model": null,
+   "suggested_next_type_id": null,
+   "default_user_id": null,
+   "default_note": null
+  }
+ ],
+ "activity": [
+  {
+   "id": 210,
+   "res_model_id": 2146,
+   "res_model": "project.task",
+   "res_id": 205,
+   "res_name": "Analyst4: wizard to-do",
+   "activity_type_id": 4,
+   "user_id": 2,
+   "user_tz": "Europe/London",
+   "summary": "Analyst4: next step",
+   "note": null,
+   "date_deadline": "2026-12-02",
+   "date_done": null,
+   "feedback": null,
+   "automated": false,
+   "technical_usage": "none",
+   "active": true,
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-11-28T16:37:18Z",
+   "write_date": "2026-11-28T16:37:18Z"
+  },
+  {
+   "id": 211,
+   "res_model_id": 2146,
+   "res_model": "project.task",
+   "res_id": 205,
+   "res_name": "Analyst4: wizard to-do",
+   "activity_type_id": 4,
+   "user_id": 2,
+   "user_tz": "Europe/London",
+   "summary": "Analyst4: wizard to-do",
+   "note": null,
+   "date_deadline": "2026-12-02",
+   "date_done": null,
+   "feedback": null,
+   "automated": false,
+   "technical_usage": "none",
+   "active": true,
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-11-28T16:37:18Z",
+   "write_date": "2026-11-28T16:37:18Z"
+  },
+  {
+   "id": 212,
+   "res_model_id": 2146,
+   "res_model": "project.task",
+   "res_id": 205,
+   "res_name": "Analyst4: wizard to-do",
+   "activity_type_id": 4,
+   "user_id": 5,
+   "user_tz": "Europe/Brussels",
+   "summary": "Analyst4: for Marc",
+   "note": null,
+   "date_deadline": "2026-12-03",
+   "date_done": null,
+   "feedback": null,
+   "automated": false,
+   "technical_usage": "none",
+   "active": true,
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-11-28T16:37:18Z",
+   "write_date": "2026-11-28T16:37:18Z"
+  },
+  {
+   "id": 213,
+   "res_model_id": 2146,
+   "res_model": "project.task",
+   "res_id": 205,
+   "res_name": "Analyst4: wizard to-do",
+   "activity_type_id": 1,
+   "user_id": 2,
+   "user_tz": "Europe/London",
+   "summary": "Analyst4: already done",
+   "note": null,
+   "date_deadline": "2026-11-27",
+   "date_done": "2026-11-28",
+   "feedback": "ok",
+   "automated": false,
+   "technical_usage": "none",
+   "active": false,
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-11-28T16:37:18Z",
+   "write_date": "2026-11-28T16:37:18Z"
+  },
+  {
+   "id": 220,
+   "res_model_id": 2146,
+   "res_model": "project.task",
+   "res_id": 95,
+   "res_name": "Marc's private errand",
+   "activity_type_id": 4,
+   "user_id": 5,
+   "user_tz": "Europe/Brussels",
+   "summary": "Marc: buy stamps",
+   "note": null,
+   "date_deadline": "2026-11-30",
+   "date_done": null,
+   "feedback": null,
+   "automated": false,
+   "technical_usage": "none",
+   "active": true,
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-11-27T09:00:00Z",
+   "write_date": "2026-11-27T09:00:00Z"
+  }
+ ]
+}

@@ -1,0 +1,124 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Schedule Activity on a to-do: the activity (type defaults for what is left empty), the
+# assignee as a follower when they don't follow yet, and, when the assignee isn't me, the
+# "assigned to you" notice with an inbox notification (never an email). With `done` (the
+# dialog's Mark Done) the activity is created and marked done at once: no notice, the done
+# message instead. The to-do row is not written (Odoo doesn't).
+# Spec: agents/chunks/04-activities/notes/schedule-edit-cancel.md, mark-done.md.
+# atomic: the activity, follower, notice (or done message) land together.
+kind: script
+label: Schedule activity
+table: todo
+atomic: true
+params:
+  activity_type_id: { type: int, required: false }
+  summary: { type: string, required: false }
+  # YYYY-MM-DD; empty = the type's default.
+  date_deadline: { type: string, required: false }
+  # res_users id; empty = the type's default user, else me. Only one of the to-do's assignees (Q-A1).
+  user_id: { type: int, required: false }
+  # Plain text (Q-A5), stored as Odoo's editor stores it.
+  note_text: { type: string, required: false }
+  done: { type: bool, required: false }
+  feedback: { type: string, required: false }
+body: |
+  import "odoo_mail" as m;
+  import "board" as b;
+  let me = session.uid;
+  if me == () { fail("Sign in first"); }
+  let tid = parse_int(`${row.id}`);
+  // The row rules are lifted in this action: only an assignee may schedule.
+  if table("todo_user").where("task_id", tid).where("user_id", me).count() == 0 { fail("You are not on this to-do"); }
+  let t = table("todo").get(tid);
+  if t == () { fail("You are not on this to-do"); }
+  if t.project_id != () || t.parent_id != () { fail("Only to-dos can be changed here, not project tasks"); }
+  let author = table("person").get(me);
+  let at = now();
+
+  if args.activity_type_id == () { fail("Pick an activity type for to-dos"); }
+  let ty = table("activity_type").get(args.activity_type_id);
+  if !b::offered_type(ty) { fail("Pick an activity type for to-dos"); }
+
+  // Today in my time zone (Rhai has none: Postgres answers; UTC in the scenario tests).
+  let today = today();
+  let tz = author["partner.tz"];
+  if tz != () && tz != "" && tz != "UTC" {
+    let r = table("local_today", #{ tz: tz }).first();
+    if r != () { today = date(r.day); }
+  }
+  let d = b::activity_defaults(ty, (), today);
+
+  let summary = if args.summary == () { "" } else { `${args.summary}` };
+  summary.trim();
+  if summary == "" { summary = d.summary; }
+  let deadline = d.date_deadline;
+  if args.date_deadline != () && args.date_deadline != "" {
+    let picked = b::valid_day(args.date_deadline);
+    if picked == () { fail(b::date_range_message()); }
+    deadline = picked.format("%Y-%m-%d");
+  }
+  let uid = if args.user_id != () { parse_int(`${args.user_id}`) } else if d.user_id != () { parse_int(`${d.user_id}`) } else { me };
+
+  // Q-A1: one of the to-do's assignees, and a colleague.
+  let assignee = table("person").get(uid);
+  let aname = if assignee == () { `User ${uid}` } else { b::person_name(assignee) };
+  if table("todo_user").where("task_id", tid).where("user_id", uid).count() == 0 { fail(`${aname} isn't on this to-do`); }
+  if !m::colleague(assignee) { fail(`${aname} can't be given activities`); }
+
+  let note = m::note_html(args.note_text);
+  if note == () && d.note != () && d.note != "" { note = d.note; }
+
+  let rec = #{
+    res_model: "project.task",
+    res_model_id: 2146,
+    res_id: tid,
+    res_name: t.name,
+    activity_type_id: parse_int(`${ty.id}`),
+    summary: if summary == "" { () } else { summary },
+    note: note,
+    date_deadline: date(deadline),
+    user_id: uid,
+    user_tz: assignee["partner.tz"],
+    automated: false,
+    technical_usage: "none",
+    active: true,
+  };
+  let aid = table("activity").insert(rec);
+
+  // The assignee follows the to-do (mail_activity.py:create → message_subscribe).
+  let apid = parse_int(`${assignee.partner_id}`);
+  if table("follower").where("res_model", "project.task").where("res_id", tid).where("partner_id", apid).count() == 0 {
+    let fid = table("follower").insert(m::follower_row(tid, apid));
+    for s in m::default_subtypes(table("subtype").list(), assignee.share != true) {
+      table("follower_subtype").insert(#{ mail_followers_id: fid, mail_message_subtype_id: s });
+    }
+  }
+
+  if args.done != true {
+    // The "assigned to you" notice, inbox only; none for myself.
+    if uid != me {
+      let mid = table("message").insert(m::activity_assigned(tid, t.name, if summary == "" { ty.label } else { summary }, assignee, author, deadline, at));
+      table("message_partner").insert(#{ mail_message_id: mid, res_partner_id: apid });
+      table("notification").insert(m::inbox_notification(mid, assignee, author));
+    }
+    return #{ id: aid };
+  }
+
+  // Mark Done in the dialog: the done message, then the activity archived.
+  let originally = if uid != me { aname } else { () };
+  let parent = b::post_parent(table("message").where("model", "project.task").where("res_id", tid).list());
+  let done_msg = m::activity_done(tid, rec, ty.icon, args.feedback, originally, author, parent, at);
+  let mid = table("message").insert(done_msg);
+  for f in table("follower").where("res_model", "project.task").where("res_id", tid).list() {
+    let pid = parse_int(`${f.partner_id}`);
+    if pid == author.partner_id { continue; }
+    if table("follower_subtype").where("mail_followers_id", f.id).where("mail_message_subtype_id", 3).count() == 0 { continue; }
+    let u = table("person").where("partner_id", pid).first();
+    if u == () || u.share == true || u.active != true { continue; }
+    table("notification").insert(m::inbox_notification(mid, #{ partner_id: pid }, author));
+  }
+  let fb = if args.feedback == () { "" } else { `${args.feedback}` };
+  let fb_check = fb;
+  fb_check.trim();
+  table("activity").patch(aid, #{ active: false, date_done: date(at.format("%Y-%m-%d")), feedback: if fb_check == "" { () } else { fb } });
+  #{ id: aid, message_id: mid }

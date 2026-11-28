@@ -1,0 +1,108 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Edit an open activity: only the fields sent change. A new assignee (one of the to-do's
+# assignees, Q-A1) other than me and the old one gets the "assigned to you" notice (inbox
+# only) and becomes a follower. A note Odoo wrote with formatting is never rewritten
+# (binding rule): without note_text the note is untouched.
+# Spec: agents/chunks/04-activities/notes/schedule-edit-cancel.md.
+# atomic: the activity, follower and notice land together.
+kind: script
+label: Edit activity
+table: todo
+atomic: true
+params:
+  activity_id: { type: int, required: false }
+  activity_type_id: { type: int, required: false }
+  summary: { type: string, required: false }
+  date_deadline: { type: string, required: false }
+  user_id: { type: int, required: false }
+  note_text: { type: string, required: false }
+body: |
+  import "odoo_mail" as m;
+  import "board" as b;
+  let me = session.uid;
+  if me == () { fail("Sign in first"); }
+  let tid = parse_int(`${row.id}`);
+  if table("todo_user").where("task_id", tid).where("user_id", me).count() == 0 { fail("You are not on this to-do"); }
+  let t = table("todo").get(tid);
+  if t == () { fail("You are not on this to-do"); }
+  if t.project_id != () || t.parent_id != () { fail("Only to-dos can be changed here, not project tasks"); }
+  let author = table("person").get(me);
+  let at = now();
+
+  let a = if args.activity_id == () { () } else { table("activity").get(args.activity_id) };
+  if a == () || a.res_model != "project.task" || `${a.res_id}` != `${tid}` { fail("That activity is not on this to-do"); }
+  if a.active == false { fail("This activity is already done"); }
+  let aid = parse_int(`${a.id}`);
+
+  let patch = #{};
+  let type_id = if a.activity_type_id == () { () } else { parse_int(`${a.activity_type_id}`) };
+  if args.activity_type_id != () && parse_int(`${args.activity_type_id}`) != type_id {
+    let ty = table("activity_type").get(args.activity_type_id);
+    if !b::offered_type(ty) { fail("Pick an activity type for to-dos"); }
+    type_id = parse_int(`${ty.id}`);
+    patch.activity_type_id = type_id;
+  }
+  let summary = a.summary;
+  if args.summary != () {
+    let s = `${args.summary}`;
+    s.trim();
+    let v = if s == "" { () } else { s };
+    if v != a.summary { patch.summary = v; summary = v; }
+  }
+  let deadline = if a.date_deadline == () { () } else { date(a.date_deadline).format("%Y-%m-%d") };
+  if args.date_deadline != () && args.date_deadline != "" {
+    let picked = b::valid_day(args.date_deadline);
+    if picked == () { fail(b::date_range_message()); }
+    let dl = picked.format("%Y-%m-%d");
+    if dl != deadline { patch.date_deadline = date(dl); deadline = dl; }
+  }
+  if args.note_text != () {
+    let old_text = m::plain_note(a.note);
+    let new_note = m::note_html(args.note_text);
+    if old_text == () {
+      // Formatting from Odoo: read-only in the dialog, which then sends no note_text, so the
+      // other fields save. Text sent unchanged is no change; a changed text is refused.
+      let shown = html::text(`${a.note}`);
+      shown.trim();
+      let sent = `${args.note_text}`;
+      sent.replace("\r", "");
+      sent.trim();
+      if sent != shown { fail("This note has formatting from Odoo and is kept as it is"); }
+    } else if new_note != a.note { patch.note = new_note; }
+  }
+  let old_uid = if a.user_id == () { () } else { parse_int(`${a.user_id}`) };
+  let new_assignee = ();
+  if args.user_id != () && parse_int(`${args.user_id}`) != old_uid {
+    let uid = parse_int(`${args.user_id}`);
+    let p = table("person").get(uid);
+    let pname = if p == () { `User ${uid}` } else { b::person_name(p) };
+    if table("todo_user").where("task_id", tid).where("user_id", uid).count() == 0 { fail(`${pname} isn't on this to-do`); }
+    if !m::colleague(p) { fail(`${pname} can't be given activities`); }
+    patch.user_id = uid;
+    patch.user_tz = p["partner.tz"];
+    new_assignee = p;
+    new_assignee.uid = uid;
+  }
+  if patch.len() == 0 { return #{ id: aid }; }
+  table("activity").patch(aid, patch);
+
+  if new_assignee != () {
+    let apid = parse_int(`${new_assignee.partner_id}`);
+    if table("follower").where("res_model", "project.task").where("res_id", tid).where("partner_id", apid).count() == 0 {
+      let fid = table("follower").insert(m::follower_row(tid, apid));
+      for s in m::default_subtypes(table("subtype").list(), new_assignee.share != true) {
+        table("follower_subtype").insert(#{ mail_followers_id: fid, mail_message_subtype_id: s });
+      }
+    }
+    if new_assignee.uid != me {
+      let label = summary;
+      if label == () || label == "" {
+        let ty = if type_id == () { () } else { table("activity_type").get(type_id) };
+        label = if ty == () { "" } else { ty.label };
+      }
+      let mid = table("message").insert(m::activity_assigned(tid, if a.res_name == () { t.name } else { a.res_name }, label, new_assignee, author, deadline, at));
+      table("message_partner").insert(#{ mail_message_id: mid, res_partner_id: apid });
+      table("notification").insert(m::inbox_notification(mid, new_assignee, author));
+    }
+  }
+  #{ id: aid }

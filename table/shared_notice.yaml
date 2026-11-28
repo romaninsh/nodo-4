@@ -1,0 +1,43 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# My inbox assignment notices ("You have been assigned to …", chunk 01) on the to-dos I am on:
+# the board's "New · shared by <name>" mark (chunk 05, Q-S2 A) shows while one is unread, and
+# opening the to-do marks it read (mark_read). Rows Odoo itself writes count the same.
+# Spec: agents/chunks/05-sharing/notes/assignment-notice-visibility.md.
+datasource: odoo
+table: mail_notification
+title: Shared with me
+allow: { actions: [] }
+columns:
+  - { name: id, type: int, flags: [id] }
+  - { name: mail_message_id, type: int, label: Message }
+  - { name: res_partner_id, type: int }
+  - { name: notification_type, type: string }
+  - { name: is_read, type: bool }
+  # Odoo leaves is_read NULL for a new notice: NULL counts as unread.
+  - name: unread
+    type: bool
+    expr: >-
+      sql::expr("(mail_notification.is_read IS NOT TRUE)")
+  - name: task_id
+    type: int
+    label: To-do
+    expr: >-
+      sql::expr("(SELECT m.res_id FROM mail_message m WHERE m.id = mail_notification.mail_message_id)")
+  - name: shared_by
+    type: string
+    label: Shared by
+    expr: >-
+      sql::expr("(SELECT p.name FROM mail_message m JOIN res_partner p ON p.id = m.author_id WHERE m.id = mail_notification.mail_message_id)")
+# A new notice comes with a mail_message row and a to-do write; a read only changes this
+# row (no NOTIFY trigger on mail_notification), so the web hides the mark itself after mark_read.
+postgres:
+  listen: [mail_message, project_task]
+invariants:
+  res_partner_id:
+    script: |
+      // Mine only, inbox, on the assignment notices of to-dos (not project tasks) I am on.
+      // Activity notices are user_notification too ("… assigned to you"): the subject of
+      // Odoo's project.task_message_user_assigned template tells them apart.
+      table.with_condition(sql::expr(
+        "notification_type = 'inbox' AND res_partner_id::integer IN (SELECT u.partner_id FROM res_users u WHERE u.id = {}) AND mail_message_id::integer IN (SELECT m.id FROM mail_message m JOIN project_task t ON t.id = m.res_id JOIN project_task_user_rel r ON r.task_id = t.id WHERE m.model = 'project.task' AND m.message_type = 'user_notification' AND m.subject LIKE 'You have been assigned to %' AND r.user_id = {} AND t.project_id IS NULL AND t.parent_id IS NULL)",
+        [session.uid, session.uid]));

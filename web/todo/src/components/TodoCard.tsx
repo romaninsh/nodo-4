@@ -1,0 +1,314 @@
+import { useEffect, useState, type DragEvent } from "react";
+import { plainError } from "@/lib/errors";
+import { observer } from "@vantage-ui/client/react";
+import { Archive, ArchiveRestore, Check, Copy, EllipsisVertical, Trash2, MoveRight, Star } from "lucide-react";
+import { ActivityBadge } from "./activities/live";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/utils";
+import { PRIORITY_LABELS, idList, initials, relativeDeadline, tagClass } from "@/lib/format";
+import type { Stages, Todos } from "../vantage.gen";
+import { deleteText, useConfirm } from "./Confirm";
+import { useToast } from "./Toast";
+import { useDuplicated } from "@/lib/duplicated";
+import { sharedLabel } from "@/lib/seen";
+
+export type Activity = { state: string | null; icon: string | null; title: string | null };
+
+export type Lookups = {
+  stages: readonly Stages[];
+  tagById: Map<string, { label: string | null; color: number | null }>;
+  nameById: Map<string, string | null>;
+  activityById: Map<string, Activity>;
+  showClosed: boolean;
+  onError: (msg: string) => void;
+  keep?: (id: string) => void; // keep this card in place until the filters change
+  freshIds?: Set<string>; // just added: shown at the top, highlighted
+  sharedBy?: Map<string, string>; // to-do id → who shared it with me, while unopened (chunk 05, Q-S2)
+};
+
+// "New · shared by <name>" on a card or a list row shared with me that I haven't opened.
+export function SharedMark({ name, className }: { name: string; className?: string }) {
+  return (
+    <span className={cn("inline-block rounded bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary", className)} title="Opening it marks it as seen">
+      {sharedLabel(name)}
+    </span>
+  );
+}
+
+
+export const CLOSED = ["1_done", "1_canceled"];
+const MAX_TAGS = 8;
+
+type Result = Promise<{ ok: boolean; error?: { message: string } }>;
+
+type CardProps = {
+  todo: Todos;
+  stageId?: string; // grouped by personal stage: the "Move to" menu lists my other columns
+  lookups: Lookups;
+  onDropAfter?: (dragged: string, after: string) => void; // undefined: no dropping here
+  focused?: boolean;
+  onFocusCard?: () => void;
+  onOpen?: () => void;
+};
+
+export const TodoCard = observer(({ todo, stageId, lookups, onDropAfter, focused, onFocusCard, onOpen }: CardProps) => {
+    const [hover, setHover] = useState(0);
+    const [over, setOver] = useState(false);
+    const confirm = useConfirm();
+    const toast = useToast();
+    const onDuplicated = useDuplicated();
+    const archived = todo.active === false;
+    const isFresh = lookups.freshIds?.has(todo.id) ?? false;
+    const sharedBy = lookups.sharedBy?.get(todo.id);
+    async function archive() {
+      const out = await todo.archive();
+      if (!out.ok) return lookups.onError(plainError(out.error?.message, "That didn't work"));
+      toast(`Archived "${todo.name ?? ""}"`, () => void run(todo.unarchive()));
+    }
+    // A done card that no longer matches the filter is read by id and isn't refreshed, so
+    // the card shows the state it asked for until the server's own value arrives.
+    const [stateOverride, setStateOverride] = useState<string | undefined>();
+    useEffect(() => {
+      if (stateOverride && todo.state === stateOverride) setStateOverride(undefined);
+    }, [todo.state, stateOverride]);
+    async function toggleDone() {
+      lookups.keep?.(todo.id); // stays here, dimmed, so the tick can be undone on the spot
+      const next = (stateOverride ?? todo.state) === "1_done" ? "01_in_progress" : "1_done";
+      setStateOverride(next);
+      const out = await todo.toggle_done();
+      if (!out.ok) {
+        setStateOverride(undefined);
+        lookups.onError(plainError(out.error?.message, "That didn't work"));
+      }
+    }
+    const state = stateOverride ?? todo.state;
+    const done = state === "1_done";
+    const dim = CLOSED.includes(state ?? "");
+    const priority = Number(todo.priority ?? "0");
+    const tags = idList(todo.tag_ids)
+      .map((id) => ({ id, ...(lookups.tagById.get(id) ?? { label: "…", color: 0 }) }))
+      .sort((a, b) => (a.label ?? "").localeCompare(b.label ?? ""));
+    const assignees = idList(todo.assignee_ids)
+      .map((id) => ({ id, name: lookups.nameById.get(id) ?? "" }))
+      .sort((a, b) => (a.name ?? "").localeCompare(b.name ?? ""));
+    const deadline = todo.date_deadline ? relativeDeadline(todo.date_deadline) : undefined;
+    const activity = lookups.activityById.get(todo.id);
+
+    async function run(p: Result) {
+      const out = await p;
+      if (!out.ok) lookups.onError(plainError(out.error?.message, "That didn't work"));
+    }
+    const shown = assignees.length > 2 ? assignees.slice(0, 1) : assignees;
+
+    // The copy opens in the panel at once, its title selected for renaming.
+    async function duplicate() {
+      const r = todo.$run.duplicate.start({});
+      const out = await r.done;
+      if (!out.ok) return lookups.onError(plainError(r.error?.message, "That didn't work"));
+      onDuplicated([String((out.value as { id: number | string }).id)]);
+    }
+
+    async function remove() {
+      if (await confirm({ title: "Delete to-do", body: deleteText(todo.name), confirm: "Delete", cancel: "Keep it", danger: true }))
+        await run(todo.delete_todo());
+    }
+
+    return (
+      <Card
+        data-card-id={todo.id}
+        tabIndex={0}
+        role="article"
+        aria-label={todo.name ?? "To-do"}
+        onFocus={onFocusCard}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && e.target === e.currentTarget) onOpen?.();
+        }}
+        // A click on the card opens its form (not on its stars, check or menus).
+        onClick={(e) => {
+          if ((e.target as HTMLElement).closest("button,a,input,[role=menu],[role=menuitem]")) return;
+          onOpen?.();
+        }}
+        draggable
+        onDragStart={(e: DragEvent) => e.dataTransfer.setData("text/todo", todo.id)}
+        onDragOver={(e: DragEvent) => {
+          if (!onDropAfter) return;
+          e.preventDefault();
+          e.stopPropagation();
+          setOver(true);
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e: DragEvent) => {
+          if (!onDropAfter) return;
+          e.preventDefault();
+          e.stopPropagation();
+          setOver(false);
+          const dragged = e.dataTransfer.getData("text/todo");
+          if (dragged && dragged !== todo.id) onDropAfter(dragged, todo.id);
+        }}
+        className={cn(
+          "group p-3 outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          focused && "ring-2 ring-ring",
+          over && "shadow-[0_3px_0_0_var(--ring)]",
+          isFresh && "animate-[fresh_1.6s_ease-out] border-primary/40",
+        )}
+      >
+        <div className={cn((dim || archived) && "opacity-50")}>
+          <div className="flex items-start gap-1">
+            <p className="flex-1 text-[15px] font-semibold leading-snug break-words">{todo.name}</p>
+            {stageId && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  {/* Always there on the phone; on a desktop only on hover or focus. */}
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="-mt-1 size-11 shrink-0 md:size-8 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 md:data-[state=open]:opacity-100"
+                    aria-label="Move to column"
+                  >
+                    <MoveRight className="size-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuLabel>Move to</DropdownMenuLabel>
+                  {lookups.stages
+                    .filter((s) => s.id !== stageId)
+                    .map((s) => (
+                      <DropdownMenuItem
+                        key={s.id}
+                        onSelect={() => void run(todo.move_card({ stage_id: Number(s.id), include_closed: lookups.showClosed }))}
+                      >
+                        {s.label}
+                      </DropdownMenuItem>
+                    ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="-mt-1 -mr-1 size-11 shrink-0 md:size-8 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 md:data-[state=open]:opacity-100"
+                  aria-label="To-do actions"
+                >
+                  <EllipsisVertical className="size-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {todo.active === false ? (
+                  <DropdownMenuItem onSelect={() => void run(todo.unarchive())}>
+                    <ArchiveRestore className="size-4" /> Unarchive
+                  </DropdownMenuItem>
+                ) : (
+                  <DropdownMenuItem onSelect={() => void archive()}>
+                    <Archive className="size-4" /> Archive
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuItem onSelect={() => void duplicate()}>
+                  <Copy className="size-4" /> Duplicate
+                </DropdownMenuItem>
+                <DropdownMenuItem className="text-destructive" onSelect={() => void remove()}>
+                  <Trash2 className="size-4" /> Delete
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+          {archived && (
+            <span className="mt-1 inline-block rounded bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">Archived</span>
+          )}
+          {sharedBy && <SharedMark name={sharedBy} className="mt-1" />}
+          {deadline && (
+            <p
+              className={cn(
+                "mt-1 text-sm",
+                deadline.tone === "overdue" && "font-semibold text-red-600",
+                deadline.tone === "today" && "font-semibold text-amber-600",
+                deadline.tone === "future" && "text-muted-foreground",
+              )}
+              title={deadline.full}
+            >
+              {deadline.text}
+            </p>
+          )}
+          {tags.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-1">
+              {tags.slice(0, MAX_TAGS).map((t) => (
+                <span key={t.id} className={cn("rounded-full px-2 py-0.5 text-xs", tagClass(t.color))}>
+                  {t.label}
+                </span>
+              ))}
+              {tags.length > MAX_TAGS && (
+                <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">+{tags.length - MAX_TAGS}</span>
+              )}
+            </div>
+          )}
+        </div>
+        <div className="mt-2 flex items-center gap-1">
+          <div className={cn("flex items-center", dim && "opacity-50")} onMouseLeave={() => setHover(0)}>
+            {[1, 2, 3].map((n) => (
+              <button
+                key={n}
+                className="p-2 md:p-1"
+                aria-label={PRIORITY_LABELS[n]}
+                aria-pressed={n <= priority}
+                title={PRIORITY_LABELS[n]}
+                onMouseEnter={() => setHover(n)}
+                onClick={() => void run(todo.set_priority({ priority: String(n) }))}
+              >
+                <Star
+                  className={cn(
+                    "size-4",
+                    n <= (hover || priority) ? "fill-amber-400 text-amber-400" : "text-muted-foreground/50",
+                  )}
+                />
+              </button>
+            ))}
+            {/* Chunk 04: a click opens the activity popover. */}
+            <ActivityBadge todoId={todo.id} title={todo.name ?? ""} state={activity?.state ?? null} icon={activity?.icon ?? null} label={activity?.title} className="ml-1" />          </div>
+          <div className="ml-auto flex items-center gap-1">
+            {assignees.length > 1 && (
+              <div className={cn("flex items-center", dim && "opacity-50")}>
+                {shown.map((a) => (
+                  <span
+                    key={a.id}
+                    title={a.name ?? ""}
+                    className="-ml-1 flex size-6 items-center justify-center rounded-full border-2 border-card bg-primary/15 text-[10px] font-semibold text-primary"
+                  >
+                    {initials(a.name)}
+                  </span>
+                ))}
+                {assignees.length > 2 && (
+                  <span className="-ml-1 flex size-6 items-center justify-center rounded-full border-2 border-card bg-muted text-[10px] font-semibold">
+                    +{assignees.length - 1}
+                  </span>
+                )}
+              </div>
+            )}
+            <button
+              aria-label={done ? "Mark as to-do" : "Mark as done"}
+              aria-pressed={done}
+              title={done ? "Mark as to-do" : "Mark as done"}
+              onClick={() => void toggleDone()}
+              className={cn(
+                "flex size-11 items-center justify-center rounded-full border-2 md:size-7",
+                done
+                  ? "border-green-600 bg-green-600 text-white"
+                  : "border-muted-foreground/40 text-transparent hover:text-green-600",
+              )}
+            >
+              <Check className="size-4" />
+            </button>
+          </div>
+        </div>
+      </Card>
+    );
+  },
+);

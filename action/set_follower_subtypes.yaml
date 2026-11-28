@@ -1,0 +1,50 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# "Edit Notification Preferences" for a follower of this to-do: its subtypes become exactly
+# `subtype_ids` (offered ones only) and the follower row is written; an empty list removes
+# the follower, as Odoo's dialog does. Spec: agents/chunks/03-chatter/notes/followers.md.
+# atomic: the subtype rows and the follower change together.
+kind: script
+label: Edit Notification Preferences
+table: todo
+atomic: true
+params:
+  follower_id: { type: int }
+  subtype_ids: { type: array, required: false }
+body: |
+  import "odoo_mail" as m;
+  let me = session.uid;
+  if me == () { fail("Sign in first"); }
+  let tid = parse_int(`${row.id}`);
+  if table("todo_user").where("task_id", tid).where("user_id", me).count() == 0 { fail("You are not on this to-do"); }
+  let t = table("todo").get(tid);
+  if t == () { fail("You are not on this to-do"); }
+  if t.project_id != () || t.parent_id != () { fail("Only to-dos can be changed here, not project tasks"); }
+  let f = table("follower").get(args.follower_id);
+  if f == () || f.res_model != "project.task" || parse_int(`${f.res_id}`) != tid { fail("That follower isn't on this to-do"); }
+
+  let wanted = [];
+  if args.subtype_ids != () {
+    for raw in args.subtype_ids {
+      let sid = parse_int(`${raw}`);
+      if wanted.contains(sid) { continue; }
+      if !m::offered_subtype(table("subtype").get(sid)) { fail("That notification type isn't available"); }
+      wanted.push(sid);
+    }
+  }
+  let current = table("follower_subtype").where("mail_followers_id", f.id).list();
+  if wanted.len() == 0 {
+    for s in current { table("follower_subtype").delete(s.id); }
+    table("follower").delete(f.id);
+    return #{ removed: f.id };
+  }
+  let have = [];
+  for s in current {
+    let sid = parse_int(`${s.mail_message_subtype_id}`);
+    if wanted.contains(sid) { have.push(sid); } else { table("follower_subtype").delete(s.id); }
+  }
+  for sid in wanted {
+    if !have.contains(sid) { table("follower_subtype").insert(#{ mail_followers_id: f.id, mail_message_subtype_id: sid }); }
+  }
+  // Odoo writes the follower row (write_uid, write_date: the normalise hook).
+  table("follower").patch(f.id, #{ write_uid: me });
+  #{ id: f.id, subtype_ids: wanted }

@@ -1,0 +1,204 @@
+# Sharing with colleagues (chunk 05): what the list's multi-edit of Assignees writes, and the
+# "colleagues only" rule for every way of adding an assignee. Specs:
+# agents/chunks/05-sharing/notes/list-assignees-edit.md, colleagues-only-assignees.md,
+# follower-visibility.md. What chunk 02 already built (adding / removing from the form, a new
+# assignee's first column, followers, the notice) is proved in form.yaml and board.yaml.
+# Expected rows read from Odoo 20 on 2026-11-28: to-dos 211/212 multi-edited in Odoo's list
+# (messages 5245-5248, rel rows in Marc's Inbox 12, followers 667/668, one write_date for both).
+# Fixture: chatter (Mitchell 2 on 195 and 196 in his Inbox 5; Marc 5 on 95 in Inbox 12; Sam 8
+# follows 195 without being on it; Monica 6 is internal but not a To-do user, is_regular false;
+# Sam and Monica have no columns). On the first test_run adjust lookups, never the values.
+fixtures: chatter
+vars:
+  chatter_todo: { record: todo, id: 195 }
+  second:       { record: todo, id: 196 }
+  errand:       { record: todo, id: 95 }
+  # The panel's record: the chatter's actions run on it (assignees and followers, Q-S1).
+  chatter_detail: { record: todo_detail, id: 195 }
+  mine:      { vista: todo_user, where: { user_id: 2 } }
+  marcs:     { vista: todo_user, where: { user_id: 5 } }
+  sams:      { vista: todo_user, where: { user_id: 8 } }
+  followers: { vista: follower, where: { res_model: "project.task" } }
+  messages:  { vista: message, where: { model: "project.task" } }
+  notices:   { vista: notification, where: { author_id: 3 } }
+  stages:    { vista: personal_stage, where: { active: true } }
+
+scenarios:
+
+  # ---------------------------------------------------------------- list multi-edit of Assignees
+  # Odoo: tick rows, edit the Assignees cell of one, Save → "Field: Assignees / Add: Marc Demo"
+  # → Update. The change is a delta (LINK / UNLINK commands), applied to every ticked row.
+  multi-edit-assignees:
+    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-11-28T18:10:26Z
+    steps:
+      - step: Mitchell ticks both to-dos, adds Marc in the Assignees cell and confirms Update
+        do: { action: multi_edit, args: { ids: [195, 196], field: user_ids, add_user_ids: [5] } }
+        assert:
+          # Marc joins each in HIS first column (Inbox 12), never in Mitchell's
+          - 'marcs.where("task_id", 195).first().stage_id == 12'
+          - 'marcs.where("task_id", 196).first().stage_id == 12'
+          - 'mine.where("task_id", 195).first().stage_id == 5'
+          # Marc follows both (subtype 1)
+          - 'followers.where("res_id", 195).where("partner_id", 6).count() == 1'
+          - 'followers.where("res_id", 196).where("partner_id", 6).count() == 1'
+          # one notice per to-do, inbox only (chunk 01 Q1)
+          - 'messages.where("res_id", 195).where("message_type", "user_notification").first().subject == "You have been assigned to Analyst3: chatter test"'
+          - 'messages.where("res_id", 196).where("message_type", "user_notification").first().subject == "You have been assigned to Analyst5: multi-edit two"'
+          - 'notices.where("res_partner_id", 6).count() == 2'
+          - 'notices.where("res_partner_id", 6).first().notification_type == "inbox"'
+          # one tracking message per to-do, the Assignees line only, as a note (subtype 2)
+          # (195 already has a Priority tracking message, 5201, in the fixture)
+          - 'messages.where("res_id", 195).where("message_type", "tracking").where("body", "<div>Mitchell Admin → <b>Mitchell Admin, Marc Demo</b> <i>(Assignees)</i>\n</div>").count() == 1'
+          - 'messages.where("res_id", 196).where("message_type", "tracking").first().body == "<div>Mitchell Admin → <b>Mitchell Admin, Marc Demo</b> <i>(Assignees)</i>\n</div>"'
+          - 'messages.where("res_id", 196).where("message_type", "tracking").first().subtype_id == 2'
+          # the notice comes before the tracking message, as in Odoo (5246 then 5248)
+          - 'parse_int(messages.where("res_id", 196).where("message_type", "user_notification").first().id) < parse_int(messages.where("res_id", 196).where("message_type", "tracking").first().id)'
+          # the to-do rows are written (binding rule), both with the same stamp; date_assign kept
+          - chatter_todo.write_uid == 2
+          - 'chatter_todo.write_date == date("2026-11-28T18:10:26Z")'
+          - 'second.write_date == date("2026-11-28T18:10:26Z")'
+          - 'second.date_assign == date("2026-11-28T12:10:00Z")'
+        what_if: [multi-edit-already-there, multi-edit-remove-myself, multi-edit-last-assignee, multi-edit-light-user, multi-edit-not-mine, multi-edit-new-person]
+
+      - step: Mitchell ticks both again, removes Marc's chip and confirms Update
+        clock: +1m
+        do: { action: multi_edit, args: { ids: [195, 196], field: user_ids, remove_user_ids: [5] } }
+        assert:
+          - 'marcs.where("task_id", 195).count() == 0'
+          - 'marcs.where("task_id", 196).count() == 0'
+          # Marc stays a follower; no notice for a removal
+          - 'followers.where("res_id", 196).where("partner_id", 6).count() == 1'
+          - 'notices.where("res_partner_id", 6).count() == 2'
+          # the old list in res_users order (partner name), as Odoo's 5241 on to-do 210:
+          # "Marc Demo, Mitchell Admin → Marc Demo"
+          - 'messages.where("res_id", 196).where("body", "<div>Marc Demo, Mitchell Admin → <b>Mitchell Admin</b> <i>(Assignees)</i>\n</div>").count() == 1'
+
+  # Adding someone already on every ticked row changes nothing but the audit columns, as the
+  # other multi-edits do (Odoo writes the rows, no tracking line).
+  # (A what-if starts just before the step naming it, so these first add Marc as that step does.)
+  multi-edit-already-there:
+    steps:
+      - step: Mitchell adds Marc to both
+        do: { action: multi_edit, args: { ids: [195, 196], field: user_ids, add_user_ids: [5] } }
+        assert:
+          - 'marcs.where("task_id", 195).count() == 1'
+      - step: Mitchell adds Marc again to both
+        do: { action: multi_edit, args: { ids: [195, 196], field: user_ids, add_user_ids: [5] } }
+        assert:
+          - 'marcs.where("task_id", 195).count() == 1'
+          - 'messages.where("res_id", 196).where("message_type", "tracking").count() == 1'
+          - 'notices.where("res_partner_id", 6).count() == 2'
+
+  # Odoo lets the list remove you silently. Ours: the confirmation says so (the screen's), the
+  # action writes it; the to-dos leave my board, I stay a follower.
+  multi-edit-remove-myself:
+    steps:
+      - step: Mitchell adds Marc to both
+        do: { action: multi_edit, args: { ids: [195, 196], field: user_ids, add_user_ids: [5] } }
+        assert:
+          - 'marcs.where("task_id", 196).count() == 1'
+      - step: Mitchell removes himself from both and confirms
+        clock: +1m
+        do: { action: multi_edit, args: { ids: [195, 196], field: user_ids, remove_user_ids: [2] } }
+        assert:
+          - 'mine.where("task_id", 195).count() == 0'
+          - 'mine.where("task_id", 196).count() == 0'
+          - 'marcs.where("task_id", 196).count() == 1'
+          - 'followers.where("res_id", 196).where("partner_id", 3).count() == 1'
+          - 'messages.where("res_id", 196).where("body", "<div>Marc Demo, Mitchell Admin → <b>Marc Demo</b> <i>(Assignees)</i>\n</div>").count() == 1'
+
+  multi-edit-last-assignee:
+    steps:
+      - step: Mitchell removes himself, the only one left, from both
+        do: { action: multi_edit, args: { ids: [195, 196], field: user_ids, remove_user_ids: [2] } }
+        fails: '"Analyst3: chatter test" can''t be changed: A to-do needs at least one assignee'
+
+  multi-edit-light-user:
+    steps:
+      - step: Mitchell tries to add Monica Light, who has no To-do app
+        do: { action: multi_edit, args: { ids: [195, 196], field: user_ids, add_user_ids: [6] } }
+        fails: '"Analyst3: chatter test" can''t be changed: Monica Light can''t be assigned'
+
+  multi-edit-not-mine:
+    steps:
+      - step: Mitchell's selection somehow holds Marc's private errand
+        do: { action: multi_edit, args: { ids: [195, 95], field: user_ids, add_user_ids: [5] } }
+        fails: "To-do 95 can't be changed: it is not one of yours"
+
+  # Sam has no columns: his seven default columns are created once, not once per row.
+  multi-edit-new-person:
+    steps:
+      - step: Mitchell adds Sam to both
+        do: { action: multi_edit, args: { ids: [195, 196], field: user_ids, add_user_ids: [8] } }
+        assert:
+          - 'stages.where("user_id", 8).count() == 7'
+          - 'sams.where("task_id", 195).first().stage_id == parse_int(stages.where("user_id", 8).where("sequence", 1).first().id)'
+          - 'sams.where("task_id", 196).first().stage_id == parse_int(stages.where("user_id", 8).where("sequence", 1).first().id)'
+          # Sam already followed 195 (follower 650): not doubled
+          - 'followers.where("res_id", 195).where("partner_id", 9).count() == 1'
+          - 'followers.where("res_id", 196).where("partner_id", 9).count() == 1'
+
+  # ---------------------------------------------------------------- colleagues only
+  # Binding rule: only colleagues (active, internal, base.group_user_regular: lib/odoo_mail.rhai
+  # colleague) can be assigned, as they are the only ones who can mention, follow or sign in.
+  # Odoo lets Monica Light be assigned (internal) though she has no To-do menu.
+  colleagues-only-assignees:
+    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-11-28T18:20:00Z
+    steps:
+      - step: Mitchell adds Monica Light on the form and clicks Save
+        do: { record: $chatter_todo, action: save_todo, args: { user_ids: [2, 6] } }
+        fails: "Monica Light can't be assigned"
+        what_if: [quick-add-light-user, create-with-light-user]
+
+  quick-add-light-user:
+    steps:
+      - step: 'Mitchell quick adds "Analyst5: ask about it @light" in his Inbox'
+        do: { action: quick_add, args: { name: "Analyst5: ask about it @light", stage_id: 5 } }
+        assert:
+          # "@light" is no colleague: it stays in the title, like an unknown name; no columns for her
+          - 'table("todo").where("name", "Analyst5: ask about it @light").count() == 1'
+          - 'table("todo_user").where("user_id", 6).count() == 0'
+          - 'stages.where("user_id", 6).count() == 0'
+
+  create-with-light-user:
+    steps:
+      - step: Mitchell fills a new form with Monica as a second assignee and saves
+        do: { action: create_todo, args: { name: "Analyst5: new with Monica", user_ids: [2, 6] } }
+        fails: "Monica Light can't be assigned"
+
+  # ---------------------------------------------------------------- followers who aren't assignees
+  # Odoo: a follower reads a private to-do by link and may post on it; project users may even
+  # edit it. Ours keeps every write to assignees (Q-S1 decides the reads). This guards the writes.
+  follower-cannot-save:
+    session: { app: todo, uid: 8, name: "Sam Newman" }
+    clock: 2026-11-28T18:30:00Z
+    steps:
+      - step: Sam, who follows Analyst3 but isn't on it, tries to rename it
+        do: { record: $chatter_todo, action: save_todo, args: { name: "Sam's now" } }
+        fails: "You are not on this to-do"
+      - step: Sam tries to add himself as an assignee
+        do: { record: $chatter_todo, action: save_todo, args: { user_ids: [2, 8] } }
+        fails: "You are not on this to-do"
+      # Q-S1 A: a follower may post (Odoo's _mail_post_access = 'read'), nothing else.
+      - step: Sam tries the list's multi-edit on it
+        do: { action: multi_edit, args: { ids: [195], field: priority, value: "3" } }
+        fails: "To-do 195 can't be changed: it is not one of yours"
+      - step: Sam tries to add a follower
+        do: { record: $chatter_todo, action: add_followers, args: { user_ids: [5] } }
+        fails: "You are not on this to-do"
+      - step: Sam logs a note on it
+        do: { record: $chatter_detail, action: post_message, args: { body: "Seen, thanks", note: true } }
+        assert:
+          - 'messages.where("res_id", 195).where("body", "<p>Seen, thanks</p>").count() == 1'
+          - 'messages.where("res_id", 195).where("body", "<p>Seen, thanks</p>").first().author_id == 9'
+          # the to-do row is not written by a post (Odoo doesn't)
+          - 'chatter_todo.write_uid != 8'
+      - step: Sam unfollows it; he can't post any more
+        do: { record: $chatter_detail, action: unfollow }
+        assert:
+          - 'followers.where("res_id", 195).where("partner_id", 9).count() == 0'
+      - step: Sam tries to post again
+        do: { record: $chatter_detail, action: post_message, args: { body: "Hello?" } }
+        fails: "You are not on this to-do"

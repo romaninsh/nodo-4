@@ -1,0 +1,154 @@
+# Project tasks share project_task, project_task_user_rel (with personal stages) and the tag
+# link table with to-dos. The board's actions lift the row rules, so the `todo`, `todo_user`
+# and `todo_tag` tables guard themselves: no action, and no direct write, ever changes a
+# project task's rows. "Pour the foundations" (200) is a project task in Mitchell's This Week
+# column, with the Work tag, priority Urgent, sequence 10, last written by OdooBot (uid 1).
+fixtures: board
+vars:
+  pt:      { record: todo, id: 200 }
+  cable:   { record: todo, id: 68 }
+  bins:    { record: todo, id: 73 }
+  gate:    { record: todo, id: 77 }
+  plumber: { record: todo, id: 137 }
+
+scenarios:
+
+  project-task-untouched:
+    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-11-28T11:00:00Z
+    steps:
+      - step: Mitchell drags Call the plumber into This Week, where the project task also sits
+        do: { record: $plumber, action: move_card, args: { stage_id: 7, after_id: 68 } }
+        assert:
+          - pt.sequence == 10
+          - pt.write_uid == 1
+          - 'table("todo_user").get(120).stage_id == 7'
+          - 'table("todo_user").get(120).write_uid == 1'
+          # the to-dos were renumbered without it
+          - gate.sequence == 10
+          - plumber.sequence == 13
+
+      - step: Grouped by priority, Mitchell drops it into Urgent, where the project task also is
+        do: { record: $plumber, action: set_priority, args: { priority: "3", exact: true, after_id: 77 } }
+        assert:
+          - pt.sequence == 10
+          - pt.priority == "3"
+          - pt.write_uid == 1
+
+      - step: Mitchell multi-edits two to-dos to Medium
+        do: { action: multi_edit, args: { ids: [68, 77], field: "priority", value: "1" } }
+        assert:
+          - pt.priority == "3"
+          - pt.write_uid == 1
+
+      - step: Mitchell duplicates Empty Trash Bins, which shares the Work tag with the project task
+        do: { record: $bins, action: duplicate }
+        assert:
+          - pt.write_uid == 1
+          - 'table("todo_tag").where("project_task_id", 200).count() == 1'
+          - 'table("todo_user").get(120).stage_id == 7'
+
+      - step: Mitchell archives Change left screen cable
+        do: |
+          actions.archive(cable)
+        assert:
+          - cable.active == false
+          - pt.active == true
+          - pt.write_uid == 1
+
+      - step: Mitchell deletes Empty Trash Bins
+        do: |
+          actions.delete_todo(bins)
+        assert:
+          - bins == ()
+          - pt != ()
+          - 'table("todo_user").get(120) != ()'
+          - 'table("todo_tag").where("project_task_id", 200).count() == 1'
+
+  # Each board action, pointed at the project task directly, is refused before it writes.
+  project-task-move-refused:
+    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    steps:
+      - step: A client sends move_card for the project task
+        do: { record: $pt, action: move_card, args: { stage_id: 8 } }
+        fails: "Only to-dos can be changed here, not project tasks"
+
+  project-task-priority-refused:
+    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    steps:
+      - step: A client sends set_priority for the project task
+        do: { record: $pt, action: set_priority, args: { priority: "1", exact: true } }
+        fails: "Only to-dos can be changed here, not project tasks"
+
+  project-task-multi-edit-refused:
+    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    steps:
+      - step: A client sends multi_edit with the project task among the ids
+        do: { action: multi_edit, args: { ids: [68, 200], field: "priority", value: "2" } }
+        fails: "To-do 200 can't be changed"
+      - step: Nothing changed
+        assert:
+          - cable.priority == "0"
+          - pt.priority == "3"
+
+  project-task-duplicate-refused:
+    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    steps:
+      - step: A client sends duplicate for the project task
+        do: { record: $pt, action: duplicate }
+        fails: "Only to-dos can be changed here, not project tasks"
+
+  project-task-archive-refused:
+    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    steps:
+      - step: A body calls archive with the project task
+        do: |
+          actions.archive(pt)
+        fails: "Only to-dos can be changed here, not project tasks"
+
+  project-task-delete-refused:
+    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    steps:
+      - step: A body calls delete_todo with the project task
+        do: |
+          actions.delete_todo(pt)
+        fails: "Only to-dos can be changed here, not project tasks"
+      - step: Its rows are all still there
+        assert:
+          - pt != ()
+          - 'table("todo_user").get(120) != ()'
+          - 'table("todo_tag").where("project_task_id", 200).count() == 1'
+
+  # Chunk 04: activities go on to-dos only.
+  project-task-activity-refused:
+    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    steps:
+      - step: A client sends schedule_activity for the project task
+        do: { record: $pt, action: schedule_activity, args: { activity_type_id: 4, summary: "x" } }
+        fails: "Only to-dos can be changed here, not project tasks"
+      - step: A client sends Add a To-Do's activity straight onto the project task
+        as: desktop
+        do: |
+          table("activity").insert(#{ res_model: "project.task", res_id: 200, activity_type_id: 4, user_id: 2, summary: "x", date_deadline: date("2026-12-01") })
+        fails: "Only to-dos can be changed here, not project tasks"
+
+  # Even with full access (the desktop), the tables refuse a direct write.
+  project-task-direct-write-refused:
+    session: desktop
+    steps:
+      - step: The desktop patches the project task's sequence
+        do: |
+          table("todo").patch(200, #{ sequence: 99 })
+        fails: "Only to-dos can be changed here, not project tasks"
+      - step: The desktop moves the project task's assignee row
+        do: |
+          table("todo_user").patch(120, #{ stage_id: 8 })
+        fails: "Only to-dos can be changed here, not project tasks"
+      - step: The desktop removes the project task's tag link
+        do: |
+          table("todo_tag").delete("200:15")
+        fails: "Only to-dos can be changed here, not project tasks"
+      - step: Nothing changed
+        assert:
+          - pt.sequence == 10
+          - 'table("todo_user").get(120).stage_id == 7'

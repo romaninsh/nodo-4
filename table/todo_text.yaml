@@ -1,0 +1,52 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# A to-do's description and its versions, for the form's actions to read and write. Kept off
+# `todo`, so the board's rows don't carry them (the API reads them through `todo_detail`).
+# Spec: agents/chunks/02-form/notes/description.md; performance pass 2026-11-28.
+datasource: odoo
+table: project_task
+title: To-do text
+deny: { actions: [delete, delete_all, insert] }
+columns:
+  - { name: id, type: int, flags: [id] }
+  - { name: description, type: string }
+  - { name: html_field_history, type: json }
+  - { name: project_id, type: int }
+  - { name: parent_id, type: int }
+  - { name: is_template, type: bool }
+  - { name: create_uid, type: int }
+  - { name: create_date, type: timestamp }
+  - { name: write_uid, type: int }
+  - { name: write_date, type: timestamp }
+invariants:
+  id:
+    script: |
+      // The same rule as `todo`: only to-dos on which I am an assignee, written by the form's
+      // actions only (they check "I am an assignee" themselves).
+      table.with_condition(sql::expr(
+        "project_id IS NULL AND parent_id IS NULL AND is_template::boolean IS NOT TRUE AND id::integer IN (SELECT r.task_id FROM project_task_user_rel r WHERE r.user_id = {})",
+        [session.uid]));
+      table.before_insert(|record| throw "To-dos are changed through the board's actions only");
+      table.before_update(|record| throw "To-dos are changed through the board's actions only");
+      table.before_delete(|id| throw "To-dos are changed through the board's actions only");
+    exceptions:
+      - { type: action, name: save_todo, when: 'session.uid != ()' }
+      - { type: action, name: create_todo, when: 'session.uid != ()' }
+      - { type: action, name: description_version, when: 'session.uid != ()' }
+      - { type: action, name: duplicate, when: 'session.uid != ()' }
+      # Chunk 04, activities: bodies check "I am an assignee" and that the activity is this to-do's.
+      - { type: action, name: create_todo_from_anywhere, when: 'session.uid != ()' }
+postgres:
+  listen: [project_task]
+hook:
+  # Never a project task (the same guard as `todo`).
+  validate: |
+    if (stored != () && (stored.project_id != () || stored.parent_id != ()))
+       || record.project_id != () || record.parent_id != () {
+      throw "Only to-dos can be changed here, not project tasks";
+    }
+  normalise: |
+    // Odoo's description is HTML it renders: cleaned on every write, by every caller.
+    if record.description != () { record.description = html::sanitize(record.description); }
+    if session != () && session.uid != () { record.write_uid = session.uid; }
+    record.write_date = now();
+    record

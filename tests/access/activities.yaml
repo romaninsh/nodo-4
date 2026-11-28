@@ -1,0 +1,118 @@
+# Chunk 04, activities: read only on to-dos I am on (never on project tasks), written only
+# through the actions (schedule_activity, edit_activity, cancel_activity, mark_activity_done,
+# create_todo_from_anywhere, delete_todo). Activity 30 is on Mitchell's to-do 72; activity 28
+# is Marc's, on project task 34. Cell "72:1" is to-do 72's Email cell.
+app: todo
+table: activity
+cases:
+  - name: Mitchell reads the activity on his to-do
+    as: users.admin
+    record: { id: 30 }
+    read: { visible: true }
+
+  - name: Marc can't read an activity on Mitchell's to-do
+    as: users.demo
+    record: { id: 30 }
+    read: { visible: false }
+
+  - name: Marc doesn't read activities on his project tasks
+    as: users.demo
+    record: { id: 28 }
+    read: { visible: false }
+
+  - name: Nobody adds an activity directly
+    as: users.admin
+    insert: { res_model: project.task, res_id: 72, activity_type_id: 4, user_id: 2, summary: probe, date_deadline: "2026-12-01" }
+    expect: refused
+
+  - name: Nobody marks an activity done directly
+    as: users.admin
+    record: { id: 30 }
+    patch: { active: false }
+    expect: refused
+
+  - name: Nobody deletes an activity directly
+    as: users.admin
+    record: { id: 30 }
+    delete: true
+    expect: refused
+
+  - name: Activity types are read-only
+    table: activity_type
+    as: users.admin
+    record: { id: 4 }
+    patch: { icon: probe }
+    expect: refused
+
+  - name: Everyone reads the activity types
+    table: activity_type
+    as: users.demo
+    record: { id: 4 }
+    read: { visible: true }
+
+  - name: Mitchell reads his to-do's activity cell
+    table: activity_cell
+    as: users.admin
+    record: { id: "72:1" }
+    read: { visible: true }
+
+  - name: Marc can't read the cell of Mitchell's to-do
+    table: activity_cell
+    as: users.demo
+    record: { id: "72:1" }
+    read: { visible: false }
+
+  # The header counts one row per to-do with an activity assigned to me. Read single rows:
+  # counts change as activities are scheduled. 72: Mitchell's Email; 140 (shared): only Marc's
+  # Call (activity 102), so it counts for Marc and not for Mitchell.
+  - name: Mitchell's header counts his own to-do activity
+    table: my_todo_activity
+    as: users.admin
+    record: { id: 72 }
+    read: { visible: true }
+
+  - name: Marc's header doesn't count Mitchell's to-do
+    table: my_todo_activity
+    as: users.demo
+    record: { id: 72 }
+    read: { visible: false }
+
+  - name: Marc's header counts the Call he was given on a shared to-do
+    table: my_todo_activity
+    as: users.demo
+    record: { id: 140 }
+    read: { visible: true }
+
+  - name: Mitchell's header doesn't count an activity that is Marc's
+    table: my_todo_activity
+    as: users.admin
+    record: { id: 140 }
+    read: { visible: false }
+
+  - name: Mitchell is offered Schedule activity on his to-do
+    table: todo
+    as: users.admin
+    record: { id: 72 }
+    action: schedule_activity
+    expect: offered
+
+  - name: Mitchell is offered Mark done on his to-do
+    table: todo
+    as: users.admin
+    record: { id: 72 }
+    action: mark_activity_done
+    expect: offered
+
+  - name: Marc is offered Edit activity on his to-do
+    table: todo
+    as: users.demo
+    record: { id: 69 }
+    action: edit_activity
+    expect: offered
+
+  - name: Marc is offered Cancel activity on his to-do
+    table: todo
+    as: users.demo
+    record: { id: 69 }
+    action: cancel_activity
+    expect: offered

@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The list's inline title edit. Spec: agents/chunks/01-board/notes/list-view.md.
+# atomic: the title and its tracking message land together.
+kind: script
+label: Rename
+table: todo
+atomic: true
+params:
+  name: { type: string }
+body: |
+  import "board" as b;
+  import "odoo_mail" as m;
+  let me = session.uid;
+  let tid = parse_int(`${row.id}`);
+  // The row rules are lifted in this action: only an assignee may change it.
+  if table("todo_user").where("task_id", tid).where("user_id", me).count() == 0 { fail("You are not on this to-do"); }
+  let change = b::apply_name(row, args.name);
+  if change == () { return #{ name: row.name }; }
+  if change.refuse != () { fail(change.refuse); }
+  table("todo").patch(tid, change.patch);
+  table("message").insert(m::tracking(tid, table("person").get(me), [change.line], (), (), now()));
+  #{ name: change.patch.name }

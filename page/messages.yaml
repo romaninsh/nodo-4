@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Messages
+body:
+  - kind: binder
+    name: messages
+    observe: message
+    params:
+      columns: [res_id, message_type, subtype_id, subject, body, author_id, date]

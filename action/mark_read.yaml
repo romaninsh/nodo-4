@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Mark a message that notified me as read (Odoo's inbox): my notification on it gets
+# is_read and read_date. Nothing when it didn't notify me.
+# Spec: agents/chunks/03-chatter/notes/send-and-log.md.
+kind: script
+label: Mark as Read
+# Runs on `todo_detail` (chunk 05, Q-S1): the one record both assignees and followers read.
+table: todo_detail
+params:
+  message_id: { type: int }
+body: |
+  let me = session.uid;
+  if me == () { fail("Sign in first"); }
+  let tid = parse_int(`${row.id}`);
+  // Q-S1 (chunk 05): an assignee, or a follower who opened the to-do by its link.
+  if table("todo_user").where("task_id", tid).where("user_id", me).count() == 0 {
+    let mp = table("person").get(me);
+    if mp == () || table("follower").where("res_model", "project.task").where("res_id", tid).where("partner_id", mp.partner_id).count() == 0 { fail("You are not on this to-do"); }
+  }
+  let t = table("todo").get(tid);
+  if t == () { fail("You are not on this to-do"); }
+  let author = table("person").get(me);
+  let msg = table("message").get(args.message_id);
+  if msg == () || msg.model != "project.task" || parse_int(`${msg.res_id}`) != tid { fail("That message isn't on this to-do"); }
+  let n = 0;
+  for x in table("notification").where("mail_message_id", msg.id).where("res_partner_id", author.partner_id).list() {
+    if x.is_read != true {
+      table("notification").patch(x.id, #{ is_read: true, read_date: now() });
+      n += 1;
+    }
+  }
+  #{ marked: n }

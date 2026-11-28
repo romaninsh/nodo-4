@@ -1,0 +1,50 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Drag a card to one of MY columns (or within one): changes only my own assignee row, then
+# renumbers the column's sequences the way Odoo's resequence does. No chatter message.
+# Spec: agents/chunks/01-board/notes/move-and-priority.md.
+# atomic: my stage and the column's new sequences must agree.
+kind: script
+label: Move to column
+table: todo
+atomic: true
+params:
+  stage_id: { type: int }
+  after_id: { type: int, required: false }
+  include_closed: { type: bool, required: false }
+body: |
+  import "board" as b;
+  let me = session.uid;
+  // The row rules are lifted in this action: check ownership here.
+  let target = table("personal_stage").get(args.stage_id);
+  if target == () || target.user_id != me { fail("That column is not one of yours"); }
+  let tid = parse_int(`${row.id}`);
+  let mine = table("todo_user").where("task_id", tid).where("user_id", me).first();
+  if mine == () { fail("You are not on this to-do"); }
+  let with_closed = args.include_closed == true;
+
+  // The target column as the board shows it, before the drop: one query for its to-dos.
+  let ids = table("todo_user").where("user_id", me).where("stage_id", args.stage_id).list().map(|r| r.task_id);
+  let cards = [];
+  for t in b::todos_by_id(table("todo"), table("todo"), ids) {
+    // To-dos only: project tasks have personal stages too, and the row rules are lifted here.
+    if t.project_id == () && t.parent_id == () && t.active != false
+       && (with_closed || (t.state != "1_done" && t.state != "1_canceled")) { cards.push(t); }
+  }
+  let before = b::odoo_order(cards);
+
+  if mine.stage_id != args.stage_id {
+    table("todo_user").patch(mine.id, #{ stage_id: args.stage_id });
+    // Odoo writes the task too (only its audit columns change).
+    table("todo").patch(tid, #{ write_uid: me });
+  }
+
+  let seq = row.sequence;
+  if target.fold != true || args.after_id != () {
+    // The moved card's sort fields come with the bound row: no second read.
+    let moved = #{ nid: tid, state: row.state, priority: row.priority, date_deadline: row.date_deadline, sequence: row.sequence };
+    for p in b::resequence(before, moved, args.after_id) {
+      table("todo").patch(p.id, #{ sequence: p.sequence });
+      if p.id == tid { seq = p.sequence; }
+    }
+  }
+  #{ stage_id: args.stage_id, sequence: seq }

@@ -1,0 +1,73 @@
+# yaml-language-server: $schema=./datasource-schema-1.json
+description: The Odoo demo's own database (localhost:5435). Its structure is never changed.
+type: postgres
+url: "${secret.odoo_url}"
+# Live updates: statement-level NOTIFY triggers from tests/notify.sql (project_task,
+# project_task_user_rel, project_task_type, project_tags_project_task_rel, mail_activity).
+notify: true
+invariants:
+  user_id:
+    script: |
+      // Personal data per Odoo user. todo_user: the assignee rows of the to-dos I am on
+      // (so co-assignees show), and I write only my own row. personal_stage: my own stages.
+      if table_name == "todo_user" {
+        let me = session.uid;
+        table.with_condition(sql::expr(
+          "task_id::integer IN (SELECT r.task_id FROM project_task_user_rel r JOIN project_task t ON t.id = r.task_id WHERE r.user_id = {} AND t.project_id IS NULL AND t.parent_id IS NULL)", [me]));
+        // Assignee rows are added only by quick_add (excepted below), which checks itself.
+        table.before_insert(|record| throw "Assignees are added by the board's actions only");
+        table.before_update(|record, stored| if record.user_id != me || stored.user_id != me { throw "You can only move your own card" });
+        table.before_delete(|id, row| if row.user_id != me { throw "You can only remove yourself" });
+      } else if table_name == "personal_stage" {
+        let me = session.uid;
+        table.where("user_id", me);
+        table.before_insert(|record| if record.user_id != me { throw "You can only add your own columns" });
+        table.before_update(|record, stored| if record.user_id != me || stored.user_id != me { throw "You can only change your own columns" });
+      } else {
+        throw `table ${table_name} has a user_id that means something else here; give it its own rule in table/${table_name}.yaml`;
+      }
+    exceptions:
+      # The chatter (chunk 03): bodies check "I am an assignee" and that the row is this to-do's.
+      - { type: action, name: post_message, when: 'session.uid != ()' }
+      - { type: action, name: edit_message, when: 'session.uid != ()' }
+      - { type: action, name: delete_message, when: 'session.uid != ()' }
+      - { type: action, name: pin_message, when: 'session.uid != ()' }
+      - { type: action, name: unpin_message, when: 'session.uid != ()' }
+      - { type: action, name: react, when: 'session.uid != ()' }
+      - { type: action, name: toggle_bookmark, when: 'session.uid != ()' }
+      - { type: action, name: mark_read, when: 'session.uid != ()' }
+      - { type: action, name: mark_unread, when: 'session.uid != ()' }
+      - { type: action, name: follow, when: 'session.uid != ()' }
+      - { type: action, name: unfollow, when: 'session.uid != ()' }
+      - { type: action, name: add_followers, when: 'session.uid != ()' }
+      - { type: action, name: remove_follower, when: 'session.uid != ()' }
+      - { type: action, name: set_follower_subtypes, when: 'session.uid != ()' }
+      - { type: action, name: delete_attachment, when: 'session.uid != ()' }
+      # quick_add inserts my assignee row on a task I am not on yet; its body sets
+      # user_id to session.uid and checks the stage's owner itself.
+      - { type: action, name: quick_add, when: 'session.uid != ()' }
+      # These bodies check my assignee row and my column's owner themselves.
+      - { type: action, name: toggle_done, when: 'session.uid != ()' }
+      - { type: action, name: set_priority, when: 'session.uid != ()' }
+      - { type: action, name: move_card, when: 'session.uid != ()' }
+      - { type: action, name: archive, when: 'session.uid != ()' }
+      - { type: action, name: unarchive, when: 'session.uid != ()' }
+      - { type: action, name: duplicate, when: 'session.uid != ()' }
+      - { type: action, name: delete_todo, when: 'session.uid != ()' }
+      # The form (chunk 02): bodies check "I am an assignee" and the column's owner.
+      - { type: action, name: save_todo, when: 'session.uid != ()' }
+      - { type: action, name: create_todo, when: 'session.uid != ()' }
+      - { type: action, name: description_version, when: 'session.uid != ()' }
+      - { type: action, name: rename, when: 'session.uid != ()' }
+      - { type: action, name: set_deadline, when: 'session.uid != ()' }
+      - { type: action, name: multi_edit, when: 'session.uid != ()' }
+      # Chunk 04, activities: bodies check "I am an assignee" and that the activity is this to-do's.
+      - { type: action, name: schedule_activity, when: 'session.uid != ()' }
+      - { type: action, name: edit_activity, when: 'session.uid != ()' }
+      - { type: action, name: cancel_activity, when: 'session.uid != ()' }
+      - { type: action, name: restore_activity, when: 'session.uid != ()' }
+      - { type: action, name: mark_activity_done, when: 'session.uid != ()' }
+      - { type: action, name: create_todo_from_anywhere, when: 'session.uid != ()' }
+      # sign_in runs signed out: it writes only the default columns of the person whose
+      # password it has just checked (Q12).
+      - { type: action, name: sign_in }

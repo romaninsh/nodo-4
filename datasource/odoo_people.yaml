@@ -1,0 +1,4 @@
+# yaml-language-server: $schema=./datasource-schema-1.json
+description: Odoo's database again, without row rules, for the sign-in identity table (res_users) only.
+type: postgres
+url: "${secret.odoo_url}"

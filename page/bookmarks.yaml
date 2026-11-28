@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Admin page (chunk 03, the chatter): plain rows for review and debugging.
+title: Bookmarks
+body:
+  - kind: binder
+    name: bookmarks
+    observe: bookmark
+    params:
+      columns: [mail_message_id, res_partner_id]

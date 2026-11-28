@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Admin page (chunk 03, the chatter): plain rows for review and debugging.
+title: Message subtypes
+body:
+  - kind: binder
+    name: subtypes
+    observe: subtype
+    params:
+      columns: [label, description, res_model, internal, default, hidden, sequence]

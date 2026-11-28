@@ -1,0 +1,318 @@
+<!doctype html>
+<!-- Wireframe, chunk 03 chatter, computer: the chatter in the to-do side panel.
+     Spec: agents/chunks/03-chatter/notes/message-list.md, send-and-log.md, followers.md,
+     attachments.md; answers Q-C1..Q-C7 (questions.md). Data: Odoo's to-do 195 "Analyst3: chatter
+     test" (messages 5175-5179), with Marc Demo added as a follower; the tracking lines are the
+     kind chunks 01/02 write (to-do 176). Layout and labels only: no styling work, no app code. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wireframe: chatter in the to-do panel (computer)</title>
+<style>
+  body { font-family: sans-serif; font-size: 14px; margin: 0; }
+  h2 { margin: 20px 12px 4px; font-size: 16px; }
+  .anno { font-size: 12px; color: #555; font-style: italic; margin: 2px 12px; }
+  .frame { border: 1px solid #000; margin: 12px; position: relative; background: #fff; }
+  .w1280 { width: 1280px; height: 1000px; display: flex; }
+  .w1600 { width: 1600px; height: 860px; display: flex; }
+  .board { flex: 1; padding: 8px; opacity: .3; overflow: hidden; }
+  .panel { border-left: 2px solid #000; display: flex; flex-direction: column; overflow: hidden; }
+  .p760 { width: 760px; }
+  .p1180 { width: 1180px; }
+  .bar { display: flex; gap: 8px; align-items: center; border-bottom: 1px solid #000; padding: 8px; }
+  .grow { flex: 1; }
+  .btn { border: 1px solid #000; padding: 2px 8px; display: inline-block; }
+  .btn.primary { background: #ccc; font-weight: bold; }
+  .btn.off { color: #aaa; border-color: #aaa; }
+  .ico { border: 1px solid #999; padding: 1px 5px; display: inline-block; }
+  .muted { color: #888; }
+  .chip { border: 1px solid #000; border-radius: 10px; padding: 1px 8px; display: inline-block; margin-right: 4px; }
+  .mention { background: #ddd; border-radius: 4px; padding: 0 3px; }
+  .form { padding: 8px 12px; border-bottom: 2px solid #000; }
+  .form .row { padding: 3px 0; }
+  .chatter { padding: 8px 12px; overflow: auto; }
+  .cols { display: flex; flex: 1; overflow: hidden; }
+  .cols .form { flex: 1; border-bottom: 0; border-right: 2px solid #000; }
+  .cols .chatter { width: 400px; flex: none; }
+  .composer { border: 1px solid #000; padding: 6px; margin: 6px 0; }
+  .input { border: 1px solid #666; padding: 6px; min-height: 36px; }
+  .sep { text-align: center; color: #888; margin: 10px 0 4px; border-top: 1px solid #ccc; line-height: 0; }
+  .sep span { background: #fff; padding: 0 8px; }
+  .msg { display: flex; gap: 8px; padding: 6px 0; }
+  .av { width: 28px; height: 28px; border: 1px solid #000; border-radius: 50%; text-align: center; line-height: 28px; font-size: 11px; flex: none; }
+  .head b { margin-right: 6px; }
+  .bubble { border: 1px solid #000; border-radius: 8px; padding: 4px 8px; display: inline-block; margin-top: 2px; }
+  .bubble.mine { background: #e6f2e6; }
+  .bubble.other { background: #e6eef8; }
+  .bubble.me { background: #fbecd9; }
+  .file { border: 1px solid #999; padding: 2px 6px; display: inline-block; margin-top: 4px; }
+  .react { border: 1px solid #999; border-radius: 10px; padding: 0 6px; display: inline-block; margin-top: 4px; }
+  .menu { border: 1px solid #000; background: #fff; width: 220px; }
+  .menu div { padding: 4px 8px; border-bottom: 1px solid #ddd; }
+  .danger { font-weight: bold; }
+  .pop { border: 1px solid #000; background: #fff; padding: 0; }
+  .dialog { border: 2px solid #000; background: #fff; width: 460px; padding: 12px; }
+  .dialog h3 { margin: 0 0 10px; font-size: 15px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 12px; }
+  .state { border: 1px solid #000; }
+  .state h3 { margin: 0; padding: 6px 8px; border-bottom: 1px solid #000; font-size: 14px; }
+  .state .in { padding: 8px; }
+  .tick { font-family: monospace; }
+</style>
+</head>
+<body>
+
+<h2>1. 1280 px window: the chatter under the form, "Send message" open</h2>
+<p class="anno">Panel 760 px as in chunk 02. The chatter button (💬, Alt+D) in the panel's top bar shows
+or hides the chatter; the choice is remembered; open by default (Q-C5). Everything below the form
+scrolls with it. Newest message first.</p>
+
+<div class="frame w1280">
+  <div class="board">board (dimmed)</div>
+  <div class="panel p760">
+    <div class="bar">
+      <span class="muted">To-dos /</span> <b>Analyst3: chatter test</b> <span class="btn">⋮</span>
+      <span class="grow"></span><span class="muted">Saved</span>
+      <span class="btn primary" title="Chatter (Alt+D)">💬</span>
+      <span>‹ 1 / 1 ›</span><span class="btn">×</span>
+    </div>
+    <div class="form">
+      <div class="row"><span class="chip"><b>Inbox</b></span><span class="chip">Today</span><span class="chip">This Week</span><span class="chip">This Month</span><span class="chip">Later</span><span class="chip">More…</span></div>
+      <div class="row" style="font-size:20px">Analyst3: chatter test <span style="float:right">☆☆☆ ○</span></div>
+      <div class="row"><b>Assignees</b> MA Mitchell Admin × &nbsp; <b>Tags</b> <span class="muted">—</span> &nbsp; <b>Deadline</b> <span class="muted">—</span></div>
+      <div class="row muted">Type Here… (description)</div>
+    </div>
+    <div class="chatter">
+      <!-- top bar -->
+      <div class="bar" style="border:0;padding:0 0 6px">
+        <span class="btn primary">Send message</span>
+        <span class="btn">Log note</span>
+        <span class="btn off" title="Activities come with chunk 04">Activity</span>
+        <span class="grow"></span>
+        <span class="ico" title="Search Messages">🔍</span>
+        <span class="ico" title="Pinned Messages">📌</span>
+        <span class="ico" title="Files">📎<sup>1</sup></span>
+        <span class="ico" title="Followers">👤<sup>2</sup></span>
+      </div>
+      <!-- composer: Send message -->
+      <div class="composer">
+        <div><b>To:</b> <span class="chip" title="Marc Demo">1 follower</span> <span class="muted">and the people you @mention</span></div>
+        <div class="msg">
+          <div class="av">MA</div>
+          <div class="grow">
+            <div class="input">Can you check this, @Ma<span class="muted">|</span> <span style="float:right">🙂</span></div>
+            <div class="pop" style="width:300px">
+              <div style="padding:4px 8px;background:#eee"><b>MD</b> Marc Demo <span class="muted">mark.brown23@example.com</span></div>
+            </div>
+            <div class="anno" style="margin:2px 0">Only colleagues are offered: active users with To-do (Q-C3). Monica Light and customers are not.</div>
+            <div style="margin-top:6px"><span class="btn primary">Send</span> <span class="muted">or press Ctrl+Enter · Enter = new line · Esc closes</span></div>
+          </div>
+        </div>
+        <div class="anno" style="margin:0">No Cc, no "Followers only" box, no full composer, no attach button (Q-C2, Q-C4).</div>
+      </div>
+
+      <!-- list -->
+      <div class="sep"><span>Today</span></div>
+
+      <div class="msg"><div class="av">MA</div><div>
+        <div class="head"><b>Mitchell Admin</b><span class="muted">12:12 PM</span></div>
+        <div>Note with a file</div>
+        <div class="file">📄 analyst3-notes.txt · 34 bytes</div>
+        <div class="anno" style="margin:0">A note: no bubble. The file is a name chip; it can't be opened (Q-C4).</div>
+      </div></div>
+
+      <div class="msg"><div class="av">MA</div><div>
+        <div class="head"><b>Mitchell Admin</b><span class="muted">12:10 PM</span> <span title="Pinned">📌</span> <span title="Bookmarked">🔖</span>
+          <span class="muted" style="margin-left:24px">(on hover) ☺+ ⋮</span></div>
+        <div>Internal: check with <span class="mention">@Monica Light</span><br>second line (edited) <span class="muted">(edited)</span></div>
+        <div class="react" title="Mitchell Admin">👍 1</div>
+      </div></div>
+
+      <div class="anno" style="margin:2px 0 2px 36px">Message 5177 "Hello &lt;b&gt;team&lt;/b&gt;…" was deleted: it is hidden.</div>
+
+      <div class="msg"><div class="av">MA</div><div>
+        <div class="head"><b>Mitchell Admin</b><span class="muted">12:09 PM</span></div>
+        <div><b>Task done</b></div>
+        <div>Low priority → <b>High priority</b> <i>(Priority)</i><br>In Progress → <b>Done</b> <i>(State)</i></div>
+        <div class="anno" style="margin:0">A tracking message posted with a state subtype: its description as a header (example from to-do 176).</div>
+      </div></div>
+
+      <div class="msg"><div class="av">MD</div><div>
+        <div class="head"><b>Marc Demo</b><span class="muted">12:09 PM</span></div>
+        <div class="bubble other">Done, the roofer comes Monday 👍</div>
+        <div class="anno" style="margin:0">Someone else's message: blue bubble. Mine: green. One that mentions me: orange (example).</div>
+      </div></div>
+
+      <div class="msg"><div class="av">MA</div><div>
+        <div class="head"><b>Mitchell Admin</b><span class="muted">12:08 PM</span></div>
+        <div><b>Task Created</b></div>
+        <div>This new task is not part of any project.</div>
+      </div></div>
+
+      <div class="muted" style="text-align:center">Older messages load as you scroll.</div>
+    </div>
+  </div>
+</div>
+
+<h2>2. 1600 px window: the chatter as a right-hand column, "Log note" open</h2>
+<p class="anno">From 1400 px wide the panel grows to about 1180 px; the form keeps the left and the chatter is a
+400 px column that scrolls on its own (Q-C5).</p>
+
+<div class="frame w1600">
+  <div class="board">board (dimmed)</div>
+  <div class="panel p1180">
+    <div class="bar">
+      <span class="muted">To-dos /</span> <b>Analyst3: chatter test</b> <span class="btn">⋮</span>
+      <span class="grow"></span><span class="muted">Saved</span>
+      <span class="btn primary">💬</span><span>‹ 1 / 1 ›</span><span class="btn">×</span>
+    </div>
+    <div class="cols">
+      <div class="form">
+        <div class="row"><span class="chip"><b>Inbox</b></span><span class="chip">Today</span><span class="chip">This Week</span><span class="chip">This Month</span><span class="chip">Later</span><span class="chip">More…</span></div>
+        <div class="row" style="font-size:20px">Analyst3: chatter test <span style="float:right">☆☆☆ ○</span></div>
+        <div class="row"><b>Assignees</b> MA Mitchell Admin ×</div>
+        <div class="row"><b>Tags</b> <span class="muted">—</span></div>
+        <div class="row"><b>Deadline</b> <span class="muted">—</span></div>
+        <div class="row muted" style="height:300px;border:1px dashed #999">Type Here… (description editor)</div>
+      </div>
+      <div class="chatter">
+        <div class="bar" style="border:0;padding:0 0 6px;flex-wrap:wrap">
+          <span class="btn">Send message</span><span class="btn primary">Log note</span><span class="btn off">Activity</span>
+          <span class="grow"></span><span class="ico">🔍</span><span class="ico">📌</span><span class="ico">📎<sup>1</sup></span><span class="ico">👤<sup>2</sup></span>
+        </div>
+        <div class="composer">
+          <div class="msg"><div class="av">MA</div><div class="grow">
+            <div class="input"><span class="muted">Log an internal note…</span> <span style="float:right">🙂</span></div>
+            <div style="margin-top:6px"><span class="btn off">Log</span> <span class="muted">or press Ctrl+Enter</span></div>
+          </div></div>
+          <div class="anno" style="margin:0">A note reaches only the people you @mention and followers who chose Notes.</div>
+        </div>
+        <div class="sep"><span>Today</span></div>
+        <div class="msg"><div class="av">MA</div><div><div class="head"><b>Mitchell Admin</b><span class="muted">12:12 PM</span></div><div>Note with a file</div><div class="file">📄 analyst3-notes.txt</div></div></div>
+        <div class="msg"><div class="av">MA</div><div><div class="head"><b>Mitchell Admin</b><span class="muted">12:10 PM</span> 📌 🔖</div><div>Internal: check with <span class="mention">@Monica Light</span><br>second line (edited) <span class="muted">(edited)</span></div><div class="react">👍 1</div></div></div>
+        <div class="msg"><div class="av">MA</div><div><div class="head"><b>Mitchell Admin</b><span class="muted">12:08 PM</span></div><div><b>Task Created</b></div><div>This new task is not part of any project.</div></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<h2>3. Message actions: ⋮ on my own message, Edit, Delete</h2>
+<div class="grid2">
+  <div class="state"><h3>⋮ on my note (Odoo's order, email items left out)</h3><div class="in">
+    <div class="menu">
+      <div>✎ Edit</div><div>📌 Unpin</div><div>🔖 Remove from Bookmarks</div><div>⧉ Copy Text</div><div>🔗 Copy Message Link</div><div class="danger">🗑 Delete</div>
+    </div>
+    <p class="anno">Edit and Delete only on my own messages and notes, administrators included (Q-C6). On
+    someone else's note: Reply (opens Log note with "@Marc Demo "). "Mark as Read" on a message that
+    notified me. ☺+ on hover: 👍 ❤️ 🤣 😯 😅 🙏 and "+" for more; clicking my reaction again removes it.</p>
+  </div></div>
+  <div class="state"><h3>Edit in place</h3><div class="in">
+    <div class="input">Internal: check with @Monica Light<br>second line (edited)</div>
+    <div class="anno" style="margin:2px 0">Press Esc to <u>cancel</u>, Ctrl+Enter to <u>save</u></div>
+    <p class="anno">Empty text: "Write a message first" under the box (deleting is its own action).</p>
+  </div></div>
+  <div class="state"><h3>Delete Message</h3><div class="in">
+    <div class="dialog" style="width:auto">
+      <h3>Delete Message</h3>
+      <div>Are you sure you want to permanently delete this message?</div>
+      <div style="border-left:3px solid #999;margin:8px 0;padding:4px 8px">Mitchell Admin 12:09 PM<br><span class="bubble mine">Hello &lt;b&gt;team&lt;/b&gt; &amp; see https://example.com @Monica Light thanks 😊</span></div>
+      <span class="btn primary">Delete</span> <span class="btn">Discard</span>
+    </div>
+  </div></div>
+  <div class="state"><h3>Pinned Messages (📌 in the top bar, shown only when one is pinned)</h3><div class="in">
+    <div class="sep"><span><b>Pinned Messages</b></span></div>
+    <div class="msg"><div class="av">MA</div><div><b>Mitchell Admin</b> <span class="muted">Nov 28, 12:10 PM</span><br>Internal: check with <span class="mention">@Monica Light</span> second line (edited)<br><span class="btn">Jump</span> <span class="btn">Unpin</span></div></div>
+    <p class="anno">Pin shows a toast "Message pinned" with Undo.</p>
+  </div></div>
+</div>
+
+<h2>4. Followers: the 👤 menu, Add Followers, Notification Preferences</h2>
+<div class="grid2">
+  <div class="state"><h3>👤 2 menu (I follow)</h3><div class="in">
+    <div class="menu" style="width:260px">
+      <div><b>Unfollow</b> <span style="float:right" title="Edit Notification Preferences">🔔</span></div>
+      <div>Add Followers</div>
+      <div>MD Marc Demo <span style="float:right">✎ ×</span></div>
+    </div>
+    <p class="anno">✎ "Edit Notification Preferences", × "Remove this follower" (at once, no confirmation, as Odoo).
+    When I don't follow, the first line is <b>Follow</b>. I am not listed by name.</p>
+  </div></div>
+  <div class="state"><h3>Add followers to this document</h3><div class="in">
+    <div class="dialog" style="width:auto">
+      <h3>Add followers to this document</h3>
+      <div><b>Followers</b> &nbsp; <span class="chip">Marc Demo ×</span> <span class="muted">Add colleagues</span></div>
+      <div style="margin-top:8px"><b>Notify Recipients</b> &nbsp; [● on]</div>
+      <div class="input" style="margin-top:6px">Please follow this one</div>
+      <div style="margin-top:10px"><span class="btn primary">Add Followers</span> <span class="btn">Discard</span></div>
+    </div>
+    <p class="anno">Colleagues only, no "Create" (Q-C3). The notice goes to their Odoo inbox, never email (Q-C1).
+    Toast "Followers added". Nobody picked: "Pick someone to add".</p>
+  </div></div>
+  <div class="state"><h3>Notification Preferences (Marc Demo)</h3><div class="in">
+    <div class="dialog" style="width:auto">
+      <h3>Notification Preferences</h3>
+      <div class="tick">[x] Messages<br>[ ] Important Notification<br>[x] Notes<br>[ ] Activities<br>[ ] Stage Changed<br>[ ] Task In Progress<br>[ ] Changes Requested<br>[ ] Task Approved<br>[ ] Task Cancelled<br>[x] Task Done<br>[ ] Task Waiting<br>――――――――<br>[−] All Notifications</div>
+      <div style="margin-top:10px"><span class="btn primary">Update</span> <span class="btn">Discard</span></div>
+    </div>
+    <p class="anno">Unticking everything and Update removes the follower, as in Odoo.</p>
+  </div></div>
+  <div class="state"><h3>Search in messages (🔍)</h3><div class="in">
+    <div class="bar" style="border:0;padding:0"><span class="input grow">🔍 file ⊗</span> <span class="btn">⛛</span> <span class="btn">×</span></div>
+    <div class="menu" style="width:140px;margin-left:auto"><div>(●) All</div><div>( ) Messages</div><div>( ) Notes</div><div>( ) Changes</div></div>
+    <div class="muted" style="text-align:center">1 MESSAGE FOUND</div>
+    <div class="msg"><div class="av">MA</div><div><b>Mitchell Admin</b> 12:12 PM<br>Note with a <mark>file</mark></div></div>
+    <p class="anno">"Activities" joins the filter with chunk 04. Esc or × closes the search.</p>
+  </div></div>
+</div>
+
+<h2>5. Files (📎)</h2>
+<div class="grid2">
+  <div class="state"><h3>Files box with one file</h3><div class="in">
+    <div class="sep"><span><b>Files</b></span></div>
+    <div style="border:1px solid #000;padding:6px;width:260px">📄 <b>analyst3-notes.txt</b><br><span class="muted">34 bytes · Mitchell Admin · Nov 28, 12:11 PM</span><br><span class="btn">🗑 Remove</span></div>
+    <p class="muted">Files can't be added or opened here yet: Vantage can't read or store file contents in Odoo's database.</p>
+    <p class="anno">No thumbnails, Download, "Attach files", paste or drop (Q-C4, option A; FEEDBACK.md). With two or
+    more files: "Select files" → tick → "Delete 2 files" / "Discard selection".</p>
+  </div></div>
+  <div class="state"><h3>Delete Attachment</h3><div class="in">
+    <div class="dialog" style="width:auto">
+      <h3>Delete Attachment</h3>
+      <div>Are you sure you want to delete "analyst3-notes.txt"?<br>This action cannot be undone.</div>
+      <div style="margin-top:10px"><span class="btn primary">Delete Attachment</span> <span class="btn">Discard</span></div>
+    </div>
+    <p class="anno">Allowed (Q-C7). The file also leaves the note that carried it.</p>
+  </div></div>
+</div>
+
+<h2>6. Empty, loading and error states</h2>
+<div class="grid2">
+  <div class="state"><h3>A to-do with only "Task Created"</h3><div class="in">
+    <div class="msg"><div class="av">MA</div><div><b>Mitchell Admin</b> 9:00 AM<br><b>Task Created</b><br>This new task is not part of any project.</div></div>
+    <p class="anno">Every to-do has this message, so the list is never fully empty. A new to-do not yet saved shows no
+    chatter: "The chatter appears once the to-do has a title."</p>
+  </div></div>
+  <div class="state"><h3>Loading / couldn't load</h3><div class="in">
+    <div class="muted">Loading messages…</div>
+    <div style="margin-top:8px;border:2px solid #000;padding:6px">Couldn't load the messages. <span class="btn">Try again</span></div>
+  </div></div>
+  <div class="state"><h3>No followers (👤 0)</h3><div class="in">
+    <div class="menu" style="width:260px"><div><b>Follow</b></div><div>Add Followers</div><div class="muted">No one follows this to-do.</div></div>
+    <p class="anno">Send message then reads "To: no followers · only the people you @mention".</p>
+  </div></div>
+  <div class="state"><h3>No files (📎 without a count)</h3><div class="in">
+    <div class="sep"><span><b>Files</b></span></div>
+    <p class="muted">No files on this to-do.<br>Files can't be added or opened here yet: Vantage can't read or store file contents in Odoo's database.</p>
+  </div></div>
+  <div class="state"><h3>Search finds nothing</h3><div class="in">
+    <div class="input">🔍 roofer ⊗</div><p class="muted" style="text-align:center">No messages found</p>
+  </div></div>
+  <div class="state"><h3>A post refused</h3><div class="in">
+    <div class="input">Ask @Monica Light</div>
+    <div style="border:2px solid #000;padding:4px;margin-top:4px">Not sent: Monica Light can't be mentioned</div>
+    <p class="anno">The text stays in the box. Other refusals: "Write a message first", "You are not on this to-do",
+    "You can only edit your own messages".</p>
+  </div></div>
+</div>
+
+</body>
+</html>

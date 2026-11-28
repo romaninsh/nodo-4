@@ -1,0 +1,264 @@
+# Chatter rows (followers, messages, notifications): read on my to-dos only, written only
+# by the board's actions (quick_add, toggle_done, set_priority), never directly.
+# Follower 235 / message 1362 are on Mitchell's 67; follower 239 / message 1366 on Marc's 69.
+app: todo
+cases:
+  - name: Marc reads the followers of his to-do
+    table: follower
+    as: users.demo
+    record: { id: 239 }
+    read: { visible: true }
+
+  - name: Marc can't read the followers of Mitchell's to-do
+    table: follower
+    as: users.demo
+    record: { id: 235 }
+    read: { visible: false }
+
+  - name: Nobody adds a follower directly
+    table: follower
+    as: users.*
+    insert: { res_model: project.task, res_id: 69, partner_id: 3 }
+    expect: refused
+
+  - name: Marc reads the messages of his to-do
+    table: message
+    as: users.demo
+    record: { id: 1366 }
+    read: { visible: true }
+
+  - name: Marc can't read the messages of Mitchell's to-do
+    table: message
+    as: users.demo
+    record: { id: 1362 }
+    read: { visible: false }
+
+  - name: Nobody posts a message directly
+    table: message
+    as: users.*
+    insert: { model: project.task, res_id: 73, message_type: comment, body: probe }
+    expect: refused
+
+  - name: Nobody edits a message directly
+    table: message
+    as: users.demo
+    record: { id: 1366 }
+    patch: { body: probe }
+    expect: refused
+
+  - name: Nobody writes a notification directly
+    table: notification
+    as: users.*
+    insert: { mail_message_id: 1366, res_partner_id: 3, notification_type: inbox }
+    expect: refused
+
+  # Chunk 03, the chatter. To-do 195 is Mitchell's alone: note 5178 has his 👍 (reaction 3),
+  # his bookmark and a pin; note 5179 has file 1455. Writes go only through the chatter's
+  # actions (tests/scenarios/chatter.yaml); everyone, admins too, edits only their own.
+  - name: Mitchell reads the reactions on his to-do
+    table: reaction
+    as: users.admin
+    record: { id: 3 }
+    read: { visible: true }
+
+  - name: Marc can't read the reactions on Mitchell's to-do
+    table: reaction
+    as: users.demo
+    record: { id: 3 }
+    read: { visible: false }
+
+  - name: Reactions in Discuss channels stay out of the to-do app
+    table: reaction
+    as: users.demo
+    record: { id: 1 }
+    read: { visible: false }
+
+  - name: Nobody reacts directly
+    table: reaction
+    as: users.*
+    insert: { message_id: 5178, partner_id: 3, content: "🙏" }
+    expect: refused
+
+  - name: Mitchell reads his own bookmark
+    table: bookmark
+    as: users.admin
+    record: { id: "5178:3" }
+    read: { visible: true }
+
+  - name: Marc can't read Mitchell's bookmark
+    table: bookmark
+    as: users.demo
+    record: { id: "5178:3" }
+    read: { visible: false }
+
+  - name: Nobody bookmarks directly
+    table: bookmark
+    as: users.*
+    insert: { mail_message_id: 5178, res_partner_id: 3 }
+    expect: refused
+
+  - name: Mitchell lists the files of his to-do
+    table: attachment
+    as: users.admin
+    record: { id: 1455 }
+    read: { visible: true }
+
+  - name: Marc can't list the files of Mitchell's to-do
+    table: attachment
+    as: users.demo
+    record: { id: 1455 }
+    read: { visible: false }
+
+  - name: Nobody removes a file directly, even on their own to-do
+    table: attachment
+    as: users.admin
+    record: { id: 1455 }
+    delete: true
+    expect: refused
+
+  - name: Nobody adds a file
+    table: attachment
+    as: users.*
+    insert: { name: probe.txt, type: binary, res_model: project.task, res_id: 195 }
+    expect: refused
+
+  - name: Mitchell sees which message a file belongs to
+    table: message_attachment
+    as: users.admin
+    record: { id: "5179:1455" }
+    read: { visible: true }
+
+  - name: Marc can't see the files of Mitchell's messages
+    table: message_attachment
+    as: users.demo
+    record: { id: "5179:1455" }
+    read: { visible: false }
+
+  - name: Nobody unlinks a file directly
+    table: message_attachment
+    as: users.admin
+    record: { id: "5179:1455" }
+    delete: true
+    expect: refused
+
+  - name: Nobody pins a message directly, even their own
+    table: message
+    as: users.admin
+    record: { id: 5178 }
+    patch: { pinned_at: "2026-11-28T13:00:00Z" }
+    expect: refused
+
+  - name: Nobody deletes a message
+    table: message
+    as: users.admin
+    record: { id: 5178 }
+    delete: true
+    expect: refused
+
+  - name: Nobody changes a follower's notifications directly
+    table: follower_subtype
+    as: users.admin
+    insert: { mail_followers_id: 634, mail_message_subtype_id: 2 }
+    expect: refused
+
+  - name: Nobody removes a follower directly
+    table: follower
+    as: users.admin
+    record: { id: 634 }
+    delete: true
+    expect: refused
+
+  - name: Everyone reads the notification types
+    table: subtype
+    as: users.*
+    record: { id: 1 }
+    read: { visible: true }
+
+  # Send message runs on the panel's record (todo_detail) since chunk 05 (Q-S1).
+  - name: Mitchell is offered Send message on his own to-do
+    table: todo_detail
+    as: users.admin
+    record: { id: 195 }
+    action: post_message
+    expect: offered
+
+  - name: Marc is offered Follow on his own to-do
+    table: todo
+    as: users.demo
+    record: { id: 69 }
+    action: follow
+    expect: offered
+
+  # Chunk 05 (Q-S1 A): Marc follows Mitchell's 213 without being on it (follower 669;
+  # Mitchell 670). He reads its chatter, followers and notices, and writes nothing directly.
+  - name: Marc, a follower only, reads the followers of the to-do
+    table: follower
+    as: users.demo
+    record: { id: 670 }
+    read: { visible: true }
+
+  - name: Marc, a follower only, reads the followers' notification types
+    table: follower_subtype
+    as: users.demo
+    list: { count: 1, where: { mail_followers_id: 669 } }
+
+  - name: Marc, a follower only, reads its messages (the Assignees tracking line)
+    table: message
+    as: users.demo
+    record: { id: 5251 }
+    read: { visible: true }
+
+  - name: Marc, a follower only, reads its chatter
+    table: chatter_message
+    as: users.demo
+    record: { id: 5249 }
+    read: { visible: true }
+
+  - name: Marc, a follower only, reads his own old assignment notice
+    table: notification
+    as: users.demo
+    list: { count: 1, where: { mail_message_id: 5250 } }
+
+  - name: Marc, a follower only, can't edit a message directly
+    table: message
+    as: users.demo
+    record: { id: 5251 }
+    patch: { body: probe }
+    expect: refused
+
+  - name: Marc, a follower only, can't remove a follower directly
+    table: follower
+    as: users.demo
+    record: { id: 670 }
+    delete: true
+    expect: refused
+
+  - name: Marc can't read the followers of a project task he follows
+    table: follower
+    as: users.demo
+    record: { id: 95 }
+    read: { visible: false }
+
+  - name: Marc can't read the messages of a project task he follows
+    table: message
+    as: users.demo
+    list: { count: 0, where: { res_id: 13 } }
+
+  - name: Marc, a follower only, sees no activity state for it (that's the board's)
+    table: todo_activity
+    as: users.demo
+    list: { count: 0, where: { id: 213 } }
+
+  # Chunk 04 schedules activities on shared to-dos, so counts change: read single rows instead.
+  # To-do 72 (Mitchell's alone) has an Email activity in the demo data.
+  - name: Mitchell sees the activity state of his to-dos only
+    table: todo_activity
+    as: users.admin
+    record: { id: 72 }
+    read: { visible: true }
+
+  - name: Marc doesn't see the activity state of Mitchell's to-do
+    table: todo_activity
+    as: users.demo
+    record: { id: 72 }
+    read: { visible: false }

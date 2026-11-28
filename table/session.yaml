@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Web sign-in sessions, in our own SQLite file. id = SHA-256 of the token.
+datasource: sessions
+title: Session
+columns:
+  - { name: id, type: string, flags: [id] }
+  - { name: user_id, type: int, references: odoo_user }
+  - { name: uid, type: int }
+  - { name: name, type: string, flags: [title] }
+  - { name: expires_at, type: string }

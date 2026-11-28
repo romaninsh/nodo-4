@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wireframe: Schedule Activity dialog (chunk 04)</title>
+<!-- Spec: notes/schedule-edit-cancel.md, notes/mark-done.md. Answers Q-A1..Q-A6 applied.
+     Grey wireframe: layout, controls with real labels, sample data, states. No styling work. -->
+<style>
+  body { font-family: sans-serif; font-size: 14px; margin: 0; background: #f4f4f4; }
+  h2 { margin: 24px 12px 4px; font-size: 16px; }
+  .anno { font-size: 12px; color: #555; font-style: italic; margin: 2px 12px 8px; max-width: 900px; }
+  .row-of { display: flex; gap: 24px; align-items: flex-start; margin: 0 12px; flex-wrap: wrap; }
+  .dialog { width: 600px; border: 2px solid #000; background: #fff; }
+  .phone { width: 390px; border: 2px solid #000; background: #fff; min-height: 760px; display: flex; flex-direction: column; }
+  .head { display: flex; align-items: center; padding: 12px 16px; border-bottom: 1px solid #000; font-weight: bold; font-size: 16px; }
+  .grow { flex: 1; }
+  .body { padding: 12px 16px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .chip { border: 1px solid #000; padding: 3px 10px; border-radius: 4px; }
+  .chip.on { background: #ccc; font-weight: bold; }
+  .field { display: flex; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid #ddd; }
+  .field .ic { width: 22px; text-align: center; color: #555; }
+  .field .val { flex: 1; }
+  .ph { color: #999; }
+  .note { border: 1px solid #666; min-height: 70px; padding: 6px; white-space: pre-wrap; }
+  .readonly { background: #eee; border: 1px dashed #666; padding: 6px; }
+  .foot { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid #000; align-items: center; }
+  .btn { border: 1px solid #000; padding: 4px 12px; display: inline-block; }
+  .btn.primary { background: #bbb; font-weight: bold; }
+  .btn.danger { border-color: #900; color: #900; }
+  .btn.off { color: #aaa; border-color: #aaa; }
+  .err { border: 1px solid #900; color: #900; padding: 6px 8px; margin-bottom: 10px; }
+  .menu { border: 1px solid #000; background: #fff; width: 260px; }
+  .menu div { padding: 6px 10px; border-bottom: 1px solid #eee; }
+  .menu .muted { color: #888; }
+  .overlay { background: rgba(0,0,0,.25); padding: 30px; display: inline-block; }
+  .prompt { width: 380px; border: 2px solid #000; background: #fff; }
+  .skel { background: #ddd; height: 14px; margin: 8px 0; }
+  .kbd { border: 1px solid #999; padding: 0 4px; font-size: 11px; }
+  .toast { border: 1px solid #000; background: #fff; padding: 8px 12px; display: inline-flex; gap: 16px; }
+</style>
+</head>
+<body>
+
+<h2>1. New activity (from the chatter's "Activity" button), computer</h2>
+<p class="anno">Opens on to-do "Analyst4: wizard to-do". Chips from activity_types (To-Do, Email, Call, Document; no
+Meeting, Q-A2). Picking a chip resets Summary and Due date from the type (To-Do: "To-Do", today + 5 days). No
+phone box, no Role (Q-A3, Q-A4). Assigned to lists only the to-do's assignees (Q-A1). Note is a plain box (Q-A5).
+Save = Alt+S / Ctrl+S. Focus starts in Summary.</p>
+<div class="row-of">
+  <div class="dialog">
+    <div class="head"><span class="grow">Schedule Activity</span><span>✕</span></div>
+    <div class="body">
+      <div class="chips"><span class="chip on">✓ To-Do</span><span class="chip">✉ Email</span><span class="chip">☏ Call</span><span class="chip">⇪ Document</span></div>
+      <div class="field"><span class="ic">🏷</span><span class="val">To-Do</span></div>
+      <div class="field"><span class="ic">📅</span><span class="val">Thu, Dec 3 &nbsp;<span class="ph">(in 5 days)</span></span></div>
+      <div class="field"><span class="ic">👤</span><span class="val">[MA] Mitchell Admin ▾</span></div>
+      <div class="field" style="border:0"><span class="ic">📝</span><span class="val"><div class="note ph">Log a note…</div></span></div>
+    </div>
+    <div class="foot"><span class="btn primary">Save</span><span class="btn">Mark Done</span><span class="btn">Discard</span><span class="grow"></span><span class="ph" style="font-size:12px"><span class="kbd">Alt</span>+<span class="kbd">S</span> save</span></div>
+  </div>
+  <div>
+    <p class="anno" style="margin-left:0">"Assigned to" open: the to-do's assignees only.</p>
+    <div class="menu">
+      <div><b>[MA] Mitchell Admin</b> (me)</div>
+      <div>[MD] Marc Demo</div>
+      <div class="muted" style="font-size:12px">Only people on this to-do can be given an activity.</div>
+    </div>
+  </div>
+</div>
+
+<h2>2. Filled in: a Call for Marc</h2>
+<div class="row-of">
+  <div class="dialog">
+    <div class="head"><span class="grow">Schedule Activity</span><span>✕</span></div>
+    <div class="body">
+      <div class="chips"><span class="chip">✓ To-Do</span><span class="chip">✉ Email</span><span class="chip on">☏ Call</span><span class="chip">⇪ Document</span></div>
+      <div class="field"><span class="ic">🏷</span><span class="val">Analyst4: call the plumber</span></div>
+      <div class="field"><span class="ic">📅</span><span class="val">Mon, Nov 30 &nbsp;<span class="ph">(in 2 days)</span></span></div>
+      <div class="field"><span class="ic">👤</span><span class="val">[MD] Marc Demo ▾ &nbsp;<span class="ph" style="font-size:12px">Marc gets a notice in his Odoo inbox</span></span></div>
+      <div class="field" style="border:0"><span class="ic">📝</span><span class="val"><div class="note">Ask about &lt;the&gt; leak &amp; price</div></span></div>
+    </div>
+    <div class="foot"><span class="btn primary">Save</span><span class="btn">Mark Done</span><span class="btn">Discard</span></div>
+  </div>
+</div>
+
+<h2>3. Edit an existing activity</h2>
+<p class="anno">Same dialog, filled in, with "Cancel activity" at the right (immediate; toast with Undo, see
+activity-list.html). Title "Edit Activity".</p>
+<div class="row-of">
+  <div class="dialog">
+    <div class="head"><span class="grow">Edit Activity</span><span>✕</span></div>
+    <div class="body">
+      <div class="chips"><span class="chip">✓ To-Do</span><span class="chip">✉ Email</span><span class="chip on">☏ Call</span><span class="chip">⇪ Document</span></div>
+      <div class="field"><span class="ic">🏷</span><span class="val">Analyst4: call the plumber</span></div>
+      <div class="field"><span class="ic">📅</span><span class="val">Fri, Nov 27 &nbsp;<span class="ph" style="color:#900">(yesterday)</span></span></div>
+      <div class="field"><span class="ic">👤</span><span class="val">[MA] Mitchell Admin ▾</span></div>
+      <div class="field" style="border:0"><span class="ic">📝</span><span class="val"><div class="note">Ask about &lt;the&gt; leak &amp; price</div></span></div>
+    </div>
+    <div class="foot"><span class="btn primary">Save</span><span class="btn">Mark Done</span><span class="btn">Discard</span><span class="grow"></span><span class="btn danger">✕ Cancel activity</span></div>
+  </div>
+</div>
+
+<h2>4. Edit: a note Odoo wrote with formatting</h2>
+<p class="anno">The note is shown as Odoo wrote it (rendered), read-only, and kept as it is (binding rule:
+never lose HTML Odoo wrote). Every other field stays editable.</p>
+<div class="row-of">
+  <div class="dialog">
+    <div class="head"><span class="grow">Edit Activity</span><span>✕</span></div>
+    <div class="body">
+      <div class="chips"><span class="chip on">✓ To-Do</span><span class="chip">✉ Email</span><span class="chip">☏ Call</span><span class="chip">⇪ Document</span></div>
+      <div class="field"><span class="ic">🏷</span><span class="val">Prepare the budget review</span></div>
+      <div class="field"><span class="ic">📅</span><span class="val">Fri, Dec 18</span></div>
+      <div class="field"><span class="ic">👤</span><span class="val">[MA] Mitchell Admin ▾</span></div>
+      <div class="field" style="border:0"><span class="ic">📝</span><span class="val"><div class="readonly"><b>Bring:</b><ul style="margin:4px 0"><li>Q3 figures</li><li>the <u>new</u> forecast</li></ul></div><div class="ph" style="font-size:12px">This note has formatting from Odoo and is kept as it is.</div></span></div>
+    </div>
+    <div class="foot"><span class="btn primary">Save</span><span class="btn">Mark Done</span><span class="btn">Discard</span><span class="grow"></span><span class="btn danger">✕ Cancel activity</span></div>
+  </div>
+</div>
+
+<h2>5. "Done &amp; schedule next" opens it prefilled</h2>
+<p class="anno">After marking "Analyst4: call the plumber" (due Nov 27) done: the next type (suggested, else To-Do),
+due Nov 27 + 5 days = Dec 2, me. The first one is already done; Discard only drops the next one.</p>
+<div class="row-of">
+  <div class="dialog">
+    <div class="head"><span class="grow">Schedule the next activity</span><span>✕</span></div>
+    <div class="body">
+      <div class="chips"><span class="chip on">✓ To-Do</span><span class="chip">✉ Email</span><span class="chip">☏ Call</span><span class="chip">⇪ Document</span></div>
+      <div class="field"><span class="ic">🏷</span><span class="val">To-Do</span></div>
+      <div class="field"><span class="ic">📅</span><span class="val">Wed, Dec 2</span></div>
+      <div class="field"><span class="ic">👤</span><span class="val">[MA] Mitchell Admin ▾</span></div>
+      <div class="field" style="border:0"><span class="ic">📝</span><span class="val"><div class="note ph">Log a note…</div></span></div>
+    </div>
+    <div class="foot"><span class="btn primary">Save</span><span class="btn">Mark Done</span><span class="btn">Discard</span></div>
+  </div>
+</div>
+
+<h2>6. States: saving, refused, loading the types</h2>
+<div class="row-of">
+  <div class="dialog">
+    <div class="head"><span class="grow">Schedule Activity</span><span>✕</span></div>
+    <div class="body">
+      <div class="chips"><span class="chip on">☏ Call</span></div>
+      <div class="field"><span class="ic">🏷</span><span class="val">Analyst4: call the plumber</span></div>
+    </div>
+    <div class="foot"><span class="btn primary off">Saving…</span><span class="btn off">Mark Done</span><span class="btn off">Discard</span></div>
+  </div>
+  <div class="dialog">
+    <div class="head"><span class="grow">Schedule Activity</span><span>✕</span></div>
+    <div class="body">
+      <div class="err">Sam Newman isn't on this to-do.</div>
+      <div class="chips"><span class="chip on">☏ Call</span></div>
+      <div class="field"><span class="ic">👤</span><span class="val" style="color:#900">[SN] Sam Newman ▾</span></div>
+      <p class="ph" style="font-size:12px">Other refusals shown the same way: "You are not on this to-do",
+      "Pick an activity type for to-dos", "This activity is already done" (someone marked it done meanwhile:
+      the dialog then offers only Close).</p>
+    </div>
+    <div class="foot"><span class="btn primary">Save</span><span class="btn">Mark Done</span><span class="btn">Discard</span></div>
+  </div>
+  <div class="dialog">
+    <div class="head"><span class="grow">Schedule Activity</span><span>✕</span></div>
+    <div class="body">
+      <div class="chips"><span class="chip ph">░░░░</span><span class="chip ph">░░░░</span><span class="chip ph">░░░░</span></div>
+      <div class="skel" style="width:70%"></div><div class="skel" style="width:40%"></div><div class="skel" style="width:55%"></div>
+    </div>
+    <div class="foot"><span class="btn primary off">Save</span><span class="btn off">Mark Done</span><span class="btn">Discard</span></div>
+  </div>
+</div>
+
+<h2>7. Closing with unsaved changes (binding rule)</h2>
+<p class="anno">✕, Esc, Discard or a click outside after typing asks first. Keep editing is the default (Enter).</p>
+<div class="row-of">
+  <div class="overlay">
+    <div class="prompt">
+      <div class="head">Save your changes?</div>
+      <div class="body">This activity has changes that aren't saved yet.</div>
+      <div class="foot"><span class="btn primary">Save</span><span class="btn">Discard</span><span class="btn">Keep editing</span></div>
+    </div>
+  </div>
+</div>
+
+<h2>8. Phone (390 px): full-screen sheet</h2>
+<p class="anno">Same fields, stacked, big targets; Save in the top bar and at the bottom; chips scroll sideways.</p>
+<div class="row-of">
+  <div class="phone">
+    <div class="head"><span>✕</span><span class="grow" style="text-align:center">Schedule Activity</span><span class="btn primary">Save</span></div>
+    <div class="body" style="flex:1">
+      <div class="chips"><span class="chip on">✓ To-Do</span><span class="chip">✉ Email</span><span class="chip">☏ Call</span><span class="chip">⇪ Document</span></div>
+      <div class="field" style="padding:12px 0"><span class="ic">🏷</span><span class="val">To-Do</span></div>
+      <div class="field" style="padding:12px 0"><span class="ic">📅</span><span class="val">Thu, Dec 3</span></div>
+      <div class="field" style="padding:12px 0"><span class="ic">👤</span><span class="val">[MA] Mitchell Admin ▾</span></div>
+      <div class="note ph" style="margin-top:12px;min-height:140px">Log a note…</div>
+    </div>
+    <div class="foot"><span class="btn" style="flex:1;text-align:center">Mark Done</span><span class="btn" style="flex:1;text-align:center">Discard</span></div>
+  </div>
+</div>
+
+</body>
+</html>

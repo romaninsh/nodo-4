@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: To-dos (all tasks)
+body:
+  - kind: binder
+    name: todos
+    observe: todo
+    params:
+      columns: [name, state, priority, date_deadline, tag_names, active, project_id]
+      # The form's actions (chunk 02), for checking from the desktop while viewing as a person.
+      # Chunk 04, activities.
+      row_actions: [save_todo, description_version, schedule_activity, edit_activity, cancel_activity, restore_activity, mark_activity_done]
+      toolbar:
+        - { use: create_todo, label: New to-do, icon: Plus }
+        - { use: create_todo_from_anywhere, label: Add a To-Do, icon: CalendarCheck }

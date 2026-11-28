@@ -1,0 +1,10 @@
+# Who gets in (Q11): internal users with Odoo 20's "regular user" group. Monica Light signs
+# in with her right password and is refused ("Your Odoo account doesn't include the To-do
+# app"); tests/api/sign_in_check.mjs shows the message and that a wrong password still reads
+# "Wrong login or password".
+app: todo
+table: todo
+cases:
+  - name: Monica Light is refused at sign-in
+    as: refused.light
+    expect: { sign_in: refused }

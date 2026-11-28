@@ -1,0 +1,253 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The form's save: only the changed fields are sent; one save writes the to-do, its assignee
+# and tag links, new tags, followers, the assignment notices and ONE tracking message with a
+# line per changed tracked field, in Odoo's order (Title, Priority, Assignees, State, Deadline).
+# Spec: agents/chunks/02-form/notes/open-and-save.md, assignees-and-tags.md, stage-bar.md,
+# description.md.
+# atomic: Odoo writes all of it in one save; half of it would leave Odoo's chatter or a
+# co-assignee's columns wrong.
+kind: script
+label: Save to-do
+table: todo
+atomic: true
+params:
+  name: { type: string, required: false }
+  priority: { type: string, required: false }
+  done: { type: bool, required: false }
+  # ISO datetime; "" clears it.
+  date_deadline: { type: string, required: false }
+  # The full new set of assignees (user ids), in the order picked.
+  user_ids: { type: array, required: false }
+  # The full new set of existing tag ids.
+  tag_ids: { type: array, required: false }
+  # Names picked as `Create "<name>"`: created on save (Q-F3).
+  new_tags: { type: array, required: false }
+  # My personal stage (column).
+  stage_id: { type: int, required: false }
+  # HTML from the editor; sanitised.
+  description: { type: string, required: false }
+body: |
+  import "board" as b;
+  import "odoo_mail" as m;
+  import "html_history" as h;
+
+  let me = session.uid;
+  if me == () { fail("Sign in first"); }
+  let tid = parse_int(`${row.id}`);
+
+  // 1. I must be an assignee (the row rules are lifted in this action).
+  let rels = table("todo_user").where("task_id", tid).list();
+  let mine = ();
+  let old_ids = [];
+  for r in rels {
+    old_ids.push(r.user_id);
+    if r.user_id == me { mine = r; }
+  }
+  if mine == () { fail("You are not on this to-do"); }
+  let t = table("todo").get(tid);
+  if t == () { fail("You are not on this to-do"); }
+  if t.project_id != () || t.parent_id != () { fail("Only to-dos can be changed here, not project tasks"); }
+  let author = table("person").get(me);
+  let at = now();
+
+  // 2. Validate and compute everything before writing anything.
+  let changes = [];
+  let new_state = ();
+  if args.name != () { changes.push(b::apply_name(t, args.name)); }
+  if args.priority != () { changes.push(b::apply_priority(t, `${args.priority}`)); }
+  if args.done != () {
+    let c = b::apply_state(t, args.done, at);
+    if c != () { new_state = c.state; }
+    changes.push(c);
+  }
+  if args.date_deadline != () {
+    let tz = author["partner.tz"];
+    // Odoo's words for a deadline in the author's time zone; "None" when empty.
+    let label = |d| {
+      if d == () { return "None"; }
+      if tz != () && tz != "" && tz != "UTC" {
+        let r = table("deadline_label", #{ ts: d.format("%Y-%m-%d %H:%M:%S"), tz: tz }).first();
+        if r != () { return r.label; }
+      }
+      m::deadline_utc(d)
+    };
+    let picked = if args.date_deadline == "" { () } else { b::valid_day(args.date_deadline) };
+    if args.date_deadline != "" && picked == () { fail(b::date_range_message()); }
+    let value = if picked == () { () } else { m::seconds(picked) };
+    let old = if t.date_deadline == () { () } else { m::seconds(date(t.date_deadline)) };
+    changes.push(b::apply_deadline(t, value, label.call(old), label.call(value)));
+  }
+  let patch = #{};
+  let lines = [];
+  for c in changes {
+    if c == () { continue; }
+    if c.refuse != () { fail(c.refuse); }
+    for k in c.patch.keys() { patch[k] = c.patch[k]; }
+    lines.push(c.line);
+  }
+
+  // Assignees.
+  let add = [];
+  let remove = [];
+  if args.user_ids != () {
+    let people = #{};
+    for id in old_ids { people[`${id}`] = table("person").get(id); }
+    for raw in args.user_ids {
+      let id = parse_int(`${raw}`);
+      if people[`${id}`] == () { people[`${id}`] = table("person").get(id); }
+    }
+    let c = b::apply_users(old_ids, args.user_ids, people);
+    if c.refuse != () { fail(c.refuse); }
+    add = c.add;
+    remove = c.remove;
+    if c.line != () { lines.push(c.line); }
+    let rows = [];
+    for id in add {
+      let u = people[`${id}`];
+      u.uid = id;
+      rows.push(u);
+    }
+    add = rows;
+  }
+  let leaving = remove.contains(me);
+
+  // My column (no resequence; not when I am leaving the to-do).
+  let stage_change = ();
+  if args.stage_id != () && !leaving {
+    let stage = table("personal_stage").get(args.stage_id);
+    if stage == () || stage.user_id != me || stage.active == false { fail("That column is not one of yours"); }
+    if mine.stage_id != parse_int(`${stage.id}`) { stage_change = parse_int(`${stage.id}`); }
+  }
+
+  // Tags: the full new set, plus new names (an existing tag by case-insensitive name first).
+  let current_tags = [];
+  for l in table("todo_tag").where("project_task_id", tid).list() { current_tags.push(l.project_tags_id); }
+  let target = [];
+  if args.tag_ids != () {
+    for raw in args.tag_ids {
+      let id = parse_int(`${raw}`);
+      if target.contains(id) { continue; }
+      if table("tag").get(id) == () { fail(`Tag ${id} doesn't exist`); }
+      target.push(id);
+    }
+  } else {
+    target = current_tags;
+  }
+  let create_tags = [];
+  if args.new_tags != () {
+    let seen = [];
+    for raw in args.new_tags {
+      let w = `${raw}`;
+      w.trim();
+      if w == "" { continue; }
+      let lw = w.to_lower();
+      if seen.contains(lw) { continue; }
+      seen.push(lw);
+      let hit = ();
+      for x in table("tag").where("label", "like", w).list() {
+        if hit == () && x.label != () && x.label.to_lower() == lw { hit = x; }
+      }
+      if hit == () {
+        create_tags.push(w);
+      } else {
+        let id = parse_int(`${hit.id}`);
+        if !target.contains(id) { target.push(id); }
+      }
+    }
+  }
+  let link_add = [];
+  for id in target { if !current_tags.contains(id) { link_add.push(id); } }
+  let link_remove = [];
+  for id in current_tags { if !target.contains(id) { link_remove.push(id); } }
+
+  // Description: sanitised, a new version when it changed (no message: not tracked).
+  // The text lives on `todo_text` (the board's `todo` rows don't carry it).
+  let text = #{};
+  if args.description != () {
+    let tx = table("todo_text").get(tid);
+    let clean = html::sanitize(`${args.description}`);
+    let stored = if tx == () || tx.description == () { "" } else { tx.description };
+    let history = if tx == () { () } else { tx.html_field_history };
+    // Guard: an editor that can't keep Odoo's formatting must never save over it. A text
+    // that had checklists or inline styles and comes back with none is refused.
+    let rich = |h| h.contains("o_checklist") || h.contains("style=");
+    if clean != stored && rich.call(stored) && !rich.call(clean) {
+      fail("This change would remove the description's checklists and formatting");
+    }
+    if clean != stored {
+      text.description = clean;
+      let diff = h::make_patch(clean, stored);
+      if diff != "" {
+        let hist = if history == () { #{} } else { history };
+        hist.description = h::revision(history, diff, me, author["partner.name"], at);
+        text.html_field_history = hist;
+      }
+    }
+  }
+
+  let changed = patch.len() > 0 || text.len() > 0 || add.len() > 0 || remove.len() > 0 || stage_change != ()
+    || link_add.len() > 0 || link_remove.len() > 0 || create_tags.len() > 0;
+  if !changed { return #{ id: tid, write_date: t.write_date }; }
+
+  // 3. The to-do row: always written when anything changed (audit columns, live updates).
+  if old_ids.len() == 0 && add.len() > 0 { patch.date_assign = m::seconds(at); }
+  if text.len() > 0 { table("todo_text").patch(tid, text); }
+  if patch.len() > 0 || text.len() == 0 {
+    if patch.len() == 0 { patch.write_uid = me; }
+    table("todo").patch(tid, patch);
+  }
+
+  // 4. Assignees: removed rows go (they stay followers); added ones get their first column
+  // (Odoo's default columns when they have none) and follow.
+  for r in rels {
+    if remove.contains(r.user_id) { table("todo_user").delete(r.id); }
+  }
+  for u in add {
+    let first = b::first_stage(table("personal_stage").where("user_id", u.uid).list());
+    if first == () {
+      for s in m::default_stages(u.uid, at) {
+        let sid = table("personal_stage").insert(s);
+        if first == () { first = sid; }
+      }
+    }
+    table("todo_user").insert(#{ task_id: tid, user_id: u.uid, stage_id: first });
+    if table("follower").where("res_model", "project.task").where("res_id", tid).where("partner_id", u.partner_id).count() == 0 {
+      let fid = table("follower").insert(#{ res_model: "project.task", res_id: tid, partner_id: u.partner_id });
+      table("follower_subtype").insert(#{ mail_followers_id: fid, mail_message_subtype_id: 1 });
+    }
+  }
+
+  // 5. Tags: new ones created now (Q-F3), then the links matched.
+  for w in create_tags {
+    let id = table("tag").insert(#{ label: w, color: random_int(1, 11) });
+    link_add.push(id);
+  }
+  if link_remove.len() > 0 {
+    for l in table("todo_tag").where("project_task_id", tid).list() {
+      if link_remove.contains(l.project_tags_id) { table("todo_tag").delete(l.id); }
+    }
+  }
+  for id in link_add { table("todo_tag").insert(#{ project_task_id: tid, project_tags_id: id }); }
+
+  // 6. My column.
+  if stage_change != () { table("todo_user").patch(mine.id, #{ stage_id: stage_change }); }
+
+  // 7. Messages: a notice per added co-assignee (the title after this save), then ONE
+  // tracking message when a tracked field changed.
+  let title = if patch.name != () { patch.name } else { t.name };
+  for u in add {
+    if u.uid == me { continue; }
+    let mid = table("message").insert(m::assigned(tid, title, u, author, at));
+    table("message_partner").insert(#{ mail_message_id: mid, res_partner_id: u.partner_id });
+    table("notification").insert(m::inbox_notification(mid, u, author));
+  }
+  if lines.len() > 0 {
+    let parent = if new_state != () {
+      b::post_parent(table("message").where("model", "project.task").where("res_id", tid).list())
+    } else { () };
+    table("message").insert(m::tracking(tid, author, lines, new_state, parent, at));
+  }
+
+  // 8. The saved row's stamp.
+  let saved = table("todo").get(tid);
+  #{ id: tid, write_date: if saved == () { () } else { saved.write_date } }

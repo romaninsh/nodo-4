@@ -1,0 +1,113 @@
+# Vantage 1.16.14
+
+## A rule's `with_condition(sql::expr(…))` can't run in scenario tests
+
+- **Wanted**: one row rule "to-dos I am an assignee on" (`id IN (SELECT task_id FROM project_task_user_rel WHERE user_id = {})`) that also holds while the scenario tests run the board's actions.
+- **Tried**: `table.with_condition(sql::expr(…, [session.uid]))` in `table/todo.yaml` and the `user_id` datasource rule.
+- **Happened**: on Postgres it works; in `test_run` every body that touches the table fails with `native condition isn't this table's condition type (expected: "vantage_memory::eval::condition::MemoryCondition", …)`.
+- **Workaround**: the board actions (toggle_done, set_priority, move_card, quick_add) are rule exceptions and check "I am an assignee / it's my column" in their bodies; direct table writes by sessions are refused by the rule scripts. Proven by `tests/access/*.yaml` and `tests/api/cross_user.mjs`.
+
+## A write to a row outside the rule's set is "failed", not "refused"
+
+- **Wanted**: an access test "Marc can't rename Mitchell's to-do" that passes with `expect: refused`.
+- **Tried**: `patch` on a row the identity's rule hides (`todo` 67 as demo; `personal_stage` 5 as demo).
+- **Happened**: the write is blocked before any hook with `row isn't in this set (table: "project_task")`, and the access test reports `the write failed, not refused` (red). A `delete` of such a row reported `allowed` (the row was untouched, the run not dirty), until the table got `deny: { actions: [delete] }`.
+- **Workaround**: those cases are left out with a comment; the same writes over the API answer `no record `67``.
+
+## In scenario tests, `where("id", …)` matches nothing and ids read back as text
+
+- **Wanted**: `todos.where("id", result.id).first()` in an assert.
+- **Happened**: no row (with the int and with the text id); `table("todo").get(result.id)` finds it. An inserted row's `.id` reads `"1"` while its foreign keys hold `1`.
+- **Workaround**: `get(result.id)` and `parse_int(x.id)` in the asserts.
+
+## One change re-pulls the same window twice (watch events aren't coalesced)
+
+- **Wanted**: one live change → one re-pull per open window.
+- **Tried**: statement-level NOTIFY triggers with an empty payload (Postgres sends one notification per channel per transaction), an `atomic: true` action (one transaction), and `postgres: { listen }` trimmed to the tables a key really reads.
+- **Happened**: one `quick_add` over the API (inserts into project_task and project_task_user_rel in one transaction) logged 2 `watch_event`s for `todo` and 2 for `todo_user`, and the web client's identical windows ran twice within ~20 ms (todo 18 rows, 10.3 ms and 10.8 ms; todo_user 23 rows twice). Before trimming `listen` it was 9 watch events and 10 window re-pulls; after, 4 and 7. The desktop assignees binder re-pulled once.
+- **Guess**: the API's own write and the NOTIFY echo of it both trigger a re-pull, with no debounce between them.
+- **Workaround**: none in project files beyond the trimmed `listen` lists.
+
+## An `array` action param is typed `string` in the generated client
+
+- **Wanted**: `db.run.multi_edit.start({ ids: [68, 77], … })` type-checked.
+- **Happened**: `/v1/schema` lists `ids` as `"type": "array"`, but `vantage.gen.ts` types it `string`; passing an array is a type error, though the server takes it.
+- **Workaround**: a cast (`as unknown as string`) in `web/todo/src/pages/TodoList.tsx`.
+
+## A record opened by id doesn't follow live changes
+
+- **Wanted**: the to-do form keeps its record current, as `vantage-api/references/share-links-and-mcp.md` says a record opened by id (`ref(id)` / `open_records`) does.
+- **Tried**: `db.todo_detail.ref(id)` (entity `todo_detail`, `api: { list: false }`, a table over `project_task` with `postgres: { listen: [project_task] }`, datasource `notify: true`), and `db.todos.ref(id)` for a to-do the board's open collection no longer holds (done, under the "Open" filter).
+- **Happened**: after a `save_todo` (from the page itself or from another session), `todos.ref(178)` kept its old `state` and `todo_detail.ref(178)` its old `description` and `revisions`; a page reload showed the new values. The same `todos` record updates live while the board's collection holds it.
+- **Workaround**: the form keeps showing what it saved until the server's copy changes (no timeout), and Version history reads its list through the `description_version` action (no `revision_id`), fresh each time. A description changed elsewhere, or a to-do outside the board's filter, shows the change only after the form is reopened.
+
+## Two table keys over one SQL table don't share rows in scenario tests
+
+- **Wanted**: keep the board's rows light: `todo` (the board) and `todo_text` (description and versions, for the form's actions) both over `project_task`, written in one action.
+- **Happened**: in the database they are the same row; in `test_run` each key has its own in-memory store. A to-do inserted through `todo` has no `todo_text` row, so `table("todo_text").patch(new_id, …)` changes nothing and `get(new_id)` is `()`; a fixture record under `todo` doesn't show under `todo_text` either.
+- **Workaround**: fixtures carry the text under `todo_text`, and asserts read it there; the description of a newly created to-do is checked over the API instead of in `form.yaml#create-from-form`.
+
+## A row action called with a plain map from another body has no `row`
+
+- **Wanted**: the scenario's `actions.archive(bins_copy)` (a step var, the row as stored) to bind `row`.
+- **Happened**: `unknown name row`; `table("todo").record(id)` binds it but reads the guarded table, which fails in tests (the raw-SQL rule above).
+- **Workaround**: archive / unarchive / delete_todo also take `args.id` (`is_def_var("row")`).
+
+## A comment ending in `session.` breaks a rule script
+
+- **Happened**: `// … refused for every session.` followed by a new line failed the load with ``reads `session` other than as `session.<field>` `` (the parser joined it with the next line), closing every guarded table until fixed.
+- **Workaround**: reworded the comment.
+
+## Postgres `bytea` columns can't be read or written
+- **Wanted**: show, download and add files kept in an existing database's binary column (a
+  `files` table with `content bytea`), so the app needs no access to another app's disk.
+- **Tried**:
+  ```yaml
+  columns:
+    - { name: content, type: string }   # or type: bytes
+  ```
+  and, for reading, `expr: 'sql::expr("encode(content, ''base64'')")'` on a separate by-id table.
+- **Happened**: no such key or verb exists for binary data: `string` binds as text (Postgres
+  refuses text into `bytea`), `bytes` is a byte count, and no skill says whether a Rhai `blob`
+  binds as `bytea`. The `encode(…)` read path is untested.
+- **Workaround**: none; the app lists files (name, size, who, when) and removes them, and
+  adding, opening and downloading wait.
+
+## No SHA-1 / SHA-256 of bytes in Rhai
+- **Wanted**: store a file's checksum the way the other app sharing the database does (SHA-1
+  hex of the content), when an action writes a file.
+- **Tried**: looked for `sha1(…)`, `sha256(…)`, `base64_decode(…)` in the Rhai catalogue.
+- **Happened**: no such key or verb exists (only `hash_secret`, a keyed hash for secrets).
+- **Workaround**: none.
+
+## A web client can't send a file to an action
+- **Wanted**: a "Attach files" button (and drag-and-drop, paste) in a web frontend that hands
+  the file to an action, which saves it with a message.
+- **Tried**: looked for a file param kind in actions, `@vantage-ui/client` runs and the API
+  docs.
+- **Happened**: no such key or verb exists: action params are JSON values; a size limit,
+  progress and a file type for params are not described (base64 in a string param might work,
+  untested).
+- **Workaround**: none; upload is postponed.
+
+## One `open_table` runs its window query twice on the server
+- **Wanted**: each list the page opens costs one query (the performance budget: "the same
+  query repeated within one open: never").
+- **Tried**: a raw WebSocket script (no `@vantage-ui/client`, no React) that signs in and sends
+  one `open_table {table, limit: 100}` per entity, nothing else:
+  ```yaml
+  # api/<name>.yaml
+  entities:
+    - name: tags          # plain table with default_sort: label
+      observe: tag
+      params: { columns: [label, color], default_sort: label }
+    - name: activity_cells  # postgres `rhai:` query table, listen: [mail_activity]
+      observe: activity_cell
+  ```
+- **Happened**: the `queries` feed shows two window queries per `open_table`, 10-13 ms
+  apart. On a plain table the first has no `ORDER BY` and the second adds the entity's
+  `default_sort`. On a query table both are the same query, word for word (a script that
+  opened three entities logged six windows; one that opened one entity logged two). In a browser, opening the page logged two
+  windows for each of three entities, 3-8 ms each. No warning appears in `list_logs`.
+- **Workaround**: none needed for correctness: the queries are small (under 8 ms). Noted in
+  NOTES.md as a budget miss caused by Vantage.

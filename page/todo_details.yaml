@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Admin: each to-do's description and its description versions (read only; saved through
+# the To-dos page's "Save to-do" row action).
+title: To-do descriptions
+body:
+  - kind: binder
+    name: todo_details
+    observe: todo_detail
+    params:
+      columns: [name, description, revisions, project_id]

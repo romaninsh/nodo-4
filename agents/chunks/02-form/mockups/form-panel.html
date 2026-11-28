@@ -1,0 +1,218 @@
+<!doctype html>
+<!-- Wireframe, chunk 02 form, computer: the to-do side panel over the board.
+     Spec: agents/chunks/02-form/notes/open-and-save.md, assignees-and-tags.md, description.md,
+     stage-bar.md; answers Q-F1..Q-F5. Layout and labels only: no styling work, no app code. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wireframe: to-do side panel (computer)</title>
+<style>
+  body { font-family: sans-serif; font-size: 14px; margin: 0; }
+  .frame { display: flex; height: 760px; border: 1px solid #000; margin: 12px; position: relative; }
+  .board { flex: 1; padding: 8px; opacity: .35; overflow: hidden; }
+  .board .cols { display: flex; gap: 8px; }
+  .col { width: 180px; }
+  .card { border: 1px solid #999; padding: 6px; margin: 6px 0; }
+  .card.sel { outline: 2px solid #000; }
+  .panel { width: 640px; border-left: 2px solid #000; padding: 0; overflow: auto; background: #fff; }
+  .bar { display: flex; gap: 8px; align-items: center; border-bottom: 1px solid #000; padding: 8px; }
+  .grow { flex: 1; }
+  .box { border: 1px dashed #666; padding: 4px 6px; }
+  .btn { border: 1px solid #000; padding: 2px 8px; display: inline-block; }
+  .muted { color: #888; }
+  .row { display: flex; gap: 12px; align-items: center; padding: 6px 12px; }
+  .label { width: 90px; font-weight: bold; }
+  .chip { border: 1px solid #000; border-radius: 10px; padding: 1px 8px; display: inline-block; margin-right: 4px; }
+  .steps span { border: 1px solid #000; padding: 2px 8px; }
+  .steps .cur { font-weight: bold; background: #ddd; }
+  .menu { border: 1px solid #000; width: 200px; position: absolute; right: 170px; top: 44px; background: #fff; }
+  .menu div { padding: 4px 8px; border-bottom: 1px solid #ccc; }
+  .note { border: 1px solid #000; padding: 6px; margin: 6px 12px; }
+  .err { border: 2px solid #000; }
+  h2 { margin: 20px 12px 4px; font-size: 16px; }
+  .states { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px; }
+  .state { border: 1px solid #000; }
+  .state h3 { margin: 0; padding: 6px 8px; border-bottom: 1px solid #000; font-size: 14px; }
+  .anno { font-size: 12px; color: #555; font-style: italic; }
+</style>
+</head>
+<body>
+
+<h2>1. Panel open over the board (to-do 138 "Analyst: keywords", Mitchell Admin signed in)</h2>
+<p class="anno" style="margin:0 12px">Click a card (or Enter on it) opens the panel; URL /todo/138 opens the same view directly.
+Esc or × closes it (pending changes are saved first). The board stays visible and dimmed.</p>
+
+<div class="frame">
+  <!-- the board, dimmed -->
+  <div class="board">
+    <div class="bar" style="border:0">[New] To-dos ⋮ &nbsp; <span class="box">🔍 Open × Search...</span></div>
+    <div class="cols">
+      <div class="col"><b>Inbox</b> 4
+        <div class="card">Order printer toner (copy)<br><span class="chip">Office</span><br>★★★</div>
+        <div class="card">Order printer toner<br><span class="chip">Office</span><br>★★☆</div>
+        <div class="card sel">Analyst: keywords<br><span class="chip">AnalystNewTag</span><span class="chip">Office</span><br>★☆☆ &nbsp; MD MA ○</div>
+        <div class="card">Welcome Mitchell Admin!<br>☆☆☆</div>
+      </div>
+      <div class="col"><b>Today</b> 3
+        <div class="card">Review and reply to emails<br>Today<br><span class="chip">Office</span></div>
+        <div class="card">Attend a project status meeting<br>Today<br><span class="chip">Meeting</span></div>
+        <div class="card">Analyst: list add line renamed<br>In 7 days</div>
+      </div>
+      <div class="col"><b>This Week</b> 3
+        <div class="card">Analyst: grammar check @Nobody<br><span class="chip">Home</span></div>
+        <div class="card">Empty Trash Bins<br>In 5 days<br><span class="chip">Work</span></div>
+        <div class="card">Change left screen cable<br><span class="chip">Work</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- the panel -->
+  <div class="panel">
+    <div class="bar">
+      <span class="muted">To-dos /</span> <b>Analyst: keywords</b>
+      <span class="btn">⋮</span>
+      <span class="grow"></span>
+      <span class="muted">Saved</span>
+      <span>‹ 3 / 15 ›</span>
+      <span class="btn">×</span>
+    </div>
+
+    <!-- the ⋮ menu, shown open -->
+    <div class="menu">
+      <div>Duplicate</div>
+      <div>Archive</div>
+      <div>Delete</div>
+      <div>Version history</div>
+      <div class="muted">Convert to Task <i>(later)</i></div>
+    </div>
+
+    <div class="row" style="justify-content:flex-end">
+      <span class="steps"><span class="cur">Inbox</span><span>Today</span><span>This Week</span><span>This Month</span><span>Later</span><span>More… ▾</span></span>
+    </div>
+    <p class="anno" style="margin:0 12px;text-align:right">More… lists the folded columns: Done, Cancelled.</p>
+
+    <div class="row">
+      <div class="grow box" style="font-size:22px">Analyst: keywords</div>
+      <span title="Medium priority / High priority / Urgent">★☆☆</span>
+      <span class="btn" title="Mark as done">○ done</span>
+    </div>
+    <p class="anno" style="margin:0 12px">Title placeholder "Task Title...". Stars: Medium priority, High priority, Urgent. Check: "Mark as done" / "Mark as to-do".</p>
+
+    <div class="row">
+      <span class="label">Assignees</span>
+      <span class="chip">MD Marc Demo ×</span>
+      <span class="chip">MA Mitchell Admin ×</span>
+      <span class="box muted">Assignees</span>
+    </div>
+    <div class="row">
+      <span class="label">Tags</span>
+      <span class="chip">AnalystNewTag ×</span>
+      <span class="chip">Office ×</span>
+      <span class="box">wind<span class="muted">|</span></span>
+    </div>
+    <div class="note" style="margin-left:114px;width:220px">
+      Windows<br>
+      <span class="muted">Create "wind"</span>
+    </div>
+    <p class="anno" style="margin:0 12px 0 114px">A tag made with Create "…" shows as <span class="chip">wind <i>new</i> ×</span> until the save creates it.</p>
+    <div class="row">
+      <span class="label">Deadline</span>
+      <span class="box muted">mm/dd/yyyy hh:mm</span>
+      <span class="anno">picker: month, week numbers, time, clear, Apply; red when past</span>
+    </div>
+
+    <div class="row" style="align-items:flex-start">
+      <div class="grow box" style="height:150px">
+        <span class="muted">B I • 1. ☐ H 🔗 (toolbar on selection)</span><br><br>
+        Pay the invoice from the printer company.<br>
+        Ask Marc about the toner model.
+      </div>
+    </div>
+    <p class="anno" style="margin:0 12px">Description editor; placeholder "Type Here..." when empty. Changes autosave about 1 s after the last keystroke.</p>
+  </div>
+</div>
+
+<h2>2. States of the panel</h2>
+<div class="states">
+
+  <div class="state">
+    <h3>Saving (a change is pending or being sent)</h3>
+    <div class="bar"><span class="muted">To-dos /</span> <b>Analyst: keywords</b> ⋮ <span class="grow"></span>
+      <span>Saving…</span> <span class="btn">Discard</span> ‹ 3 / 15 › <span class="btn">×</span></div>
+    <p class="anno" style="margin:6px">Discard (Alt+J) drops changes not yet sent. Alt+S saves now.</p>
+  </div>
+
+  <div class="state">
+    <h3>Saved</h3>
+    <div class="bar"><span class="muted">To-dos /</span> <b>Analyst: keywords</b> ⋮ <span class="grow"></span>
+      <span class="muted">Saved</span> ‹ 3 / 15 › <span class="btn">×</span></div>
+  </div>
+
+  <div class="state">
+    <h3>Removing myself: inline confirmation (after × on "Mitchell Admin")</h3>
+    <div class="row"><span class="label">Assignees</span><span class="chip">MD Marc Demo ×</span><span class="chip muted"><s>MA Mitchell Admin</s></span></div>
+    <div class="note">Remove yourself? The to-do leaves your board; only the other assignees keep it.
+      <br><span class="btn">Remove me</span> <span class="btn">Keep me</span></div>
+    <p class="anno" style="margin:6px">This change waits for the answer; other changes still autosave. After "Remove me" the panel closes with the toast "Removed from Analyst: keywords".</p>
+  </div>
+
+  <div class="state">
+    <h3>Refused save (the server said no)</h3>
+    <div class="bar"><b>Analyst: keywords</b> ⋮ <span class="grow"></span>
+      <span>Not saved: Joel Willis can't be assigned</span> <span class="btn">Retry</span> <span class="btn">Discard</span> <span class="btn">×</span></div>
+    <div class="row"><span class="label">Assignees</span><span class="chip">MD Marc Demo ×</span><span class="chip">MA Mitchell Admin ×</span><span class="chip err">JW Joel Willis ×</span></div>
+    <p class="anno" style="margin:6px">The user's values stay in the form; the field the message names is marked. Nothing retries until a change or Retry.</p>
+  </div>
+
+  <div class="state">
+    <h3>Title missing</h3>
+    <div class="bar"><span class="muted">To-dos /</span> <b class="muted">(no title)</b> ⋮ <span class="grow"></span>
+      <span>Not saved: Give the to-do a title</span> <span class="btn">Discard</span> <span class="btn">×</span></div>
+    <div class="row"><div class="grow box err muted" style="font-size:22px">Task Title...</div></div>
+  </div>
+
+  <div class="state">
+    <h3>New to-do (/todo/new), nothing typed yet; then closing without a title</h3>
+    <div class="bar"><span class="muted">To-dos /</span> <b>New</b> <span class="grow"></span><span class="btn">×</span></div>
+    <div class="row" style="justify-content:flex-end"><span class="steps"><span>Inbox</span><span>Today</span><span>This Week</span><span>This Month</span><span>Later</span><span>More… ▾</span></span></div>
+    <div class="row"><div class="grow box muted" style="font-size:22px">Task Title...</div> ☆☆☆ ○</div>
+    <div class="row"><span class="label">Assignees</span><span class="chip">MA Mitchell Admin ×</span></div>
+    <div class="row"><span class="label">Tags</span><span class="box muted">Tags</span></div>
+    <div class="row"><span class="label">Deadline</span><span class="box muted">&nbsp;</span></div>
+    <div class="row"><div class="grow box muted" style="height:40px">Type Here...</div></div>
+    <div class="note">Not saved: Give the to-do a title <span class="btn">Discard the new to-do</span> <span class="btn">Keep editing</span></div>
+    <p class="anno" style="margin:6px">No column highlighted: it goes to the first one (Inbox). Created on the first autosave that has a title.</p>
+  </div>
+
+  <div class="state">
+    <h3>Archived to-do</h3>
+    <div class="row"><span class="btn">ARCHIVED</span> <span class="grow"></span></div>
+    <div class="row"><div class="grow box" style="font-size:22px">Analyst: keywords (copy)</div></div>
+    <div class="row">★☆☆ ○</div>
+    <p class="anno" style="margin:6px">⋮ shows Unarchive instead of Archive. Stars and check sit under the title.</p>
+  </div>
+
+  <div class="state">
+    <h3>Not an assignee any more / to-do gone (opened by link)</h3>
+    <div class="note">This to-do isn't on your board. It may have been deleted, or you are no longer assigned to it.
+      <br><span class="btn">Back to the board</span></div>
+  </div>
+
+  <div class="state">
+    <h3>Version history: none yet</h3>
+    <div class="menu" style="position:static">
+      <div>Duplicate</div><div>Archive</div><div>Delete</div>
+      <div class="muted" title="No earlier versions of the description yet">Version history <i>(no earlier versions yet)</i></div>
+      <div class="muted">Convert to Task <i>(later)</i></div>
+    </div>
+  </div>
+
+  <div class="state">
+    <h3>Delete (from ⋮): confirmation (chunk 01 wording, Q10)</h3>
+    <div class="note">Delete "Analyst: keywords"? This removes the to-do and its history for everyone on it. You can't undo this.
+      <br><span class="btn">Delete</span> <span class="btn">Keep it</span></div>
+  </div>
+
+</div>
+</body>
+</html>

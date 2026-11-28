@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# res_users as the sign-in identity table (Odoo's passlib pbkdf2-sha512 hashes).
+datasource: odoo_people
+table: res_users
+title: Odoo user
+columns:
+  - { name: id, type: int, flags: [id, auto] }
+  - { name: login, type: string, flags: [title, mandatory, searchable] }
+  - { name: password, type: string, flags: [hidden] }
+  - { name: active, type: bool }
+  - { name: share, type: bool, label: Portal user }
+  - { name: partner_id, type: int }
+  # Has base.group_user_regular (Odoo 20's To-do menu group), directly or through implied
+  # groups. The group is looked up by its XML id. Spec: notes/first-sign-in-columns.md (Q11).
+  - name: is_regular
+    type: bool
+    label: Has To-do
+    expr: >-
+      sql::expr("EXISTS (WITH RECURSIVE g(gid) AS (SELECT gu.gid FROM res_groups_users_rel gu WHERE gu.uid = res_users.id UNION SELECT r.hid FROM g JOIN res_groups_implied_rel r ON r.gid = g.gid) SELECT 1 FROM g WHERE g.gid = (SELECT d.res_id FROM ir_model_data d WHERE d.module = 'base' AND d.name = 'group_user_regular' AND d.model = 'res.groups'))")

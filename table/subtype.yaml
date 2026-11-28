@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# mail_message_subtype, read-only: the kinds of message a follower can subscribe to.
+# name and description are translated jsonb; we read en_US.
+# Spec: agents/chunks/03-chatter/notes/message-list.md, followers.md.
+datasource: odoo
+table: mail_message_subtype
+title: Message subtype
+allow: { actions: [] }
+columns:
+  - { name: id, type: int, flags: [id] }
+  - { name: label, type: string, label: Name, flags: [title, searchable], expr: 'sql::expr("name->>''en_US''")' }
+  - { name: description, type: string, expr: 'sql::expr("description->>''en_US''")' }
+  - { name: res_model, type: string, label: Model }
+  - { name: internal, type: bool }
+  - { name: default, type: bool }
+  - { name: hidden, type: bool }
+  - { name: sequence, type: int }

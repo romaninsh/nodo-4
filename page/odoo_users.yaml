@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Sign-in users
+body:
+  - kind: binder
+    name: odoo_users
+    observe: odoo_user
+    params:
+      columns: [login, active, share]

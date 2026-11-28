@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wireframe: header Activities menu (chunk 04)</title>
+<!-- Spec: notes/systray-group.md. Answer Q-A8 applied. Grey wireframe. -->
+<style>
+  body { font-family: sans-serif; font-size: 14px; margin: 0; background: #f4f4f4; }
+  h2 { margin: 24px 12px 4px; font-size: 16px; }
+  .anno { font-size: 12px; color: #555; font-style: italic; margin: 2px 12px 8px; max-width: 900px; }
+  .row-of { display: flex; gap: 24px; align-items: flex-start; margin: 0 12px; flex-wrap: wrap; }
+  .header { width: 1280px; border: 2px solid #000; background: #ccc; display: flex; align-items: center; gap: 14px; padding: 8px 12px; position: relative; }
+  .grow { flex: 1; }
+  .clock { border: 1px solid #000; padding: 2px 8px; background: #fff; position: relative; }
+  .badge { position: absolute; top: -8px; right: -10px; border: 1px solid #000; border-radius: 9px; padding: 0 5px; font-size: 11px; background: #fff; font-weight: bold; }
+  .menu { width: 320px; border: 2px solid #000; background: #fff; }
+  .grp { display: flex; gap: 10px; padding: 10px 12px; border-bottom: 1px solid #ccc; }
+  .appic { width: 34px; height: 34px; border: 1px solid #000; text-align: center; line-height: 34px; flex: none; }
+  .cnts { display: flex; gap: 12px; font-size: 13px; margin-top: 3px; }
+  .lnk { text-decoration: underline; }
+  .dim { color: #aaa; }
+  .add { padding: 10px 12px; display: flex; align-items: center; gap: 8px; }
+  .btn { border: 1px solid #000; padding: 3px 10px; display: inline-block; }
+  .btn.primary { background: #bbb; font-weight: bold; }
+  .kbd { border: 1px solid #999; padding: 0 4px; font-size: 11px; }
+  .ph { color: #999; }
+  .skel { background: #ddd; height: 12px; margin: 6px 0; }
+  .err { color: #900; font-size: 13px; }
+  .phone { width: 390px; border: 2px solid #000; background: #fff; }
+  .facets { border: 1px solid #000; border-radius: 14px; padding: 3px 10px; display: inline-block; }
+  .facet { border: 1px solid #000; padding: 0 6px; background: #ddd; margin-right: 4px; }
+</style>
+</head>
+<body>
+
+<h2>1. In nodo-4's header (computer)</h2>
+<p class="anno">Clock button left of the user menu. Badge = my to-do activities due today or late (one per to-do,
+the most urgent), hidden at 0. Only to-dos, not other apps (Q-A8). Updates live.</p>
+<div class="row-of">
+  <div class="header"><b>To-do</b><span class="grow"></span><span class="clock">🕘<span class="badge">2</span></span><span>[MA] Mitchell Admin ▾</span></div>
+</div>
+
+<h2>2. The menu open</h2>
+<p class="anno">"To-Do" row: N Late / N Today / N Future, each a link when N &gt; 0 (grey otherwise). Clicking the row
+opens the list with "My activities: Late or Today"; a count opens it with that filter only (section 4). "Add a
+To-Do" opens add-todo-dialog.html; its shortcut is shown (Alt+Shift+T, Ctrl+Shift+T on a Mac).</p>
+<div class="row-of">
+  <div class="menu">
+    <div class="grp"><span class="appic">✓</span><div><b>To-Do</b><div class="cnts"><span class="lnk" style="color:#900">1 Late</span><span class="lnk">1 Today</span><span class="lnk">2 Future</span></div></div></div>
+    <div class="add"><span class="btn primary">+ Add a To-Do</span><span class="grow"></span><span class="ph" style="font-size:12px"><span class="kbd">Alt</span>+<span class="kbd">Shift</span>+<span class="kbd">T</span></span></div>
+  </div>
+  <div class="menu">
+    <p class="anno" style="margin:8px 12px">Demo data as in Odoo (0 / 1 / 1)</p>
+    <div class="grp"><span class="appic">✓</span><div><b>To-Do</b><div class="cnts"><span class="dim">0 Late</span><span class="lnk">1 Today</span><span class="lnk">1 Future</span></div></div></div>
+    <div class="add"><span class="btn primary">+ Add a To-Do</span></div>
+  </div>
+</div>
+
+<h2>3. States</h2>
+<div class="row-of">
+  <div class="menu">
+    <p class="anno" style="margin:8px 12px">Nothing planned (badge hidden)</p>
+    <div class="grp ph" style="justify-content:center">Congratulations, you're done with your activities.</div>
+    <div class="add"><span class="btn primary">+ Add a To-Do</span></div>
+  </div>
+  <div class="menu">
+    <p class="anno" style="margin:8px 12px">Only future ones (badge hidden: nothing due now)</p>
+    <div class="grp"><span class="appic">✓</span><div><b>To-Do</b><div class="cnts"><span class="dim">0 Late</span><span class="dim">0 Today</span><span class="lnk">3 Future</span></div></div></div>
+    <div class="add"><span class="btn primary">+ Add a To-Do</span></div>
+  </div>
+  <div class="menu">
+    <p class="anno" style="margin:8px 12px">Loading</p>
+    <div class="grp"><span class="appic">✓</span><div style="flex:1"><div class="skel" style="width:50%"></div><div class="skel"></div></div></div>
+  </div>
+  <div class="menu">
+    <p class="anno" style="margin:8px 12px">Can't load</p>
+    <div class="grp err">Couldn't load your activities. <u>Try again</u></div>
+    <div class="add"><span class="btn primary">+ Add a To-Do</span></div>
+  </div>
+  <div class="menu">
+    <p class="anno" style="margin:8px 12px">Large numbers</p>
+    <div class="grp"><span class="appic">✓</span><div><b>To-Do</b><div class="cnts"><span class="lnk" style="color:#900">12 Late</span><span class="lnk">31 Today</span><span class="lnk">140 Future</span></div></div></div>
+    <p class="ph" style="font-size:12px;margin:4px 12px 8px">Badge shows "43"; above 99: "99+".</p>
+  </div>
+</div>
+
+<h2>4. Where a click goes: the list with "My activities"</h2>
+<p class="anno">The list view, grouped by my columns, with chips like Odoo's facets; the same filter is in the
+board's filter menu as "My activities: Late / Today / Future".</p>
+<div class="row-of">
+  <div style="border:2px solid #000;background:#fff;width:700px;padding:10px">
+    <span class="facets"><span class="facet">My activities: Late or Today ✕</span><span class="ph">Search…</span></span>
+    <div style="margin-top:10px"><b>▾ Today</b> <span class="ph">1</span></div>
+    <div style="padding:6px 16px;border-bottom:1px solid #ddd">○ Review and reply to emails <span style="float:right;color:#8a6500">Today</span></div>
+    <div style="margin-top:6px"><b>▾ Inbox</b> <span class="ph">1</span></div>
+    <div style="padding:6px 16px;border-bottom:1px solid #ddd">○ Analyst4: wizard to-do <span style="float:right">In 4 days</span></div>
+  </div>
+</div>
+
+<h2>5. Phone (390 px)</h2>
+<p class="anno">The clock sits in the top bar; the menu opens as a bottom sheet.</p>
+<div class="row-of">
+  <div class="phone">
+    <div style="display:flex;align-items:center;padding:8px;background:#ccc;border-bottom:1px solid #000"><b>Today</b><span class="grow"></span><span class="clock">🕘<span class="badge">2</span></span></div>
+    <div style="height:180px" class="ph"></div>
+    <div style="border-top:2px solid #000">
+      <div style="text-align:center;padding:4px">▬▬</div>
+      <div class="grp"><span class="appic">✓</span><div><b>To-Do</b><div class="cnts"><span class="lnk" style="color:#900">1 Late</span><span class="lnk">1 Today</span><span class="lnk">2 Future</span></div></div></div>
+      <div class="add"><span class="btn primary" style="flex:1;text-align:center">+ Add a To-Do</span></div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

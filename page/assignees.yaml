@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Assignees and personal stages
+body:
+  - kind: binder
+    name: assignees
+    observe: todo_user
+    params:
+      columns: [task_id, user_id, stage_id]

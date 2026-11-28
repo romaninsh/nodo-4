@@ -1,0 +1,43 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# One-off data fix (desktop only, not in any API): to-dos created by the prototype before
+# quick_add wrote Odoo's chatter rows get their creator as follower and their "Task Created"
+# message, dated at the to-do's create_date. A to-do that already has "Task Created" is
+# skipped, so a second run writes nothing. date_assign / date_last_stage_update are left as
+# they are. Spec: agents/chunks/01-board/notes/create-side-effects.md, "Backfilling".
+# atomic: the follower, its subtype row and the message land together for every to-do.
+kind: script
+label: Backfill Odoo chatter rows
+atomic: true
+params:
+  ids: { type: string }   # comma-separated to-do ids, e.g. "135,136"
+body: |
+  import "odoo_mail" as m;
+  if !session.is_desktop() { fail("Only the desktop runs this data fix"); }
+  let done = [];
+  let skipped = [];
+  for raw in args.ids.split(",") {
+    raw.trim();
+    let tid = parse_int(raw);
+    let t = table("todo").get(tid);
+    if t == () { skipped.push(`${tid}: no such to-do`); continue; }
+    if table("message").where("model", "project.task").where("res_id", tid).where("subtype_id", 29).count() > 0 {
+      skipped.push(`${tid}: already has Task Created`);
+      continue;
+    }
+    let author = table("person").get(t.create_uid);
+    let at = date(t.create_date);
+    let stamp = #{ create_uid: t.create_uid, write_uid: t.create_uid, create_date: at, write_date: at };
+    let followed = false;
+    if table("follower").where("res_model", "project.task").where("res_id", tid).where("partner_id", author.partner_id).count() == 0 {
+      let f = #{ res_model: "project.task", res_id: tid, partner_id: author.partner_id };
+      f.mixin(stamp);
+      let fid = table("follower").insert(f);
+      table("follower_subtype").insert(#{ mail_followers_id: fid, mail_message_subtype_id: 1 });
+      followed = true;
+    }
+    let msg = m::created(tid, author, at);
+    msg.mixin(stamp);
+    let mid = table("message").insert(msg);
+    done.push(#{ todo: tid, follower_added: followed, message: mid });
+  }
+  #{ backfilled: done, skipped: skipped }

@@ -1,0 +1,138 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The list's multi-edit: one field set to one value on every ticked to-do, all or none (Q9).
+# Every row is checked first; a refusal names the to-do that blocked it and nothing changes.
+# Assignees (chunk 05): `field: user_ids` with `add_user_ids` / `remove_user_ids`, a delta
+# applied to every ticked row (Odoo's LINK / UNLINK commands); each row gets what a form save
+# writes for assignees (save_todo steps 4 and 7).
+# Spec: agents/chunks/01-board/notes/list-view.md, 05-sharing/notes/list-assignees-edit.md.
+# atomic: Odoo's single write over the ticked rows; every row changes, or none does.
+kind: script
+label: Edit selected
+atomic: true
+params:
+  ids: { type: array }
+  field: { type: string }
+  value: { type: string, required: false }
+  # field user_ids only: user ids to add to / remove from every ticked row.
+  add_user_ids: { type: array, required: false }
+  remove_user_ids: { type: array, required: false }
+body: |
+  import "board" as b;
+  import "odoo_mail" as m;
+  let me = session.uid;
+  if me == () { fail("Sign in first"); }
+  if !["priority", "date_deadline", "name", "user_ids"].contains(args.field) { fail(`${args.field} can't be edited here`); }
+  let users_edit = args.field == "user_ids";
+  let add_ids = [];
+  let remove_ids = [];
+  if users_edit {
+    if args.add_user_ids != () { for raw in args.add_user_ids { let id = parse_int(`${raw}`); if !add_ids.contains(id) { add_ids.push(id); } } }
+    if args.remove_user_ids != () { for raw in args.remove_user_ids { let id = parse_int(`${raw}`); if !remove_ids.contains(id) { remove_ids.push(id); } } }
+    if add_ids.len() == 0 && remove_ids.len() == 0 { fail("Pick someone to add or remove"); }
+  }
+  // People, loaded once per id for the whole run.
+  let people = #{};
+
+  let author = table("person").get(me);
+  let at = now();
+  let tz = author["partner.tz"];
+  let label = |d| {
+    if d == () { return "None"; }
+    if tz != () && tz != "" && tz != "UTC" {
+      let r = table("deadline_label", #{ ts: d.format("%Y-%m-%d %H:%M:%S"), tz: tz }).first();
+      if r != () { return r.label; }
+    }
+    m::deadline_utc(d)
+  };
+  let value = args.value;
+  if args.field == "date_deadline" && value != () && value != "" && b::valid_day(value) == () { fail(b::date_range_message()); }
+
+  // 1. Check every ticked row before writing anything.
+  let changes = [];
+  for raw in args.ids {
+    let tid = parse_int(`${raw}`);
+    let t = table("todo").get(tid);
+    let rels = if t == () { [] } else { table("todo_user").where("task_id", tid).list() };
+    let on_it = false;
+    for r in rels { if r.user_id == me { on_it = true; } }
+    if t == () || t.project_id != () || t.parent_id != () || !on_it {
+      fail(`To-do ${tid} can't be changed: it is not one of yours`);
+    }
+    if users_edit {
+      let old_ids = [];
+      for r in rels { old_ids.push(r.user_id); }
+      let new_ids = [];
+      for id in old_ids { if !remove_ids.contains(id) { new_ids.push(id); } }
+      for id in add_ids { if !new_ids.contains(id) { new_ids.push(id); } }
+      for id in old_ids + new_ids {
+        let k = `${id}`;
+        if !people.contains(k) { people[k] = table("person").get(id); }
+      }
+      let c = b::apply_users(old_ids, new_ids, people);
+      if c.refuse != () { fail(`"${t.name}" can't be changed: ${c.refuse}`); }
+      changes.push(#{ tid: tid, name: t.name, rels: rels, users: c });
+      continue;
+    }
+    let change = if args.field == "priority" {
+      b::apply_priority(t, value)
+    } else if args.field == "name" {
+      b::apply_name(t, value)
+    } else {
+      let d = if value == () || value == "" { () } else { m::seconds(date(value)) };
+      let old = if t.date_deadline == () { () } else { m::seconds(date(t.date_deadline)) };
+      b::apply_deadline(t, d, label.call(old), label.call(d))
+    };
+    if change != () && change.refuse != () { fail(`"${t.name}" can't be changed: ${change.refuse}`); }
+    changes.push(#{ tid: tid, change: change });
+  }
+
+  // 2a. Assignees: per row exactly what save_todo writes. Default columns are created once per
+  // person per run; the run's now() is one stamp for every row.
+  if users_edit {
+    let first_of = #{};
+    for c in changes {
+      let u = c.users;
+      if u.line == () { table("todo").patch(c.tid, #{ write_uid: me }); continue; }
+      table("todo").patch(c.tid, #{ write_uid: me });
+      for r in c.rels { if u.remove.contains(r.user_id) { table("todo_user").delete(r.id); } }
+      for id in u.add {
+        let p = people[`${id}`];
+        let k = `${id}`;
+        if !first_of.contains(k) {
+          let first = b::first_stage(table("personal_stage").where("user_id", id).list());
+          if first == () {
+            for s in m::default_stages(id, at) {
+              let sid = table("personal_stage").insert(s);
+              if first == () { first = sid; }
+            }
+          }
+          first_of[k] = first;
+        }
+        table("todo_user").insert(#{ task_id: c.tid, user_id: id, stage_id: first_of[k] });
+        if table("follower").where("res_model", "project.task").where("res_id", c.tid).where("partner_id", p.partner_id).count() == 0 {
+          let fid = table("follower").insert(#{ res_model: "project.task", res_id: c.tid, partner_id: p.partner_id });
+          table("follower_subtype").insert(#{ mail_followers_id: fid, mail_message_subtype_id: 1 });
+        }
+      }
+      for id in u.add {
+        if id == me { continue; }
+        let p = people[`${id}`];
+        let mid = table("message").insert(m::assigned(c.tid, c.name, p, author, at));
+        table("message_partner").insert(#{ mail_message_id: mid, res_partner_id: p.partner_id });
+        table("notification").insert(m::inbox_notification(mid, p, author));
+      }
+      table("message").insert(m::tracking(c.tid, author, [u.line], (), (), at));
+    }
+    return #{ updated: changes.len() };
+  }
+
+  // 2. Write every row: the value and its message; an unchanged row gets its audit columns.
+  for c in changes {
+    if c.change == () {
+      table("todo").patch(c.tid, #{ write_uid: me });
+    } else {
+      table("todo").patch(c.tid, c.change.patch);
+      table("message").insert(m::tracking(c.tid, author, [c.change.line], (), (), at));
+    }
+  }
+  #{ updated: changes.len() }

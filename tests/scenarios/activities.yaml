@@ -1,0 +1,619 @@
+# Activities on a to-do (chunk 04): what schedule_activity, edit_activity, cancel_activity,
+# mark_activity_done and create_todo_from_anywhere write or refuse on Odoo's tables.
+# Specs: agents/chunks/04-activities/notes/schedule-edit-cancel.md, mark-done.md,
+# add-a-todo-wizard.md. Expected rows read from Odoo 20 on 2026-11-28 (to-do 205, activities
+# 97-101, messages 5214-5219). Written before the code: table `activity_type` and the new
+# `activity` columns (res_model_id, res_name, note, feedback, date_done, automated,
+# technical_usage, create/write stamps) don't exist yet, so this file fails to load until the
+# implementer adds them.
+# Answers applied (2026-11-28): only the to-do's assignees get activities (Q-A1); no Meeting
+# (Q-A2); notes are typed as plain text (`note_text`), stored as Odoo's editor stores one line
+# (Q-A5); Cancel is immediate with Undo = `restore_activity` (Q-A6); Add a To-Do unchanged (Q-A7).
+# Fixture tests/fixtures/activities.json: to-do 205 with Mitchell (uid 2) and Marc (uid 5) as
+# assignees (in Odoo Marc wasn't one; Q-A1 makes him one here), Mitchell following it,
+# Marc not yet; activities 210 (Mitchell's To-Do, Dec 2), 211 (Mitchell's To-Do, Dec 2),
+# 212 (Marc's To-Do, Dec 3), 213 (done), 220 (on Marc's private errand 95).
+# Ids of rows a step creates can't be passed in YAML, so edits, cancels and dones act on
+# fixture activities.
+fixtures: activities
+vars:
+  todo205:     { record: todo, id: 205 }
+  errand:      { record: todo, id: 95 }
+  next_step:   { record: activity, id: 210 }
+  wizard_act:  { record: activity, id: 211 }
+  for_marc:    { record: activity, id: 212 }
+  done_act:    { record: activity, id: 213 }
+  marcs_own:   { record: activity, id: 220 }
+  acts:      { vista: activity, where: { res_model: "project.task", res_id: 205 } }
+  messages:  { vista: message, where: { model: "project.task", res_id: 205 } }
+  followers: { vista: follower, where: { res_model: "project.task", res_id: 205 } }
+  notices:   { vista: notification, where: { author_id: 3 } }
+
+scenarios:
+
+  # ---------------------------------------------------------------- schedule, edit, done, cancel
+  activities:
+    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-11-28T16:39:37Z
+    steps:
+      - step: Mitchell schedules a Call for Marc
+        do:
+          record: $todo205
+          action: schedule_activity
+          args:
+            activity_type_id: 2
+            summary: "Analyst4: call the plumber"
+            date_deadline: "2026-11-30"
+            user_id: 5
+            note_text: "Ask about <the> leak & price"
+        vars:
+          # `call` is a Rhai keyword
+          the_call: { record: activity, from: result.id }
+        assert:
+          - the_call.res_model == "project.task"
+          - the_call.res_model_id == 2146
+          - the_call.res_id == 205
+          - 'the_call.res_name == "Analyst4: wizard to-do"'
+          - the_call.activity_type_id == 2
+          - the_call.user_id == 5
+          - the_call.user_tz == "Europe/Brussels"
+          - 'the_call.summary == "Analyst4: call the plumber"'
+          - 'the_call.note == "<div data-oe-version=\"2.0\">Ask about &lt;the&gt; leak &amp; price</div>"'
+          - '`${the_call.date_deadline}`.contains("2026-11-30")'
+          - the_call.automated == false
+          - the_call.technical_usage == "none"
+          - the_call.active == true
+          - the_call.date_done == ()
+          - the_call.feedback == ()
+          - the_call.create_uid == 2
+          - the_call.write_uid == 2
+          # Marc becomes a follower, subtype Messages only
+          - followers.count() == 2
+          - 'table("follower_subtype").where("mail_followers_id", followers.where("partner_id", 6).first().id).count() == 1'
+          - 'table("follower_subtype").where("mail_followers_id", followers.where("partner_id", 6).first().id).first().mail_message_subtype_id == 1'
+          # the "assigned to you" notice (mail_activity.py:action_notify, template message_activity_assigned)
+          - messages.where("message_type", "user_notification").count() == 1
+          - messages.where("message_type", "user_notification").first().subtype_id == 2
+          - messages.where("message_type", "user_notification").first().is_internal == true
+          - 'messages.where("message_type", "user_notification").first().subject == "\"Analyst4: wizard to-do: Analyst4: call the plumber\" assigned to you"'
+          - 'messages.where("message_type", "user_notification").first().body == "<div style=\"margin:0px; padding:0px; font-size:13px\">\n    \n    Dear <span>Marc Demo</span>,\n    <br><br>\n    <p>\n        <span>Mitchell Admin</span>\n        has just assigned you the following activity on document\n        \"Analyst4: wizard to-do\" (Task):\n        </p><ul>\n            <li>\n                <span>Analyst4: call the plumber</span>\n                - deadline: <span>11/30/2026</span>\n            </li>\n        </ul>\n    \n</div>"'
+          - messages.where("message_type", "user_notification").first().email_layout_xmlid == "mail.mail_notification_layout"
+          - messages.where("message_type", "user_notification").first().record_company_id == 1
+          - messages.where("message_type", "user_notification").first().email_add_signature == true
+          - messages.where("message_type", "user_notification").first().parent_id == ()
+          - messages.where("message_type", "user_notification").first().author_id == 3
+          - 'messages.where("message_type", "user_notification").first().message_id.contains("-openerp-message-notify@")'
+          - 'table("message_partner").where("mail_message_id", messages.where("message_type", "user_notification").first().id).first().res_partner_id == 6'
+          # inbox only, never an email (Q1 / Q-C1); is_read left empty as Odoo writes it
+          - 'notices.where("res_partner_id", 6).count() == 1'
+          - 'notices.where("res_partner_id", 6).first().notification_type == "inbox"'
+          - 'notices.where("res_partner_id", 6).first().notification_status == "sent"'
+          - 'notices.where("res_partner_id", 6).first().is_read == ()'
+          # the to-do row is not written
+          - 'todo205.write_date == date("2026-11-28T16:37:18Z")'
+        what_if: [type-for-other-model, inactive-type, meeting-type, no-due-date, assignee-not-on-todo, not-on-todo, schedule-for-myself, note-on-two-lines]
+
+      - step: Mitchell hands his next step to Marc and moves it to Nov 30
+        clock: +1m
+        do:
+          record: $todo205
+          action: edit_activity
+          args: { activity_id: $next_step, user_id: 5, date_deadline: "2026-11-30" }
+        assert:
+          - next_step.user_id == 5
+          - next_step.user_tz == "Europe/Brussels"
+          - '`${next_step.date_deadline}`.contains("2026-11-30")'
+          - 'next_step.summary == "Analyst4: next step"'
+          - 'next_step.write_date == date("2026-11-28T16:40:37Z")'
+          # a second notice for Marc, no second follower row
+          - messages.where("message_type", "user_notification").count() == 2
+          - 'notices.where("res_partner_id", 6).count() == 2'
+          - followers.count() == 2
+        what_if: [reassign-to-myself, reassign-to-someone-not-on-todo, edit-done-activity, edit-other-todos-activity, date-only, edit-keeps-odoo-note, edit-impossible-date]
+
+      - step: Mitchell marks Marc's To-Do done with feedback
+        clock: +1m
+        do:
+          record: $todo205
+          action: mark_activity_done
+          args:
+            activity_id: $for_marc
+            feedback: "Called <him> & agreed\nsecond line"
+        vars:
+          done_msg: { record: message, from: result.message_id }
+        assert:
+          - for_marc.active == false
+          - '`${for_marc.date_done}`.contains("2026-11-28")'
+          - 'for_marc.feedback == "Called <him> & agreed\nsecond line"'
+          - for_marc.write_uid == 2
+          - done_msg.message_type == "notification"
+          - done_msg.subtype_id == 3
+          - done_msg.mail_activity_type_id == 4
+          - done_msg.author_id == 3
+          - done_msg.is_internal == ()
+          - done_msg.subject == ()
+          - done_msg.record_company_id == 1
+          - done_msg.email_add_signature == true
+          - done_msg.message_id.contains("-openerp-205-project.task@")
+          # the notices are user_notification: the parent is "Task Created"
+          - done_msg.parent_id == 5214
+          - 'done_msg.body == "<div>\n    <p class=\"o_mail_activity_title mb-1\">\n        <span class=\"oi oi-fw oi-filled\" data-icon=\"check\"></span>\n        <span>Analyst4: for Marc</span>\n         (originally assigned to <span>Marc Demo</span>)\n    </p>\n    <div>\n            Called &lt;him&gt; &amp; agreed\n            <br>\n            second line\n    </div>\n</div>"'
+          # nobody follows "Activities": no notification for the done message
+          - 'notices.where("mail_message_id", done_msg.id).count() == 0'
+          - 'todo205.write_date == date("2026-11-28T16:37:18Z")'
+        what_if: [done-twice, activities-follower-notified, one-feedback-line]
+
+      - step: Mitchell marks his To-Do done and asks for the next one
+        clock: +1m
+        do:
+          record: $todo205
+          action: mark_activity_done
+          args: { activity_id: $wizard_act, schedule_next: true }
+        vars:
+          plain_done: { record: message, from: result.message_id }
+        assert:
+          - wizard_act.active == false
+          - wizard_act.feedback == ()
+          - 'plain_done.body == "<div>\n    <p class=\"o_mail_activity_title mb-1\">\n        <span class=\"oi oi-fw oi-filled\" data-icon=\"check\"></span>\n        <span>Analyst4: wizard to-do</span>\n    </p>\n</div>"'
+          - '`${plain_done.parent_id}` == `${done_msg.id}`'
+          # the next one's defaults: no suggested type, so the default To-Do; due = Dec 2 + 5 days
+          - result.next.activity_type_id == 4
+          - result.next.summary == "To-Do"
+          - '`${result.next.date_deadline}`.contains("2026-12-07")'
+          - result.next.user_id == 2
+          # nothing is scheduled until the user saves the next dialog
+          - acts.where("active", true).count() == 2
+        what_if: [suggested-next-type, delay-from-today]
+
+      - step: Mitchell cancels the next step he gave Marc
+        clock: +1m
+        do:
+          record: $todo205
+          action: cancel_activity
+          args: { activity_id: $next_step }
+        assert:
+          - next_step == ()
+          - acts.where("active", true).count() == 1
+          # no message for a cancel
+          - messages.where("message_type", "notification").count() == 3
+          # what Undo needs: the deleted row as it was (Q-A6)
+          - result.restore.id == 210
+          - result.restore.user_id == 5
+          - 'result.restore.summary == "Analyst4: next step"'
+        what_if: [cancel-done-activity]
+
+      - step: Mitchell clicks Undo on the "Activity cancelled" toast
+        do:
+          record: $todo205
+          action: restore_activity
+          args:
+            activity:
+              id: 210
+              activity_type_id: 4
+              summary: "Analyst4: next step"
+              date_deadline: "2026-11-30"
+              user_id: 5
+              user_tz: "Europe/Brussels"
+              res_id: 205
+              res_name: "Analyst4: wizard to-do"
+              automated: false
+              create_uid: 2
+              create_date: "2026-11-28T16:37:18Z"
+        assert:
+          # the same row is back, as it was: same id, assignee, date; no second notice
+          - next_step != ()
+          - next_step.active == true
+          - next_step.user_id == 5
+          - '`${next_step.date_deadline}`.contains("2026-11-30")'
+          - 'next_step.create_date == date("2026-11-28T16:37:18Z")'
+          - messages.where("message_type", "user_notification").count() == 2
+          - acts.where("active", true).count() == 2
+        what_if: [restore-twice, restore-other-todo]
+
+  type-for-other-model:
+    steps:
+      - step: Mitchell picks the fleet type "Contract to Renew"
+        do:
+          record: $todo205
+          action: schedule_activity
+          args: { activity_type_id: 7, summary: "x", date_deadline: "2026-11-30" }
+        fails: "Pick an activity type for to-dos"
+
+  inactive-type:
+    steps:
+      - step: Mitchell picks the archived type Exception
+        do:
+          record: $todo205
+          action: schedule_activity
+          args: { activity_type_id: 6, summary: "x", date_deadline: "2026-11-30" }
+        fails: "Pick an activity type for to-dos"
+
+  meeting-type:
+    steps:
+      - step: Mitchell picks Meeting, which nodo-4 doesn't offer (Q-A2)
+        do:
+          record: $todo205
+          action: schedule_activity
+          args: { activity_type_id: 3, summary: "x", date_deadline: "2026-11-30" }
+        fails: "Pick an activity type for to-dos"
+
+  assignee-not-on-todo:
+    steps:
+      - step: Mitchell assigns the Call to Sam Newman, a colleague who isn't on the to-do (Q-A1)
+        do:
+          record: $todo205
+          action: schedule_activity
+          args: { activity_type_id: 2, summary: "x", date_deadline: "2026-11-30", user_id: 8 }
+        fails: "Sam Newman isn't on this to-do"
+
+  reassign-to-someone-not-on-todo:
+    steps:
+      - step: Mitchell hands his next step to Monica Light, who isn't on the to-do
+        do:
+          record: $todo205
+          action: edit_activity
+          args: { activity_id: $next_step, user_id: 6 }
+        fails: "Monica Light isn't on this to-do"
+
+  restore-twice:
+    steps:
+      - step: Mitchell clicks Undo again after the activity is back
+        before: |
+          set("activity", 210, #{ res_model: "project.task", res_model_id: 2146, res_id: 205, activity_type_id: 4, summary: "Analyst4: next step", date_deadline: "2026-11-30", user_id: 5, active: true });
+        fails: "That activity is already there"
+
+  not-on-todo:
+    steps:
+      - step: Mitchell schedules on Marc's private errand
+        do:
+          record: $errand
+          action: schedule_activity
+          args: { activity_type_id: 4, summary: "x", date_deadline: "2026-11-30" }
+        fails: "You are not on this to-do"
+
+  schedule-for-myself:
+    steps:
+      - step: Mitchell schedules a To-Do for himself with the type's defaults
+        do:
+          record: $todo205
+          action: schedule_activity
+          args: { activity_type_id: 4 }
+        assert:
+          # summary from the type, due today + 5 days, me; no notice, no new follower
+          - acts.where("active", true).where("summary", "To-Do").count() == 1
+          - '`${acts.where("summary", "To-Do").first().date_deadline}`.contains("2026-12-03")'
+          - acts.where("summary", "To-Do").first().user_id == 2
+          - acts.where("summary", "To-Do").first().note == ()
+          - messages.where("message_type", "user_notification").count() == 0
+          - followers.count() == 1
+
+  reassign-to-myself:
+    steps:
+      - step: Mitchell takes Marc's To-Do himself
+        do:
+          record: $todo205
+          action: edit_activity
+          args: { activity_id: $for_marc, user_id: 2 }
+        assert:
+          - for_marc.user_id == 2
+          - for_marc.user_tz == "Europe/London"
+          # no notice to myself (mail_activity.py:write skips vals user_id == me)
+          - messages.where("message_type", "user_notification").count() == 1
+
+  edit-done-activity:
+    steps:
+      - step: Mitchell edits an activity that is already done
+        do:
+          record: $todo205
+          action: edit_activity
+          args: { activity_id: $done_act, summary: "again" }
+        fails: "This activity is already done"
+
+  edit-other-todos-activity:
+    steps:
+      - step: Mitchell edits an activity of another to-do through to-do 205
+        do:
+          record: $todo205
+          action: edit_activity
+          args: { activity_id: $marcs_own, summary: "mine now" }
+        fails: "That activity is not on this to-do"
+
+  date-only:
+    steps:
+      - step: Mitchell only moves his next step to Dec 1
+        do:
+          record: $todo205
+          action: edit_activity
+          args: { activity_id: $next_step, date_deadline: "2026-12-01" }
+        assert:
+          - '`${next_step.date_deadline}`.contains("2026-12-01")'
+          - next_step.user_id == 2
+          # no notice, no follower change
+          - messages.where("message_type", "user_notification").count() == 1
+
+  done-twice:
+    steps:
+      - step: Mitchell marks the done activity done again
+        do:
+          record: $todo205
+          action: mark_activity_done
+          args: { activity_id: $done_act }
+        fails: "This activity is already done"
+
+  cancel-done-activity:
+    steps:
+      - step: Mitchell cancels an activity that is already done
+        do:
+          record: $todo205
+          action: cancel_activity
+          args: { activity_id: $done_act }
+        fails: "This activity is already done"
+
+  # ---------------------------------------------------------------- Mark Done in the dialog
+  done-at-once:
+    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-11-28T16:41:04Z
+    steps:
+      - step: Mitchell logs a call he just made, with a note and feedback
+        do:
+          record: $todo205
+          action: schedule_activity
+          args:
+            activity_type_id: 2
+            summary: "Analyst4: call the plumber"
+            date_deadline: "2026-11-27"
+            note_text: "Ask about <the> leak & price"
+            done: true
+            feedback: "Called <him> & agreed\nsecond line"
+        assert:
+          - 'acts.where("summary", "Analyst4: call the plumber").count() == 1'
+          - 'acts.where("summary", "Analyst4: call the plumber").first().active == false'
+          - '`${acts.where("summary", "Analyst4: call the plumber").first().date_done}`.contains("2026-11-28")'
+          - messages.where("subtype_id", 3).count() == 1
+          - messages.where("subtype_id", 3).first().mail_activity_type_id == 2
+          # message 5216 in Odoo, byte for byte
+          - 'messages.where("subtype_id", 3).first().body == "<div>\n    <p class=\"o_mail_activity_title mb-1\">\n        <span class=\"oi oi-fw oi-filled\" data-icon=\"phone\"></span>\n        <span>Analyst4: call the plumber</span>\n    </p>\n    <div class=\"o_mail_activity_note pb-2\">\n        <div class=\"fst-italic\"><div data-oe-version=\"2.0\">Ask about &lt;the&gt; leak &amp; price</div></div>\n    </div>\n    <div>\n            Called &lt;him&gt; &amp; agreed\n            <br>\n            second line\n    </div>\n</div>"'
+          - messages.where("subtype_id", 3).first().parent_id == 5214
+        what_if: [done-at-once-for-marc]
+
+  done-at-once-for-marc:
+    steps:
+      - step: Mitchell logs a done To-Do for Marc from the dialog
+        do:
+          record: $todo205
+          action: schedule_activity
+          args: { activity_type_id: 4, summary: "Analyst4: for Marc too", date_deadline: "2026-12-03", user_id: 5, done: true }
+        assert:
+          # observed on activity 101: the done message only, no "assigned to you" notice
+          - messages.where("message_type", "user_notification").count() == 0
+          - messages.where("subtype_id", 3).first().body.contains("(originally assigned to <span>Marc Demo</span>)")
+          # the follower is still added (mail_activity.py:create subscribes the assignee)
+          - followers.count() == 2
+
+  # ---------------------------------------------------------------- Add a To-Do from anywhere
+  add-a-todo:
+    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-11-28T16:37:18Z
+    steps:
+      - step: Mitchell adds a to-do from anywhere
+        do:
+          action: create_todo_from_anywhere
+          args:
+            summary: "Analyst4: wizard to-do 2"
+            date_deadline: "2026-12-02"
+            note_text: "First line of details & more"
+        vars:
+          added: { record: todo, from: result.id }
+          added_act: { record: activity, from: result.activity_id }
+        assert:
+          - 'result.message == "Your to-do has been successfully added to your pipeline."'
+          - 'added.name == "Analyst4: wizard to-do 2"'
+          - 'added.date_deadline == date("2026-12-02T00:00:00Z")'
+          - 'added.date_assign == date("2026-11-28T16:37:18Z")'
+          - added.state == "01_in_progress"
+          - added.priority == "0"
+          - added.project_id == ()
+          - added.company_id == ()
+          # The description is written through todo_text, a second key over project_task;
+          # scenario tests keep one store per key, so the new row isn't there (FEEDBACK.md, as in
+          # form.yaml). Checked on the live database instead: description
+          # '<div data-oe-version="2.0">First line of details &amp; more</div>'.
+          # me as the only assignee, in my first column
+          - 'table("todo_user").where("task_id", added.id).count() == 1'
+          - 'table("todo_user").where("task_id", added.id).first().user_id == 2'
+          - 'table("todo_user").where("task_id", added.id).first().stage_id == 5'
+          # me as follower; "Task Created"; no tracking message
+          - 'table("follower").where("res_model", "project.task").where("res_id", added.id).count() == 1'
+          - 'table("message").where("res_id", added.id).count() == 1'
+          - 'table("message").where("res_id", added.id).first().subtype_id == 29'
+          # the To-Do activity: the default type, my time zone, no note, automated left empty
+          - '`${added_act.res_id}` == `${added.id}`'
+          - added_act.res_model_id == 2146
+          - added_act.activity_type_id == 4
+          - 'added_act.summary == "Analyst4: wizard to-do 2"'
+          - 'added_act.res_name == "Analyst4: wizard to-do 2"'
+          - added_act.user_id == 2
+          - added_act.user_tz == "Europe/London"
+          - '`${added_act.date_deadline}`.contains("2026-12-02")'
+          - added_act.note == ()
+          - added_act.automated == ()
+          - added_act.technical_usage == "none"
+          - added_act.active == true
+          # no notification: everything is mine
+          - 'notices.count() == 0'
+        what_if: [empty-summary, default-due-date, first-to-do-ever, add-impossible-date]
+
+  empty-summary:
+    steps:
+      - step: Mitchell clicks Add To-Do with an empty summary (Q-A7)
+        do:
+          action: create_todo_from_anywhere
+          args: { summary: "  ", date_deadline: "2026-12-02" }
+        fails: "Write what to do"
+
+  default-due-date:
+    steps:
+      - step: Mitchell adds a to-do without touching the date
+        do:
+          action: create_todo_from_anywhere
+          args: { summary: "Analyst4: due today" }
+        assert:
+          - 'table("activity").where("summary", "Analyst4: due today").count() == 1'
+          - '`${table("activity").where("summary", "Analyst4: due today").first().date_deadline}`.contains("2026-11-28")'
+
+  # ---------------------------------------------------------------- impossible dates (UX review 2026-11-28)
+  # A click in the year part and typing gave year 122026; Save answered with a raw error code.
+  # The actions refuse a date outside 1900-2100 with plain words, and nothing is written.
+  edit-impossible-date:
+    steps:
+      - step: Mitchell types a six-digit year into his next step's due date
+        do:
+          record: $todo205
+          action: edit_activity
+          args: { activity_id: $next_step, date_deadline: "122026-11-30" }
+        fails: "Pick a date between 1900 and 2100"
+      - step: The activity keeps its date
+        assert:
+          - '`${next_step.date_deadline}`.contains("2026-12-02")'
+      - step: Scheduling with a date in the year 1800 is refused too
+        do:
+          record: $todo205
+          action: schedule_activity
+          args: { activity_type_id: 4, summary: "x", date_deadline: "1800-01-01" }
+        fails: "Pick a date between 1900 and 2100"
+
+  add-impossible-date:
+    steps:
+      - step: Mitchell adds a to-do from anywhere with year 122026
+        do:
+          action: create_todo_from_anywhere
+          args: { summary: "Analyst4: far away", date_deadline: "122026-11-30" }
+        fails: "Pick a date between 1900 and 2100"
+
+  # ---------------------------------------------------------------- branches settled from Odoo's code
+  no-due-date:
+    steps:
+      - step: Mitchell schedules an Email (no delay) without a date
+        # mail_activity_schedule.py:_compute_date_deadline: no delay and no date → context_today
+        do:
+          record: $todo205
+          action: schedule_activity
+          args: { activity_type_id: 1, summary: "Analyst4: email without date", date_deadline: "" }
+        assert:
+          - '`${acts.where("summary", "Analyst4: email without date").first().date_deadline}`.contains("2026-11-28")'
+
+  note-on-two-lines:
+    steps:
+      - step: Mitchell schedules the Call with a note on three lines
+        # Odoo's editor, checked 2026-11-28 on activity 105: Enter starts a new <div>, only the
+        # first carries data-oe-version; Shift+Enter is <br> inside a block (our plain box has
+        # no Shift+Enter: every line break is Enter)
+        do:
+          record: $todo205
+          action: schedule_activity
+          args:
+            activity_type_id: 2
+            summary: "Analyst4: call the plumber"
+            date_deadline: "2026-11-30"
+            user_id: 5
+            note_text: "Line one & <a>\nLine two\nLine three"
+        assert:
+          - 'acts.where("summary", "Analyst4: call the plumber").first().note == "<div data-oe-version=\"2.0\">Line one &amp; &lt;a&gt;</div><div>Line two</div><div>Line three</div>"'
+
+  edit-keeps-odoo-note:
+    steps:
+      - step: Mitchell rewrites a note Odoo wrote with formatting
+        before: |
+          set("activity", 210, #{ note: "<div data-oe-version=\"2.0\"><b>Bring:</b><ul><li>Q3 figures</li></ul></div>" });
+        do:
+          record: $todo205
+          action: edit_activity
+          args: { activity_id: $next_step, note_text: "Bring Q3 figures" }
+        fails: "This note has formatting from Odoo and is kept as it is"
+      - step: Mitchell changes only its date, and the note stays as Odoo wrote it
+        # a failed step keeps nothing, its `before` included: set the note again
+        before: |
+          set("activity", 210, #{ note: "<div data-oe-version=\"2.0\"><b>Bring:</b><ul><li>Q3 figures</li></ul></div>" });
+        do:
+          record: $todo205
+          action: edit_activity
+          args: { activity_id: $next_step, date_deadline: "2026-12-01" }
+        assert:
+          - 'next_step.note == "<div data-oe-version=\"2.0\"><b>Bring:</b><ul><li>Q3 figures</li></ul></div>"'
+          - '`${next_step.date_deadline}`.contains("2026-12-01")'
+
+  activities-follower-notified:
+    steps:
+      - step: Sam follows "Activities" on to-do 205, and Mitchell marks Marc's To-Do done
+        # mail_thread.py:_notify_get_recipients via message_post_with_source: followers of the
+        # subtype (internal subtype → internal users only), minus the author; inbox only (Q1)
+        before: |
+          set("follower", 901, #{ res_model: "project.task", res_id: 205, partner_id: 9 });
+          set("follower_subtype", "901:3", #{ mail_followers_id: 901, mail_message_subtype_id: 3 });
+        assert:
+          - 'notices.where("mail_message_id", result.message_id).count() == 1'
+          - 'notices.where("mail_message_id", result.message_id).first().res_partner_id == 9'
+          - 'notices.where("mail_message_id", result.message_id).first().notification_type == "inbox"'
+          - 'notices.where("mail_message_id", result.message_id).first().is_read == ()'
+
+  one-feedback-line:
+    steps:
+      - step: Mitchell marks Marc's To-Do done with a one-line feedback
+        # template message_activity_done: the lines loop with <br> only between lines; spacing as
+        # in the two-line message 5216
+        do:
+          record: $todo205
+          action: mark_activity_done
+          args: { activity_id: $for_marc, feedback: "Called him" }
+        assert:
+          - 'table("message").get(result.message_id).body == "<div>\n    <p class=\"o_mail_activity_title mb-1\">\n        <span class=\"oi oi-fw oi-filled\" data-icon=\"check\"></span>\n        <span>Analyst4: for Marc</span>\n         (originally assigned to <span>Marc Demo</span>)\n    </p>\n    <div>\n            Called him\n    </div>\n</div>"'
+
+  suggested-next-type:
+    steps:
+      - step: The To-Do type suggests Email (no delay), and Mitchell asks for the next one
+        # mail_activity.py:action_feedback_schedule_next sets default_activity_type_id from
+        # suggested_next_type_id; mail_activity_schedule.py:_compute_date_deadline uses the
+        # delay only when delay_count is set, so a 0-day type is due today, not on the old deadline
+        before: |
+          set("activity_type", 4, #{ suggested_next_type_id: 1 });
+        assert:
+          - result.next.activity_type_id == 1
+          - result.next.summary == "Email"
+          - '`${result.next.date_deadline}`.contains("2026-11-28")'
+
+  delay-from-today:
+    steps:
+      - step: The To-Do type counts its delay from the completion date
+        # mail_activity_type.py:_get_date_deadline: delay_from 'current_date' → today + delay
+        # (the previous deadline is used only for 'previous_activity')
+        before: |
+          set("activity_type", 4, #{ delay_from: "current_date" });
+        assert:
+          - result.next.activity_type_id == 4
+          - '`${result.next.date_deadline}`.contains("2026-12-03")'
+
+  restore-other-todo:
+    steps:
+      - step: An Undo arrives carrying an activity of another to-do
+        do:
+          record: $todo205
+          action: restore_activity
+          args:
+            activity: { id: 210, activity_type_id: 4, summary: "x", date_deadline: "2026-11-30", user_id: 5, res_id: 95 }
+        fails: "That activity is not on this to-do"
+
+  first-to-do-ever:
+    steps:
+      - step: Sam, who has no columns yet, adds a to-do from anywhere
+        # project_task.py:create → _populate_missing_personal_stages: the 7 default stages
+        # first, then the to-do in the first one (Inbox)
+        as: { app: todo, uid: 8, name: "Sam Newman" }
+        do:
+          action: create_todo_from_anywhere
+          args: { summary: "Analyst4: Sam's first", date_deadline: "2026-12-02" }
+        assert:
+          - 'table("personal_stage").where("user_id", 8).count() == 7'
+          - '`${table("todo_user").where("user_id", 8).first().stage_id}` == `${table("personal_stage").where("user_id", 8).where("sequence", 1).first().id}`'
+          - 'table("activity").get(result.activity_id).user_id == 8'
+          - 'table("activity").get(result.activity_id).user_tz == "Europe/London"'
+

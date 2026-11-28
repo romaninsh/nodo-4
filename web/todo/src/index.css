@@ -1,0 +1,104 @@
+@import "tailwindcss";
+
+/* shadcn/ui "neutral" tokens, with Odoo's purple as the primary colour. */
+:root {
+  --radius: 0.5rem;
+  --background: oklch(0.985 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.47 0.09 340);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.955 0 0);
+  --muted-foreground: oklch(0.52 0 0);
+  --accent: oklch(0.95 0.01 340);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.6 0.09 340);
+}
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+}
+
+/* A just-added card: a short highlight right under the quick add. */
+@keyframes fresh {
+  from { background-color: var(--accent); }
+  to { background-color: var(--card); }
+}
+
+/* The description editor and the version viewer: plain HTML, Odoo-like spacing. */
+.prose-todo ul { list-style: disc; padding-left: 1.5rem; }
+.prose-todo ol { list-style: decimal; padding-left: 1.5rem; }
+.prose-todo h1 { font-size: 1.5rem; font-weight: 600; }
+.prose-todo h2 { font-size: 1.25rem; font-weight: 600; }
+.prose-todo h3 { font-size: 1.1rem; font-weight: 600; }
+.prose-todo a { color: var(--primary); text-decoration: underline; }
+.prose-todo blockquote { border-left: 3px solid var(--border); padding-left: .75rem; color: var(--muted-foreground); }
+.prose-todo hr { margin: .5rem 0; border-color: var(--border); }
+.prose-todo img { max-width: 100%; }
+/* Odoo's checklist (ul.o_checklist > li, ticked with li.o_checked) and nested lists. */
+.prose-todo ul.o_checklist { list-style: none; padding-left: .25rem; }
+.prose-todo ul.o_checklist > li { position: relative; padding-left: 1.6rem; }
+.prose-todo ul.o_checklist > li::before {
+  content: ""; position: absolute; left: 0; top: .2em; width: 1rem; height: 1rem;
+  border: 1.5px solid var(--muted-foreground); border-radius: 3px; cursor: pointer;
+}
+.prose-todo ul.o_checklist > li.o_checked { text-decoration: line-through; color: var(--muted-foreground); }
+.prose-todo ul.o_checklist > li.o_checked::before {
+  background: var(--primary); border-color: var(--primary);
+  content: "✓"; color: white; font-size: .75rem; line-height: 1rem; text-align: center; text-decoration: none;
+}
+.prose-todo li.oe-nested { list-style: none; }
+.prose-todo ul.o_checklist > li.oe-nested { padding-left: 0; }
+.prose-todo ul.o_checklist > li.oe-nested::before { display: none; }
+/* Odoo's theme classes seen in stored descriptions. */
+.prose-todo .text-o-color-2 { color: var(--primary); }
+.prose-todo .fw-bolder { font-weight: 700; }
+.prose-todo p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder); color: var(--muted-foreground); float: left; height: 0; pointer-events: none;
+}
+.prose-todo ins { background: oklch(0.93 0.08 150); text-decoration: none; }
+.prose-todo del { background: oklch(0.92 0.06 25); }
+
+/* The chatter: mentions as chips (no contact page), search hits, Odoo's paragraph spacing. */
+.chatter-body p { margin: 0; }
+.mention-chip { background: var(--accent); color: var(--primary); border-radius: 4px; padding: 0 3px; font-weight: 500; }
+/* An activity's done message (chunk 04): Odoo's template classes. */
+.act-icon { display: inline-flex; width: 1em; height: 1em; vertical-align: -0.125em; margin-right: 4px; }
+.act-icon svg { width: 100%; height: 100%; }
+.o_mail_activity_title { margin: 0; }
+.fst-italic { font-style: italic; }
+.chatter-body .edited-mark { font-size: .75rem; color: var(--muted-foreground); }
+.chatter-body mark { background: oklch(0.93 0.12 95); border-radius: 2px; }
+
+@layer base {
+  * { @apply border-border outline-ring/50; }
+  body { @apply bg-background text-foreground antialiased; }
+}

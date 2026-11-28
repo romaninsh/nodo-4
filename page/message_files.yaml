@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Admin page (chunk 03, the chatter): plain rows for review and debugging.
+title: Message files
+body:
+  - kind: binder
+    name: message_files
+    observe: message_attachment
+    params:
+      columns: [message_id, attachment_id]

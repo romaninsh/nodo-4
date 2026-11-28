@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Notifications
+body:
+  - kind: binder
+    name: notifications
+    observe: notification
+    params:
+      columns: [mail_message_id, res_partner_id, notification_type, notification_status, is_read]

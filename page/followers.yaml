@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Followers
+body:
+  - kind: binder
+    name: followers
+    observe: follower
+    params:
+      columns: [res_model, res_id, partner_id]

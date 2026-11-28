@@ -1,0 +1,56 @@
+import type { ChatFile, ChatMessage, Person, Reaction, SearchFilter } from "@/lib/chatter";
+
+export type Follower = { id: string; partner_id: string; name: string; subtypes: number[] };
+export type Subtype = { id: number; label: string };
+
+// What the chatter shows (the connected Chatter reads it from the API; the gallery passes
+// sample data).
+export type ChatterData = {
+  todoId: string;
+  me: { partner_id: string; name: string };
+  messages: ChatMessage[]; // newest first, deleted ones included (hidden on screen)
+  loading: boolean;
+  error?: string;
+  more: boolean; // older messages remain
+  files: ChatFile[];
+  reactions: Record<string, Reaction[]>; // by message id
+  bookmarks: string[]; // message ids I bookmarked
+  unread: string[]; // message ids that notified me and I haven't read
+  read?: string[]; // message ids that notified me and I have read (Mark as Unread)
+  followers: Follower[];
+  subtypes: Subtype[]; // the ones a follower may pick, in Odoo's order
+  colleagues: Person[]; // who can be @mentioned or added (Q-C3)
+  pinned: ChatMessage[];
+  search?: { term: string; filter: SearchFilter; results: ChatMessage[]; loading: boolean };
+  // A follower who isn't an assignee (chunk 05, Q-S1 A): posts, reacts, bookmarks, marks read
+  // and unfollows; no edit, delete, pin, follower changes, file removal or activities.
+  follower?: boolean;
+};
+
+// Every write; each resolves to the server's refusal, or undefined when it went through.
+export type Act = Promise<string | undefined>;
+export type ChatterActions = {
+  post: (text: string, note: boolean, mentionIds: string[]) => Act;
+  edit: (id: string, text: string, mentionIds: string[]) => Act;
+  remove: (id: string) => Act;
+  pin: (id: string, on: boolean) => Act;
+  react: (id: string, emoji: string) => Act;
+  bookmark: (id: string) => Act;
+  markRead: (id: string) => Act;
+  markUnread: (id: string) => Act;
+  follow: () => Act;
+  unfollow: () => Act;
+  addFollowers: (userIds: string[], notify: boolean, message: string) => Act;
+  removeFollower: (followerId: string) => Act;
+  setSubtypes: (followerId: string, subtypeIds: number[]) => Act;
+  deleteFile: (id: string) => Act;
+  loadMore: () => void;
+  retry: () => void;
+  search: (s: { term: string; filter: SearchFilter } | undefined) => void;
+};
+
+// The composer's draft lives with the panel: an unsent message counts as unsaved (Q-C5's
+// panel, the binding save rule).
+export type Draft = { mode: "message" | "note" | null; text: string; picked: Person[] };
+export const NO_DRAFT: Draft = { mode: null, text: "", picked: [] };
+export const draftDirty = (d: Draft) => d.mode !== null && d.text.trim() !== "";

@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# message_attachment_rel: the files of a message (no id column). Read on my to-dos'
+# messages; removed only by delete_message and delete_attachment (adding files waits, Q-C4).
+# Spec: agents/chunks/03-chatter/notes/attachments.md, message-list.md.
+datasource: odoo
+table: message_attachment_rel
+title: Message file
+deny: { actions: [delete_all] }
+columns:
+  - { name: id, type: string, flags: [id], expr: 'sql::concat([sql::ident("message_id"), ":", sql::ident("attachment_id")])' }
+  - { name: message_id, type: int, label: Message, references: message }
+  - { name: attachment_id, type: int, label: File, references: attachment }
+invariants:
+  message_id:
+    script: |
+      // Chunk 05 (Q-S1): an assignee, or a follower of the to-do (read by its link; never on the board).
+      table.with_condition(sql::expr(
+        "message_id::integer IN (SELECT m.id FROM mail_message m WHERE m.model = 'project.task' AND m.res_id IN (SELECT r.task_id FROM project_task_user_rel r WHERE r.user_id = {} UNION SELECT f.res_id FROM mail_followers f JOIN res_users fu ON fu.partner_id = f.partner_id JOIN project_task ft ON ft.id = f.res_id WHERE f.res_model = 'project.task' AND fu.id = {} AND ft.project_id IS NULL AND ft.parent_id IS NULL))",
+        [session.uid, session.uid]));
+      table.before_insert(|record| throw "Files are changed by the chatter's actions only");
+      table.before_update(|record| throw "Files are changed by the chatter's actions only");
+      table.before_delete(|id| throw "Files are changed by the chatter's actions only");
+    exceptions:
+      - { type: action, name: delete_message, when: 'session.uid != ()' }
+      - { type: action, name: delete_attachment, when: 'session.uid != ()' }

@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Shared with me
+body:
+  - kind: binder
+    name: shared_notices
+    observe: shared_notice
+    params:
+      columns: [task_id, shared_by, unread, mail_message_id, res_partner_id]

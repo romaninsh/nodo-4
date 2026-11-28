@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The card's check circle. Spec: agents/chunks/01-board/notes/toggle-done.md.
+# Done → 01_in_progress; anything else → 1_done (Q4). The column does not change (Q6).
+# atomic: the state change and its tracking message must land together, or Odoo's chatter
+# misses the change.
+kind: script
+label: Mark as done
+table: todo
+atomic: true
+body: |
+  import "odoo_mail" as m;
+  import "board" as b;
+  let me = session.uid;
+  let author = table("person").get(me);
+  let tid = parse_int(`${row.id}`);
+  // The row rules are lifted in this action: only an assignee may toggle.
+  if table("todo_user").where("task_id", tid).where("user_id", me).count() == 0 { fail("You are not on this to-do"); }
+  let old = row.state;
+  let next = if old == "1_done" { "01_in_progress" } else { "1_done" };
+  let at = now();
+  table("todo").patch(tid, #{ state: next, date_last_stage_update: m::seconds(at) });
+
+  // parent_id: the newest comment or email; else the newest message but assignment notices.
+  let parent_id = b::post_parent(table("message").where("model", "project.task").where("res_id", tid).list());
+  table("message").insert(m::state_tracking(tid, author, old, next, parent_id, at));
+  #{ state: next }

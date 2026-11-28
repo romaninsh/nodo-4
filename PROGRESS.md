@@ -1,0 +1,31 @@
+# Progress
+
+nodo-4: a copy of Odoo 20 To-do on the same Odoo database (complement). Rebuild tracking in
+`agents/`; one line per chunk below.
+
+- [x] Setup: Odoo source in refs/, demo at localhost:8070, same database, browser signed in
+- [x] Survey: 10 chunks in agents/chunks.md
+- [x] Chunk 01 board: web board and list over Odoo's to-dos, sign-in with Odoo logins, quick add
+  with #tag @person !, stars, done, drag, search/filters/group-by, archive/duplicate/delete,
+  keyboard and phone, live updates; 29 scenarios + 42 access cases green; UX review 2 rounds;
+  performance measured (NOTES.md). Gaps listed as `partly` in agents/chunks/01-board/features.md
+- [x] Chunk 02 to-do form: side panel (full screen on a phone), autosave, assignees/tags with
+  Odoo's side effects, rich description that keeps all Odoo HTML, Odoo-compatible version
+  history; 52 scenarios + 57 access cases green; UX review 2 rounds; within performance budgets
+- [x] Chunk 03 chatter: messages, notes, @mentions (colleagues), edit/delete own, pins, reactions,
+  bookmarks, mark read/unread, search, followers and their notifications, files list/remove
+  (adding/opening files wait for Vantage); inbox only, never email; live; 78 scenarios + 82
+  access cases green; UX review 2 rounds; forms now save explicitly (user's rule)
+- [x] Chunk 04 activities: schedule/edit/cancel (Undo)/mark done (feedback, schedule next) in the
+  chatter and from the card, activity view, header badge + menu, Add a To-Do from anywhere
+  (Alt/Ctrl+Shift+T); assignees only; inbox only; 112 scenario steps + 100 access cases green
+- [x] Chunk 05 sharing with colleagues: colleagues only, followers can open read-only and post,
+  assignees editable in the list (one row or many), "New · shared by …" mark; 123 scenarios +
+  122 access cases green
+- [ ] Chunk 06 tags
+- [ ] Chunk 07 my columns
+- [ ] Chunk 08 calendar
+- [ ] Chunk 09 convert to a project task
+- [ ] Chunk 10 card colour and cover image
+- [ ] Performance pass (per chunk)
+- [ ] Handover

@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Tags
+body:
+  - kind: binder
+    name: tags
+    observe: tag
+    params:
+      columns: [label, color]

@@ -1,0 +1,20 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# My seven default columns when I have none (Q12). The board calls it when it loads with no
+# columns; sign_in does the same for the person it verified.
+# atomic: the seven columns land together or not at all.
+kind: script
+label: Create my columns
+atomic: true
+body: |
+  import "odoo_mail" as m;
+  let me = session.uid;
+  if me == () { fail("Sign in first"); }
+  if table("personal_stage").where("user_id", me).where("active", true).count() > 0 {
+    return #{ created: 0 };
+  }
+  let n = 0;
+  for s in m::default_stages(me, now()) {
+    table("personal_stage").insert(s);
+    n += 1;
+  }
+  #{ created: n }

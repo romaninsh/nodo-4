@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: People
+body:
+  - kind: binder
+    name: people
+    observe: person
+    params:
+      columns: [partner.name, login, active, share]

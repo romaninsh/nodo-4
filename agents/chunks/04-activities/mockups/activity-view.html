@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wireframe: activity view, the board's 4th view (chunk 04)</title>
+<!-- Spec: notes/activity-view.md. Grey wireframe. Demo data: Odoo's 2 rows plus to-do 205. -->
+<style>
+  body { font-family: sans-serif; font-size: 14px; margin: 0; background: #f4f4f4; }
+  h2 { margin: 24px 12px 4px; font-size: 16px; }
+  .anno { font-size: 12px; color: #555; font-style: italic; margin: 2px 12px 8px; max-width: 1000px; }
+  .frame { margin: 0 12px; border: 2px solid #000; background: #fff; width: 1280px; }
+  .top { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid #000; }
+  .grow { flex: 1; }
+  .btn { border: 1px solid #000; padding: 3px 10px; display: inline-block; }
+  .btn.primary { background: #bbb; font-weight: bold; }
+  .search { border: 1px solid #000; border-radius: 14px; padding: 3px 12px; width: 380px; }
+  .facet { border: 1px solid #000; padding: 0 6px; background: #ddd; }
+  .views span { border: 1px solid #000; padding: 2px 8px; }
+  .views .on { background: #bbb; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { border: 1px solid #999; vertical-align: top; text-align: left; }
+  th { padding: 6px 8px; font-weight: normal; background: #f8f8f8; }
+  .tn { font-weight: bold; }
+  .barw { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+  .bar { display: flex; width: 150px; height: 8px; border: 1px solid #000; }
+  .g { background: #8fca91; } .a { background: #e7c260; } .r { background: #d98585; } .striped { background: repeating-linear-gradient(45deg,#d98585,#d98585 4px,#fff 4px,#fff 8px); }
+  .rowh { padding: 8px; width: 260px; }
+  .rowh .avs { float: right; }
+  .av { display: inline-block; border: 1px solid #000; width: 22px; height: 22px; font-size: 10px; text-align: center; line-height: 22px; }
+  .cell { padding: 6px 8px; height: 46px; }
+  .over { background: #f2d0d0; } .today { background: #f7e8bd; } .plan { background: #d7eed8; }
+  .cell b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
+  .meta { display: flex; justify-content: space-between; font-size: 12px; margin-top: 4px; }
+  .empty { color: #bbb; text-align: center; vertical-align: middle; }
+  .cnt { border: 1px solid #000; border-radius: 9px; padding: 0 5px; font-size: 11px; }
+  .foot { padding: 10px 12px; }
+  .faded td { opacity: .35; }
+  .menu { border: 1px solid #000; background: #fff; width: 200px; position: absolute; right: 14px; top: 92px; }
+  .menu div { padding: 4px 10px; }
+  .ph { color: #999; }
+  .skel { background: #ddd; height: 14px; margin: 10px 12px; }
+  .err { border: 1px solid #900; color: #900; padding: 8px 12px; margin: 12px; }
+  .phone { width: 390px; border: 2px solid #000; background: #fff; margin: 0 12px; }
+  .tabs { display: flex; gap: 4px; padding: 6px; border-bottom: 1px solid #000; overflow: hidden; }
+  .tabs span { border: 1px solid #000; padding: 3px 8px; white-space: nowrap; }
+  .tabs .on { background: #bbb; font-weight: bold; }
+  .pcard { margin: 8px; border: 1px solid #000; padding: 8px; }
+  .dlg { border: 2px solid #000; background: #fff; width: 520px; margin: 0 12px; }
+  .dlg .h { padding: 10px 14px; border-bottom: 1px solid #000; font-weight: bold; }
+  .dlg .b { padding: 10px 14px; }
+  .dlg .r { padding: 6px 0; border-bottom: 1px solid #eee; }
+</style>
+</head>
+<body>
+
+<h2>1. /activity on a computer (1280 px)</h2>
+<p class="anno">4th view in the switcher (board, list, calendar, activity; clock icon). The search bar and its
+filters (Open) narrow the to-dos. Rows: my to-dos with ongoing activities, most urgent first; the row header opens
+the to-do. Columns: To-Do, Email, Call, Document by sequence (no Meeting, Q-A2); columns with no activity are
+hidden by default and listed in ⚙ (chooser). Header: type name, bar planned/today/overdue (chunk 01's bar),
+count. A cell: colour of its earliest deadline, summaries ("+1 more"), earliest date, assignees (2 + "+N"), a
+count badge when &gt; 1. Click a cell: activity-popover.html for those activities. Empty cell: "+" on hover,
+click = Schedule Activity with that type preset.</p>
+<div class="frame" style="position:relative">
+  <div class="top"><b>To-dos</b><span class="grow"></span><span class="search">🔍 <span class="facet">Open ✕</span> <span class="ph">Search…</span></span><span class="grow"></span><span class="views"><span>▦</span><span>☰</span><span>📅</span><span class="on">🕘</span></span></div>
+  <table>
+    <tr>
+      <th></th>
+      <th><span class="tn">To-Do</span><div class="barw"><div class="bar"><div class="g" style="width:34%"></div><div class="a" style="width:33%"></div><div class="r" style="width:33%"></div></div><b>3</b></div></th>
+      <th><span class="tn">Email</span><div class="barw"><div class="bar"><div class="g" style="width:50%"></div><div class="a" style="width:50%"></div></div><b>2</b></div></th>
+      <th><span class="tn">Call</span><div class="barw"><div class="bar"><div class="r" style="width:100%"></div></div><b>1</b></div></th>
+      <th style="width:30px;text-align:center">⚙</th>
+    </tr>
+    <tr>
+      <td class="rowh">Analyst4: wizard to-do <span class="avs"><span class="av">MA</span><span class="av">MD</span></span></td>
+      <td class="cell today"><b>Analyst4: for Marc · Analyst4: next step</b><div class="meta"><span>11/28/2026</span><span><span class="av">MD</span><span class="av">MA</span> <span class="cnt">2</span></span></div></td>
+      <td class="cell empty">+</td>
+      <td class="cell over"><b>Analyst4: call the plumber</b><div class="meta"><span>11/27/2026</span><span class="av">MA</span></div></td>
+      <td></td>
+    </tr>
+    <tr>
+      <td class="rowh">Review and reply to emails <span class="avs"><span class="av">MA</span></span></td>
+      <td class="cell empty"></td>
+      <td class="cell today"><b>Review Mark as Important Emails First</b><div class="meta"><span>11/28/2026</span><span class="av">MA</span></div></td>
+      <td class="cell empty"></td>
+      <td></td>
+    </tr>
+    <tr>
+      <td class="rowh">Review Finances <span class="avs"><span class="av">MA</span></span></td>
+      <td class="cell plan"><b>Prepare the budget review</b><div class="meta"><span>12/18/2026</span><span class="av">MA</span></div></td>
+      <td class="cell plan"><b>Collect data regarding finances</b><div class="meta"><span>12/18/2026</span><span class="av">MA</span></div></td>
+      <td class="cell empty"></td>
+      <td></td>
+    </tr>
+  </table>
+  <div class="foot"><span class="btn">+ Schedule activity</span></div>
+  <div class="menu"><div><b>Columns</b></div><div>☑ To-Do</div><div>☑ Email</div><div>☑ Call</div><div>☐ Document <span class="ph">(none)</span></div></div>
+</div>
+
+<h2>2. A bar segment clicked: Call · Overdue</h2>
+<p class="anno">The red segment turns striped; rows without an overdue Call fade; the count shows that segment
+(1). Clicking it again clears the filter. Same behaviour as the board's column bar.</p>
+<div class="frame">
+  <table>
+    <tr><th></th><th>To-Do</th><th>Email</th><th><span class="tn">Call</span><div class="barw"><div class="bar"><div class="striped" style="width:100%"></div></div><b>1</b></div></th></tr>
+    <tr><td class="rowh">Analyst4: wizard to-do</td><td class="cell today"><b>Analyst4: for Marc · Analyst4: next step</b></td><td class="cell empty"></td><td class="cell over"><b>Analyst4: call the plumber</b></td></tr>
+    <tr class="faded"><td class="rowh">Review and reply to emails</td><td class="cell empty"></td><td class="cell today"><b>Review Mark as Important Emails First</b></td><td class="cell empty"></td></tr>
+    <tr class="faded"><td class="rowh">Review Finances</td><td class="cell plan"><b>Prepare the budget review</b></td><td class="cell plan"><b>Collect data regarding finances</b></td><td class="cell empty"></td></tr>
+  </table>
+</div>
+
+<h2>3. "+ Schedule activity": pick a to-do first</h2>
+<p class="anno">A search over my to-dos (Odoo: "Search: To-dos"); choosing one opens Schedule Activity for it.</p>
+<div class="dlg">
+  <div class="h">Schedule an activity on…</div>
+  <div class="b"><div class="search" style="width:auto">🔍 <span class="ph">Search to-dos</span></div>
+    <div class="r">Order printer toner (copy)</div><div class="r">Analyst: keywords</div><div class="r">Analyst3: chatter test</div><div class="r ph">… 15 more, type to narrow</div></div>
+  <div class="b"><span class="btn">Cancel</span></div>
+</div>
+
+<h2>4. States</h2>
+<div style="display:flex;gap:16px;margin:0 12px;flex-wrap:wrap">
+  <div style="border:2px solid #000;background:#fff;width:400px">
+    <p class="anno">No activities on my open to-dos</p>
+    <p style="padding:20px;text-align:center" class="ph">No activities planned.<br>Schedule one from a to-do's chatter, or:</p>
+    <div class="foot" style="text-align:center"><span class="btn primary">+ Schedule activity</span></div>
+  </div>
+  <div style="border:2px solid #000;background:#fff;width:400px">
+    <p class="anno">Loading</p><div class="skel"></div><div class="skel" style="width:70%"></div><div class="skel" style="width:85%"></div>
+  </div>
+  <div style="border:2px solid #000;background:#fff;width:400px">
+    <p class="anno">Can't load (signed out, server down)</p>
+    <div class="err">Couldn't load activities. <u>Try again</u></div>
+  </div>
+</div>
+
+<h2>5. Phone (390 px): one type at a time</h2>
+<p class="anno">A tab per type (with its count and state colour); rows become cards; tap a card = the popover as a
+bottom sheet. The view switcher lives in the phone's bottom bar (chunk 01).</p>
+<div class="phone">
+  <div class="tabs"><span class="on">To-Do 3</span><span>Email 2</span><span>Call 1</span></div>
+  <div style="padding:6px 8px"><div class="bar" style="width:100%"><div class="g" style="width:34%"></div><div class="a" style="width:33%"></div><div class="r" style="width:33%"></div></div></div>
+  <div class="pcard today"><b>Analyst4: wizard to-do</b><div class="meta"><span>Analyst4: for Marc · Analyst4: next step</span><span class="cnt">2</span></div><div class="meta"><span>Today</span><span><span class="av">MD</span><span class="av">MA</span></span></div></div>
+  <div class="pcard plan"><b>Review Finances</b><div class="meta"><span>Prepare the budget review</span></div><div class="meta"><span>12/18/2026</span><span class="av">MA</span></div></div>
+  <div class="foot"><span class="btn" style="display:block;text-align:center">+ Schedule activity</span></div>
+</div>
+
+</body>
+</html>

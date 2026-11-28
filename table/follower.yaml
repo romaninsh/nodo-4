@@ -1,0 +1,69 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# mail_followers: who follows a record's chatter (we write project.task rows only).
+datasource: odoo
+table: mail_followers
+title: Follower
+deny: { actions: [delete_all] }
+columns:
+  - { name: id, type: int, flags: [id, auto] }
+  - { name: res_model, type: string, flags: [mandatory] }
+  - { name: res_id, type: int, label: Record }
+  - { name: partner_id, type: int, label: Partner, references: partner }
+  - { name: partner.name, type: string, label: Name }
+  - { name: create_uid, type: int }
+  - { name: write_uid, type: int }
+  - { name: create_date, type: timestamp }
+  - { name: write_date, type: timestamp }
+references:
+  subtypes: { table: follower_subtype, kind: has_many, foreign_key: mail_followers_id }
+invariants:
+  res_id:
+    script: |
+      // Sessions read the followers of to-dos they are on; only the board's actions write.
+      // Chunk 05 (Q-S1): an assignee, or a follower of the to-do (read by its link; never on the board).
+      table.with_condition(sql::expr(
+        "res_model = 'project.task' AND res_id::integer IN (SELECT r.task_id FROM project_task_user_rel r WHERE r.user_id = {} UNION SELECT f.res_id FROM mail_followers f JOIN res_users fu ON fu.partner_id = f.partner_id JOIN project_task ft ON ft.id = f.res_id WHERE f.res_model = 'project.task' AND fu.id = {} AND ft.project_id IS NULL AND ft.parent_id IS NULL)",
+        [session.uid, session.uid]));
+      table.before_insert(|record| throw "Followers are written by the board's actions only");
+      table.before_update(|record| throw "Followers are written by the board's actions only");
+      table.before_delete(|id| throw "Followers are written by the board's actions only");
+    exceptions:
+      # The chatter (chunk 03): bodies check "I am an assignee" and that the row is this to-do's.
+      - { type: action, name: post_message, when: 'session.uid != ()' }
+      - { type: action, name: follow, when: 'session.uid != ()' }
+      - { type: action, name: unfollow, when: 'session.uid != ()' }
+      - { type: action, name: add_followers, when: 'session.uid != ()' }
+      - { type: action, name: remove_follower, when: 'session.uid != ()' }
+      - { type: action, name: set_follower_subtypes, when: 'session.uid != ()' }
+      # Chunk 05 (Q-S1): these read "do I follow it?" for a follower who isn't an assignee.
+      - { type: action, name: react, when: 'session.uid != ()' }
+      - { type: action, name: toggle_bookmark, when: 'session.uid != ()' }
+      - { type: action, name: mark_read, when: 'session.uid != ()' }
+      - { type: action, name: mark_unread, when: 'session.uid != ()' }
+      - { type: action, name: quick_add, when: 'session.uid != ()' }
+      - { type: action, name: duplicate, when: 'session.uid != ()' }
+      - { type: action, name: delete_todo, when: 'session.uid != ()' }
+      - { type: action, name: save_todo, when: 'session.uid != ()' }
+      # Chunk 05: the list's multi-edit of Assignees writes what save_todo writes, per row.
+      - { type: action, name: multi_edit, when: 'session.uid != ()' }
+      - { type: action, name: create_todo, when: 'session.uid != ()' }
+      # Chunk 04, activities: bodies check "I am an assignee" and that the activity is this to-do's.
+      - { type: action, name: schedule_activity, when: 'session.uid != ()' }
+      - { type: action, name: edit_activity, when: 'session.uid != ()' }
+      - { type: action, name: mark_activity_done, when: 'session.uid != ()' }
+      - { type: action, name: create_todo_from_anywhere, when: 'session.uid != ()' }
+hook:
+  normalise: |
+    // Audit columns; an insert that names them (backfill_created) keeps its own.
+    if op == "insert" {
+      if session != () && session.uid != () {
+        if record.create_uid == () { record.create_uid = session.uid; }
+        if record.write_uid == () { record.write_uid = session.uid; }
+      }
+      if record.create_date == () { record.create_date = now(); }
+      if record.write_date == () { record.write_date = now(); }
+    } else {
+      if session != () && session.uid != () { record.write_uid = session.uid; }
+      record.write_date = now();
+    }
+    record

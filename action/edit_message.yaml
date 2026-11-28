@@ -1,0 +1,65 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Edit my own message or note: a new body with Odoo's "(edited)" marker, the mention list
+# replaced when `mention_ids` is given, no new notification. Only the author, administrators
+# included (Q-C6); only comments (not tracking lines or notices).
+# Spec: agents/chunks/03-chatter/notes/send-and-log.md.
+# atomic: the body and the recipient rows change together.
+kind: script
+label: Edit message
+table: todo
+atomic: true
+params:
+  message_id: { type: int }
+  body: { type: string, required: false }
+  mention_ids: { type: array, required: false }
+body: |
+  import "odoo_mail" as m;
+  let me = session.uid;
+  if me == () { fail("Sign in first"); }
+  let tid = parse_int(`${row.id}`);
+  if table("todo_user").where("task_id", tid).where("user_id", me).count() == 0 { fail("You are not on this to-do"); }
+  let t = table("todo").get(tid);
+  if t == () { fail("You are not on this to-do"); }
+  if t.project_id != () || t.parent_id != () { fail("Only to-dos can be changed here, not project tasks"); }
+  let author = table("person").get(me);
+
+  let msg = table("message").get(args.message_id);
+  if msg == () || msg.model != "project.task" || parse_int(`${msg.res_id}`) != tid { fail("That message isn't on this to-do"); }
+  if msg.message_type != "comment" { fail("Only messages and notes can be edited"); }
+  if msg.author_id == () || parse_int(`${msg.author_id}`) != author.partner_id { fail("You can only edit your own messages"); }
+
+  let text = if args.body == () { "" } else { `${args.body}` };
+  let check = text;
+  check.trim();
+  if check == "" { fail("Write a message first"); }
+
+  let mentions = [];
+  let mentioned = [];
+  if args.mention_ids != () {
+    for raw in args.mention_ids {
+      let pid = parse_int(`${raw}`);
+      if mentioned.contains(pid) { continue; }
+      let p = table("person").where("partner_id", pid).first();
+      if !m::colleague(p) {
+        let pr = table("partner").get(pid);
+        let name = if p != () { p["partner.name"] } else if pr != () { pr.name } else { `Contact ${pid}` };
+        fail(`${name} can't be mentioned`);
+      }
+      mentioned.push(pid);
+      mentions.push(#{ partner_id: pid, name: p["partner.name"] });
+    }
+  }
+
+  let mid = msg.id;
+  table("message").patch(mid, #{ body: m::with_edited(m::html_body(text, mentions), now()) });
+  if args.mention_ids != () {
+    let have = [];
+    for r in table("message_partner").where("mail_message_id", mid).list() {
+      let pid = parse_int(`${r.res_partner_id}`);
+      if mentioned.contains(pid) { have.push(pid); } else { table("message_partner").delete(r.id); }
+    }
+    for pid in mentioned {
+      if !have.contains(pid) { table("message_partner").insert(#{ mail_message_id: mid, res_partner_id: pid }); }
+    }
+  }
+  #{ id: mid }

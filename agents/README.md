@@ -1,0 +1,201 @@
+# nodo-4: rebuild of Odoo To-do
+
+## Resume point
+- Chunk 01 board: DONE 2026-11-28. Git repo initialised on `main` (local, nothing pushed) with
+  README.md, NOTICE and ignores checked (secrets, data, refs, identities.yaml, managed skills out).
+  NOT committed: the user's command guard allows a commit only as the project's final step, so
+  commit everything then (one commit, or one per chunk if the user asks then). No attribution
+  lines in commits (user's hook).
+- Chunk 02 form: DONE 2026-11-28 (side panel, rich description keeping Odoo HTML, version
+  history; later reworked to explicit Save at the user's request; perf in NOTES.md).
+- Chunk 03 chatter: DONE 2026-11-28 (78 scenarios, 82 access cases; 2 review rounds; file
+  upload/open wait for Vantage, three gaps in FEEDBACK.md).
+- Chunk 04 activities: DONE 2026-11-28 (112 scenario steps, 100 access cases; 6 wireframes
+  approved; 1 review round + verified fixes; double window query is Vantage's, in FEEDBACK.md).
+- Chunk 05 sharing: DONE 2026-11-28 (123 scenarios, 122 access cases; followers read-only +
+  chatter; list assignee editing; "New · shared by"; colleagues only).
+- Current chunk: 06 tags, step 5 spec round 1 (analyst running).
+
+## Setup answers (2026-11-28)
+- **Source**: Odoo 20.0, in `refs/odoo-source/odoo` (moved from `odoo-source/`, from the user's IT person).
+  To-do is `addons/project_todo`, built on `addons/project` and `addons/mail`.
+- **Running original**: http://localhost:8070, a demo copy (containers `odoo3-web`, `odoo3-db`).
+- **Changes allowed**: anything may change (demo). Only through its UI, never by writing the database.
+- **Replace or complement**: complement. Both keep running on one database; every row nodo-4
+  writes must open correctly in Odoo, with its side effects (chatter, followers, activities) rebuilt.
+- **Database**: the same database as Odoo: Postgres `odoo` on localhost:5435, `datasource/odoo.yaml`,
+  URL in `SECRET_ODOO_URL`. Structure stays unchanged.
+- **NOTIFY triggers for live updates**: allowed (statement-level NOTIFY triggers on the tables we show; no structure).
+- **Browser tabs rule (learned 2026-11-28)**: never close a tab a sub-agent may still be using;
+  closing one shifts the tab indices and the next navigation can land in the user's Odoo tab.
+  Close extra tabs only when no sub-agent that uses the browser is running.
+- **Browser**: Playwright MCP (visible Chrome). The Odoo tab (tab 0) is signed in by the user;
+  never navigate it away from Odoo, never close it. Other pages open in new tabs.
+- **UI library**: shadcn/ui (Tailwind + Radix), in `web/todo/`.
+- **Screens**: familiar, improved where it helps: Odoo's columns, cards, words and order, but
+  fewer clicks to add and a real phone layout (2026-11-28).
+- **Look**: close to Odoo's colours: its purple accent, its tag colour palette, star yellow;
+  clean modern components (2026-11-28).
+- **Checking rows in Odoo**: the user's Odoo tab is signed in as Mitchell Admin (uid 2). To-dos
+  are private, so a to-do of another person gives Odoo's Access Error there; check our writes on
+  admin's own to-dos, or with a second browser window signed in by the user as that person.
+  Running Odoo's shell to read records was refused by the permission system; don't retry it.
+
+## User docs
+None. The team's complaints (2026-11-28):
+- adding a to-do in Odoo takes too many clicks;
+- it is slow on the phone.
+
+## Test records
+Records added or changed in the Odoo demo while studying features (and by our prototype):
+- project.task 135 "Prototype quick add test" (demo, done), by the nodo-4 prototype
+- project.task 136 "Call the plumber (nodo quick add)" (demo, This Week, priority 2), by the nodo-4 prototype
+  (135 and 136 lack followers and the "Task Created" message; backfill once quick_add writes them, or archive)
+- project.task 137 "Analyst: plain quick add" (admin; done/undone, priority, dragged, reordered, now in Done column, In Progress)
+- project.task 138 "Analyst: keywords" (admin + Marc, Inbox, tags office + AnalystNewTag, priority !!)
+- project.task 139 "Analyst: grammar check @Nobody" (admin + Joel Willis, a portal user)
+- project.tags 18 "AnalystNewTag"
+- project.task.type 34-40: Joel Willis's 7 default personal stages, created by Odoo
+- sequences of project.task 68, 73, 139 changed by reorders
+- project.task 140 "Order printer toner" (demo + admin, Office) by nodo-4 round 1 quick add; priority
+  raised to High in Odoo's board by me to test live updates (works: nodo-4 showed it without reload)
+- 135/136 backfilled by nodo-4's backfill_created: followers 561-562, messages 5026-5027
+- Odoo DB: statement-level NOTIFY triggers `app_notify` + function `app_notify_change()` (tests/notify.sql),
+  with the user's consent; no tables or columns
+- round 2 analyst: 138 priority 2→1, 139 3→1 (multi-edit); 137 0→1 (drag while grouped by priority);
+  sequences 139=10, 138=11, 137=12; 141 "Analyst: keywords (copy)" duplicated, archived, unarchived,
+  activity 96, then deleted (both gone); 142 "Analyst: list add line renamed" (admin, Today, deadline
+  Dec 5 09:00); messages 5032-5038, follower 567
+- project.task 143 "Order printer toner (copy)": nodo-4 round 2 duplicate of 140 (demo); its deadline was set and
+  cleared and its priority raised from the list and keys, so it has 3 tracking messages. Checked in Odoo: looks native
+- UX review 2026-11-28: "UX: …" to-dos created in both apps (Odoo incl. id 149), all deleted again ✓
+- INCIDENT 2026-11-28 09:52-10:10: a move_card bug (row rules lifted, column read took project
+  tasks too) rewrote sequence/write_uid/write_date of 13 Odoo PROJECT tasks (12, 23, 31, 34, 46,
+  47, 97, 99, 101, 111, 120, 122, 126); no messages written. Fixed in move_card/set_priority. With
+  the user's approval, restored by one direct SQL update (agents/restore-2026-11-28.sql) to the
+  values in the identical :8069 demo DB; read back and verified ✓. The only direct DB write we did.
+- to-do 143 left in Marc's Today column by the implementer's profiling (was Inbox)
+- chunk 02 analyst round 1 (2026-11-28): project.task 176 "Analyst2: form test renamed" (admin + Marc,
+  created from the form; renamed, Marc and tags added, deadline set then cleared, High priority,
+  done, stage Today, admin removed and re-added (now Inbox), description edited and version 1
+  restored: html_field_history revisions 1-2); project.task 177 "Analyst2: edit from quick add"
+  (admin, Inbox, Office, priority 1, via quick add "Edit"); project.tags 19 "Analyst2Tag" (created
+  from the tags field, now on no to-do); rel rows 150 (deleted), 151, 152 (176) and 153 (177); followers 604, 605;
+  messages 5111-5118 (5117 is 177's Task Created); mail_notification 277 and mail_mail 266 (Odoo's
+  failed email to Marc)
+- chunk 02 layers 1-3 (2026-11-28): to-do 140 renamed "Order printer toner (2 boxes)", tag Finance
+  added, deadline Dec 4 10:00 UTC, by one save_todo (message 5119) — checked in Odoo ✓. To-do 176:
+  description line added by nodo-4 (revision 3) — Odoo's Version History shows it and rebuilds the
+  older versions correctly ✓
+- chunk 02 UX review (2026-11-28): to-do 92 "Welcome Mitchell Admin!" lost its description
+  formatting through our editor (bug), then was restored with Odoo's Version History. Now 2
+  checklists and 46 styles, same as the pristine :8069 demo ✓. It also got two title messages
+  from an accidental rename that was set back. UX3 to-dos 181-186 and tags UX3tag/UX3tagours
+  deleted. Tag 20 "ImplTag" (from the implementer) remains.
+- chunk 02 review round 2: UX4 to-dos 189-191 created and deleted (190/191 deleted in Odoo); 92 untouched ✓
+- chunk 03 analyst round 1 (2026-11-28), all on project.task 195 "Analyst3: chatter test" (admin,
+  Inbox, created from the form; open in tab 0): followers 632 (me, removed by Unfollow), 633
+  (Marc, added with notify, subtypes 1/2/35, then removed), 634 (me, followed again); messages
+  5175 Task Created, 5176 follower invite to Marc, 5177 message to followers with @Monica
+  (deleted: body now only the edited span), 5178 note with @Monica (edited, pinned, bookmarked,
+  👍 reaction 3), 5179 note with a file; mail_notification 286-291 (emails failed), mail_mail
+  268-273, mail_link_preview 1 (its message link removed by the delete), mail_followers_edit 1;
+  ir_attachment 1454 analyst3-shot.png (removed; its file cd/cd8d0af7… stays in the filestore
+  until Odoo's GC) and 1455 analyst3-notes.txt (on note 5179). Test files in
+  agents/chunks/03-chatter/shots/files/ (git-ignored)
+- chunk 03 layers 1-3: on to-do 140 message 5183 (mentions Marc; inbox notification 292, no
+  mail_mail) and log note 5184, by nodo-4; checked in Odoo ✓. tests/notify.sql re-run: triggers
+  on 13 tables now (7 chatter tables added), still no tables or columns
+- chunk 03 implementer (2026-11-28), all on to-do 140, written by nodo-4: message 5183 (Send message
+  mentioning Marc, notification 292) and note 5184 over the API; from the web chatter message 5187
+  (mentions Marc, pinned, 🙏 reaction 4 by Mitchell) and note 5188 "Perf check note from nodo-4";
+  note 5206 and message 5207 posted and deleted by nodo-4 to test delete (Odoo shows "This message
+  has been removed"; 5207 left inbox notification 300 to Marc)
+- chunk 03 mark-as-read study (2026-11-28 13:12-13:16): res_users 2 notification preference
+  email → inbox → email (back as it was); mail_notification 272 (message 5029 on to-do 140) read
+  by opening it, now `is_read true` (was unread; can't be set back in the UI as Mitchell);
+  message 5194 "Analyst3: self-mention @Mitchell Admin" (note on to-do 195, no notification)
+- chunk 03 UX review: to-do 202 "UX5: chatter" (Odoo) and copy 203 (ours) created and deleted ✓
+- chunk 03 inbox-notification check (2026-11-28 13:47-13:49): res_users 5 (Marc) preference
+  email → inbox → email (back); Marc follower 650 on to-do 195 added and removed; message 5208
+  "Analyst3: inbox check for Marc" (Send message on 195) with notifications 301 (Marc, inbox)
+  and 302 (Monica, email, failed) and mail_mail 277. NOTE: the browser's tab 1 (nodo-4) was
+  navigated to an Odoo page by mistake (users/5) and could not be set back (permission refused);
+  the coordinator should reopen nodo-4 there
+- chunk 04 analyst round 1 (2026-11-28 16:35-16:43), all through Odoo's UI as Mitchell:
+  project.task 205 "Analyst4: wizard to-do" (Add a To-Do wizard; admin, Inbox, deadline Dec 2
+  00:00; user_rel 193, follower 656 me, message 5214 Task Created); mail_activity 97 (wizard's
+  To-Do, deleted via Edit → Delete), 98 (Call "Analyst4: call the plumber" for Marc, edited to me
+  / Nov 27, done with feedback), 99 ("Analyst4: next step", done), 100 ("Analyst4: email Marc
+  done at once", done at once, mine), 101 ("Analyst4: Marc's to-do done by me", Marc's, done at
+  once); 98-101 stay archived (active false). Marc follows 205 (follower 657, subtype 1).
+  Messages 5215 (assigned-to-you notice to Marc), 5216-5219 (done messages); mail_notification
+  306 and mail_mail 280 (Odoo's failed email to Marc). No settings changed. Multi-line note
+  check 17:13: mail_activity 105 "Analyst4: three-line note" (mine, To-Do, done), message 5222. Screenshots in
+  agents/chunks/04-activities/shots/ (git-ignored)
+- chunk 04 layers 1-3: on to-do 140, activity 102 (Call for Marc, due 2026-11-29; notice message
+  5220, inbox notification 307) and activity 103 (done with feedback; message 5221) by nodo-4;
+  throwaway activity 104 created and deleted. Checked in Odoo ✓
+- chunk 04 web: to-do 206 "nodo-4: Add a To-Do check" via Add a To-Do (activity 106, message 5223,
+  follower 658); analyst's activity 105 + message 5222 (multi-line note check)
+- chunk 04 UX review: to-do 207 "UX7: activities", "UX7: odoo wizard" (Odoo) and "UX7: ours wizard"
+  (ours) created and deleted with their activities ✓
+- chunk 05 analyst round 1 (2026-11-28 18:05-18:11), through Odoo's UI as Mitchell:
+  project.task 210 "Analyst5: shared from This Week" (quick add in This Week with @Marc; then
+  Mitchell removed himself on the form, still follows; then as follower set priority 1): rel
+  (210, 5, 12), followers 663 (Marc) and 664 (me), messages 5238/5240 (two assign notices),
+  5239 Task Created, 5241 Assignees tracking, 5242 priority tracking; mail_notification for
+  5238/5240 (Marc, email). project.task 211 "Analyst5: multi-edit one" and 212 "Analyst5:
+  multi-edit two" (quick add, Inbox; then list multi-edit added Marc to both): rel rows in
+  Mitchell 5 and Marc 12, followers 665-668, messages 5243-5248, mail_notification 314/315
+  (plus Odoo's failed mail_mail rows). res_users 2 notification preference email → inbox → email
+  (back, checked). The list's Assignees optional column was switched on in Odoo (a browser
+  setting, left on). tests/fixtures/chatter.json: to-do 196, todo_user 703, follower 651 added
+  for sharing.yaml (chatter.yaml and chatter_inbox.yaml still green)
+- chunk 05 implementer (2026-11-28), by nodo-4: to-do 213 "nodo-4 access: Marc follows only"
+  (create_todo as Mitchell with Marc, then multi_edit removed Marc; KEEP: tests/access use it):
+  followers 669 (Marc) and 670, messages 5249 Task Created, 5250 notice to Marc, 5251 tracking,
+  5252 note by Marc as a follower (web). To-do 214 "nodo-4 sharing: new for Marc" (Mitchell +
+  Marc; Marc's notice 5254 read by opening it; Marc removed Mitchell from the list cell, 5255,
+  then added him back, notice 5256 / notification 318, unread: Mitchell's board shows "New ·
+  shared by Marc Demo" on it). Fixtures: board.json and form.json got is_regular per person;
+  chatter.json got todo_detail rows 195, 95, 196
+- chunk 05: to-dos 213 (Marc follows only; used by access tests, keep) and 214 (shared by Marc,
+  opened by the reviewer) by nodo-4; UX8 to-dos created and deleted in both apps ✓. Odoo's list
+  view has its optional Assignees column switched on (by the analyst)
+- side rows: mail_message 5015-5025, mail_followers 556-560, mail_notification 268-271, mail_mail 259-262 (failed sends, no SMTP)
+
+## Decisions
+- 2026-11-28, the user: the project lives in the public repo github.com/romaninsh/nodo-4. One
+  initial commit (parts 1–5, CI, tools adapted from nodo-vg), then **every change by pull request**
+  (README "Changes come in as pull requests"): one per chunk or fix, written for users (nodo-vg's
+  style), `summary` the one required check. The ruleset comes from vantage-terraform (module
+  `nodo_4`), applied by the user. This replaces the earlier "commit only at the end" note below.
+- Binding (2026-11-28, the user): **leave anything to do with files out of nodo-4 for now**:
+  adding, opening or downloading files, Document-activity uploads, and cover images from
+  attachments (chunk 10's cover part). Mark those features `postponed` in every chunk's
+  features.md and carry on. The chatter's existing files list and Remove (chunk 03) stay.
+- Binding for every chunk (2026-11-28, the user): **forms save explicitly**, never autosave.
+  A Save button (Alt+S / Ctrl+S) and Discard. Closing with unsaved changes asks "Save / Discard /
+  Keep editing". One-click actions on the board and list stay immediate. Applies to the to-do
+  panel (chunk 02, reworked) and every later form or dialog (followers, activities, columns, tags).
+- Binding for every chunk (2026-11-28): nodo-4 never loses HTML Odoo wrote. The editor keeps all
+  elements and attributes, and a description that doesn't round-trip unchanged opens read-only.
+  save_todo refuses a change that drops all checklist/style markup. The server guard stays at
+  that minimum by choice; the client round-trip check is the main protection.
+- Binding for every chunk (2026-11-28): any action that changes a to-do's tags or assignees
+  also writes the to-do row (`write_uid`, `write_date`), as Odoo does. `todo` listens only to
+  `project_task` and `project_tags` for live updates, so a change that skips the row won't show live.
+- Binding for every chunk (2026-11-28): nodo-4 never writes Odoo project tasks. Hooks on todo,
+  todo_user and todo_tag refuse it, and tests/scenarios/project_tasks.yaml proves it. Every new
+  action that reads "the column" or "the cards" filters to to-dos (`project_id IS NULL`).
+- Standing rule (2026-11-28, the user): **anything to do with files is postponed for now**:
+  adding (upload), opening, downloading, previews, zip, Document uploads on activities, and
+  cover images from attachments. Those features are `postponed` with this reason (chunks 03,
+  04, 10). Already-built file lists and Remove stay.
+- 2026-11-28: chunk order 01 to 10 as in `chunks.md`; all 10 in scope ("every detail").
+- 2026-11-28: everything on the "Around the request" list stays out.
+- 2026-11-28: our improvements, accepted (features marked "ours" in the chunks they touch):
+  live updates (NOTIFY, no reload); phone layout (one column at a time, swipe, big targets);
+  keyboard-first (N new, arrows, Enter open, D done, / search). Declined for now: accessible
+  colour rework. The complaints above point at the quick add (fewest clicks) and phone speed.

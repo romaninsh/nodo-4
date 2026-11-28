@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Activity view cells
+body:
+  - kind: grid
+    name: activity_cells
+    observe: activity_cell
+    params:
+      columns: [task_id, activity_type_id, state, count_overdue, count_today, count_planned, reporting_date, summaries, user_ids, activity_ids]

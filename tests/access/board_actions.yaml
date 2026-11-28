@@ -1,0 +1,76 @@
+# The board's row actions are offered on a person's own to-dos. On someone else's to-do the
+# row isn't even readable (tests/access/todo.yaml), and over the API every action on it
+# answers "no record" (tests/api/cross_user.mjs). Each body also checks "I am an assignee".
+# 67 is Mitchell's alone, 69 Marc's alone.
+app: todo
+table: todo
+cases:
+  - name: Marc is offered the actions on his own to-do
+    as: users.demo
+    record: { id: 69 }
+    action: archive
+    expect: offered
+
+  - name: Marc is offered delete on his own to-do
+    as: users.demo
+    record: { id: 69 }
+    action: delete_todo
+    expect: offered
+
+  - name: Mitchell is offered duplicate on his own to-do
+    as: users.admin
+    record: { id: 67 }
+    action: duplicate
+    expect: offered
+
+  # chunk 02, the form. On someone else's to-do the row isn't readable (todo.yaml) and over
+  # the API save_todo, description_version and create_todo are refused (tests/api/cross_user.mjs);
+  # each body checks "I am an assignee" and the column's owner (tests/scenarios/form.yaml).
+  - name: Mitchell is offered the form's save on his own to-do
+    as: users.admin
+    record: { id: 67 }
+    action: save_todo
+    expect: offered
+
+  - name: Marc is offered the form's save on his own to-do
+    as: users.demo
+    record: { id: 69 }
+    action: save_todo
+    expect: offered
+
+  - name: Mitchell is offered the version history on his own to-do
+    as: users.admin
+    record: { id: 67 }
+    action: description_version
+    expect: offered
+
+  - name: Nobody deletes a to-do directly, even their own
+    as: users.demo
+    record: { id: 69 }
+    delete: true
+    expect: refused
+
+  - name: Nobody archives a to-do directly
+    as: users.demo
+    record: { id: 69 }
+    patch: { active: false }
+    expect: refused
+
+  - name: Activities are not changed directly
+    table: activity
+    as: users.admin
+    record: { id: 30 }
+    patch: { summary: probe }
+    expect: refused
+
+  - name: Mitchell reads the activity on his own to-do
+    table: activity
+    as: users.admin
+    record: { id: 30 }
+    read: { visible: true }
+
+  - name: Marc can't read the activity on Mitchell's to-do
+    table: activity
+    as: users.demo
+    record: { id: 30 }
+    read: { visible: false }

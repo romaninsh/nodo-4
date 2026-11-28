@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# How Odoo renders a deadline in a tracking message, in a time zone:
+# "Dec 5, 2026, 9:00 AM (GMT+00:00)". Rhai has no time zones, so Postgres renders it.
+# Args: ts (UTC, "YYYY-MM-DD HH:MM:SS"), tz (IANA name). One row, id 1.
+datasource: odoo
+title: Deadline label
+columns:
+  - { name: id, type: int, flags: [id] }
+  - { name: label, type: string, flags: [title] }
+postgres:
+  rhai: |
+    let ts = if args.ts == () { "" } else { args.ts };
+    let tz = if args.tz == () || args.tz == "" { "UTC" } else { args.tz };
+    sql::select()
+        .expression(sql::expr("1").alias("id"))
+        .expression(sql::expr(
+          "to_char(({}::timestamp AT TIME ZONE 'UTC') AT TIME ZONE {}, 'Mon FMDD, YYYY, FMHH12:MI AM') || ' (GMT' || (SELECT CASE WHEN s < 0 THEN '-' ELSE '+' END || lpad((abs(s) / 3600)::text, 2, '0') || ':' || lpad(((abs(s) % 3600) / 60)::text, 2, '0') FROM (SELECT extract(epoch FROM (({}::timestamp AT TIME ZONE 'UTC') AT TIME ZONE {}) - {}::timestamp)::int AS s) o) || ')'",
+          [ts, tz, ts, tz, ts]).alias("label"))

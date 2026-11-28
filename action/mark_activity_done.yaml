@@ -1,0 +1,77 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Mark an activity done (Done / Done & schedule next): the done message on the to-do (subtype
+# Activities), inbox notifications for followers of that subtype, then the activity archived
+# as Odoo 20 keeps it: active false, date_done today (UTC), feedback. With `schedule_next`
+# the answer carries the next activity's defaults for the dialog; nothing more is written.
+# The to-do row is not written. Spec: agents/chunks/04-activities/notes/mark-done.md.
+# atomic: the message, its notifications and the archived activity land together.
+kind: script
+label: Mark done
+table: todo
+atomic: true
+params:
+  activity_id: { type: int, required: false }
+  feedback: { type: string, required: false }
+  schedule_next: { type: bool, required: false }
+body: |
+  import "odoo_mail" as m;
+  import "board" as b;
+  let me = session.uid;
+  if me == () { fail("Sign in first"); }
+  let tid = parse_int(`${row.id}`);
+  if table("todo_user").where("task_id", tid).where("user_id", me).count() == 0 { fail("You are not on this to-do"); }
+  let t = table("todo").get(tid);
+  if t == () { fail("You are not on this to-do"); }
+  if t.project_id != () || t.parent_id != () { fail("Only to-dos can be changed here, not project tasks"); }
+  let author = table("person").get(me);
+  let at = now();
+
+  let a = if args.activity_id == () { () } else { table("activity").get(args.activity_id) };
+  if a == () || a.res_model != "project.task" || `${a.res_id}` != `${tid}` { fail("That activity is not on this to-do"); }
+  if a.active == false { fail("This activity is already done"); }
+  let aid = parse_int(`${a.id}`);
+  let ty = if a.activity_type_id == () { () } else { table("activity_type").get(a.activity_type_id) };
+
+  // "(originally assigned to …)" when it was someone else's.
+  let originally = ();
+  if a.user_id != () && parse_int(`${a.user_id}`) != me {
+    let p = table("person").get(a.user_id);
+    originally = if p == () { `User ${a.user_id}` } else { b::person_name(p) };
+  }
+  let parent = b::post_parent(table("message").where("model", "project.task").where("res_id", tid).list());
+  let mid = table("message").insert(m::activity_done(tid, a, if ty == () { () } else { ty.icon }, args.feedback, originally, author, parent, at));
+  // Followers of "Activities" who are internal users, minus me; inbox only.
+  for f in table("follower").where("res_model", "project.task").where("res_id", tid).list() {
+    let pid = parse_int(`${f.partner_id}`);
+    if pid == author.partner_id { continue; }
+    if table("follower_subtype").where("mail_followers_id", f.id).where("mail_message_subtype_id", 3).count() == 0 { continue; }
+    let u = table("person").where("partner_id", pid).first();
+    if u == () || u.share == true || u.active != true { continue; }
+    table("notification").insert(m::inbox_notification(mid, #{ partner_id: pid }, author));
+  }
+  let fb = if args.feedback == () { "" } else { `${args.feedback}` };
+  let fb_check = fb;
+  fb_check.trim();
+  table("activity").patch(aid, #{ active: false, date_done: date(at.format("%Y-%m-%d")), feedback: if fb_check == "" { () } else { fb } });
+
+  let out = #{ id: aid, message_id: mid };
+  if args.schedule_next == true {
+    let types = table("activity_type").list();
+    let next = ();
+    if ty != () && ty.suggested_next_type_id != () {
+      let s = table("activity_type").get(ty.suggested_next_type_id);
+      if b::offered_type(s) { next = s; }
+    }
+    if next == () { next = b::default_type(types); }
+    if next != () {
+      let today = today();
+      let tz = author["partner.tz"];
+      if tz != () && tz != "" && tz != "UTC" {
+        let r = table("local_today", #{ tz: tz }).first();
+        if r != () { today = date(r.day); }
+      }
+      let d = b::activity_defaults(next, a.date_deadline, today);
+      out.next = #{ activity_type_id: parse_int(`${next.id}`), summary: d.summary, date_deadline: d.date_deadline, user_id: me };
+    }
+  }
+  out

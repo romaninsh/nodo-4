@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# project_tags_project_task_rel: tag links of a task (no id column; id from the pair).
+datasource: odoo
+table: project_tags_project_task_rel
+title: Tag link
+deny: { actions: [delete_all] }
+columns:
+  - { name: id, type: string, flags: [id], expr: 'sql::concat([sql::ident("project_task_id"), ":", sql::ident("project_tags_id")])' }
+  - { name: project_task_id, type: int, label: To-do, references: todo }
+  - { name: project_tags_id, type: int, label: Tag, references: tag }
+  - { name: tag_name, type: string, label: Tag name, expr: 'table.ref("tag").field("label")' }
+hook:
+  # The same link table holds project tasks' tags: this key writes to-do rows only.
+  validate: |
+    let t = table("todo").get(record.project_task_id);
+    if t != () && (t.project_id != () || t.parent_id != ()) { throw "Only to-dos can be changed here, not project tasks"; }
+  before_delete: |
+    let t = table("todo").get(row.project_task_id);
+    if t != () && (t.project_id != () || t.parent_id != ()) { throw "Only to-dos can be changed here, not project tasks"; }

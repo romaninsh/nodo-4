@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# res_partner: a user's display name and time zone live here.
+datasource: odoo
+table: res_partner
+title: Partner
+deny: { actions: [delete, delete_all] }
+columns:
+  - { name: id, type: int, flags: [id, auto] }
+  - { name: name, type: string, flags: [title, searchable] }
+  - { name: email, type: string, flags: [searchable] }
+  - { name: tz, type: string, label: Time zone }
+  - { name: active, type: bool }

@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wireframe: card activity popover (chunk 04)</title>
+<!-- Spec: notes/schedule-edit-cancel.md ("card's activity icon"). Grey wireframe. -->
+<style>
+  body { font-family: sans-serif; font-size: 14px; margin: 0; background: #f4f4f4; }
+  h2 { margin: 24px 12px 4px; font-size: 16px; }
+  .anno { font-size: 12px; color: #555; font-style: italic; margin: 2px 12px 8px; max-width: 900px; }
+  .row-of { display: flex; gap: 24px; align-items: flex-start; margin: 0 12px; flex-wrap: wrap; }
+  .card { width: 290px; border: 1px solid #000; background: #fff; padding: 8px 10px; }
+  .card .t { font-weight: bold; }
+  .today { color: #8a6500; font-weight: bold; font-size: 13px; }
+  .tag { border: 1px solid #000; border-radius: 10px; padding: 0 8px; font-size: 12px; }
+  .icon { border: 1px solid #000; padding: 0 4px; background: #f3dc9b; }
+  .pop { width: 340px; border: 2px solid #000; background: #fff; }
+  .sh { display: flex; padding: 6px 10px; background: #eee; border-bottom: 1px solid #000; font-weight: bold; }
+  .sh.over { color: #900; } .sh.tod { color: #8a6500; } .sh.plan { color: #176b1a; }
+  .cnt { margin-left: auto; border: 1px solid #000; border-radius: 9px; padding: 0 6px; font-size: 12px; color: #000; }
+  .it { padding: 8px 10px; border-bottom: 1px solid #ddd; }
+  .it .l1 { display: flex; gap: 10px; }
+  .it .l1 b { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .who { font-size: 12px; color: #444; margin-top: 3px; }
+  .foot { padding: 8px 10px; }
+  .btn { border: 1px solid #000; padding: 3px 10px; display: inline-block; }
+  .btn.primary { background: #bbb; font-weight: bold; }
+  .ph { color: #999; }
+  .ta { border: 1px solid #666; min-height: 44px; padding: 6px; margin: 6px 0; }
+  .err { border: 1px solid #900; color: #900; padding: 6px 8px; margin: 8px 10px; font-size: 13px; }
+  .skel { background: #ddd; height: 12px; margin: 8px 10px; }
+  .phone { width: 390px; border: 2px solid #000; background: #fff; }
+</style>
+</head>
+<body>
+
+<h2>1. Click the activity icon on a card (board, computer)</h2>
+<p class="anno">Card "Review and reply to emails" in Today: the envelope icon (type Email) is amber (today).
+The popover opens under the icon: one section per state with a count, items sorted by due date. Item: summary
+(else type name), ✓ mark done (inline feedback, below), ✎ edit (dialog), ✕ cancel (immediate, Undo toast); the
+assignee. No envelope/compose button (Q-A3). Esc or a click outside closes.</p>
+<div class="row-of">
+  <div>
+    <div class="card"><div class="t">Review and reply to emails</div><div class="today">Today</div><span class="tag">Office</span>
+      <div style="margin-top:6px">☆☆☆ <span class="icon">✉</span></div></div>
+    <div class="pop" style="margin-top:4px">
+      <div class="sh tod">Today <span class="cnt">1</span></div>
+      <div class="it"><div class="l1"><b>Review Mark as Important Emails First</b><span>✓</span><span>✎</span><span>✕</span></div>
+        <div class="who">[MA] Mitchell Admin · Email</div></div>
+      <div class="foot"><span class="btn">+ Schedule an activity</span></div>
+    </div>
+  </div>
+  <div>
+    <p class="anno" style="margin-left:0">Several states (to-do 205)</p>
+    <div class="pop">
+      <div class="sh over">Overdue <span class="cnt">1</span></div>
+      <div class="it"><div class="l1"><b>Analyst4: call the plumber</b><span>✓</span><span>✎</span><span>✕</span></div><div class="who">[MA] Mitchell Admin · Call · 1 day overdue</div></div>
+      <div class="sh tod">Today <span class="cnt">1</span></div>
+      <div class="it"><div class="l1"><b>Analyst4: for Marc</b><span>✓</span><span>✎</span><span>✕</span></div><div class="who">[MD] Marc Demo · To-Do</div></div>
+      <div class="sh plan">Planned <span class="cnt">1</span></div>
+      <div class="it"><div class="l1"><b>Analyst4: next step</b><span>✓</span><span>✎</span><span>✕</span></div><div class="who">[MA] Mitchell Admin · To-Do · Due in 4 days</div></div>
+      <div class="foot"><span class="btn">+ Schedule an activity</span></div>
+    </div>
+  </div>
+</div>
+
+<h2>2. ✓ on an item: inline Mark Done</h2>
+<div class="row-of">
+  <div class="pop">
+    <div class="sh tod">Today <span class="cnt">1</span></div>
+    <div class="it"><div class="l1"><b>Review Mark as Important Emails First</b></div>
+      <div class="ta ph">Write Feedback</div>
+      <span class="btn primary">Done</span> <span class="btn">Done &amp; schedule next</span> <span class="btn">Discard</span></div>
+  </div>
+</div>
+
+<h2>3. States</h2>
+<div class="row-of">
+  <div class="pop">
+    <p class="anno" style="margin:8px 10px">No activity (clock icon, grey)</p>
+    <div class="it ph">Schedule activities to help you get things done.</div>
+    <div class="foot"><span class="btn primary">+ Schedule an activity</span></div>
+  </div>
+  <div class="pop">
+    <p class="anno" style="margin:8px 10px">Loading</p>
+    <div class="skel" style="width:60%"></div><div class="skel" style="width:85%"></div>
+  </div>
+  <div class="pop">
+    <div class="sh tod">Today <span class="cnt">1</span></div>
+    <div class="err">This activity is already done.</div>
+    <div class="it"><div class="l1"><b>Review Mark as Important Emails First</b></div></div>
+    <p class="anno" style="margin:4px 10px 8px">Refused action: message inside the popover; the list refreshes live.</p>
+  </div>
+</div>
+
+<h2>4. Phone: bottom sheet</h2>
+<p class="anno">Tapping the card's icon opens a bottom sheet with the same sections; actions are buttons.</p>
+<div class="row-of">
+  <div class="phone">
+    <div style="text-align:center;padding:6px">▬▬</div>
+    <div style="padding:0 12px 6px;font-weight:bold">Review and reply to emails</div>
+    <div class="sh tod">Today <span class="cnt">1</span></div>
+    <div class="it"><b>Review Mark as Important Emails First</b><div class="who">[MA] Mitchell Admin · Email</div>
+      <div style="display:flex;gap:6px;margin-top:8px"><span class="btn">✓ Done</span><span class="btn">✎ Edit</span><span class="btn">✕ Cancel</span></div></div>
+    <div class="foot"><span class="btn primary" style="display:block;text-align:center">+ Schedule an activity</span></div>
+  </div>
+</div>
+
+</body>
+</html>

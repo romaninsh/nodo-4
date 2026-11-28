@@ -1,0 +1,51 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Undo of cancel_activity (Q-A6): the deleted row back with its own id and values
+# (create_uid / create_date kept, write_* now). No notice and no follower change: the cancel
+# removed neither. The assignee must still be on the to-do (the activity table's hook).
+# Spec: agents/chunks/04-activities/notes/schedule-edit-cancel.md.
+kind: script
+label: Undo cancel
+table: todo
+atomic: true
+params:
+  # The `restore` map cancel_activity returned.
+  activity: { type: object, required: false }
+body: |
+  import "board" as b;
+  let me = session.uid;
+  if me == () { fail("Sign in first"); }
+  let tid = parse_int(`${row.id}`);
+  if table("todo_user").where("task_id", tid).where("user_id", me).count() == 0 { fail("You are not on this to-do"); }
+  let t = table("todo").get(tid);
+  if t == () { fail("You are not on this to-do"); }
+  if t.project_id != () || t.parent_id != () { fail("Only to-dos can be changed here, not project tasks"); }
+
+  let a = args.activity;
+  if a == () || a.id == () || a.res_id == () || parse_int(`${a.res_id}`) != tid { fail("That activity is not on this to-do"); }
+  let aid = parse_int(`${a.id}`);
+  if table("activity").get(aid) != () { fail("That activity is already there"); }
+  if a.date_deadline == () || a.date_deadline == "" { fail("Pick a due date"); }
+  if b::valid_day(a.date_deadline) == () { fail(b::date_range_message()); }
+  if a.activity_type_id == () || table("activity_type").get(a.activity_type_id) == () { fail("Pick an activity type for to-dos"); }
+
+  let rec = #{
+    id: aid,
+    res_model: "project.task",
+    res_model_id: 2146,
+    res_id: tid,
+    res_name: if a.res_name == () { t.name } else { `${a.res_name}` },
+    activity_type_id: parse_int(`${a.activity_type_id}`),
+    date_deadline: date(a.date_deadline),
+    active: true,
+  };
+  for k in ["summary", "note", "user_tz", "technical_usage", "phone"] {
+    if a[k] != () { rec[k] = `${a[k]}`; }
+  }
+  if a.user_id != () { rec.user_id = parse_int(`${a.user_id}`); }
+  if a.automated != () { rec.automated = a.automated == true; }
+  if a.create_uid != () { rec.create_uid = parse_int(`${a.create_uid}`); }
+  if a.create_date != () { rec.create_date = date(a.create_date); }
+  rec.write_uid = me;
+  rec.write_date = now();
+  table("activity").insert(rec);
+  #{ id: aid }

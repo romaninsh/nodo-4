@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Web sessions
+body:
+  - kind: binder
+    name: sessions
+    observe: session
+    params:
+      columns: [name, uid, expires_at]

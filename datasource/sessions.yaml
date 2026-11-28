@@ -1,0 +1,4 @@
+# yaml-language-server: $schema=./datasource-schema-1.json
+description: Our own SQLite file for web sign-in sessions (built by ingress.sh). Nothing of it lives in Odoo's database.
+type: sqlite
+url: sqlite:data/sessions.db

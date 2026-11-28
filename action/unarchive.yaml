@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Unarchive: `active` true and the audit columns; the card comes back in the same columns.
+# Spec: agents/chunks/01-board/notes/archive-duplicate-delete.md.
+kind: script
+label: Unarchive
+table: todo
+atomic: true
+params:
+  # Only when another body calls it with a to-do's row map instead of a record.
+  id: { type: int, required: false }
+body: |
+  let me = session.uid;
+  let tid = parse_int(if is_def_var("row") { `${row.id}` } else { `${args.id}` });
+  // The row rules are lifted in this action: only an assignee may unarchive.
+  if table("todo_user").where("task_id", tid).where("user_id", me).count() == 0 { fail("You are not on this to-do"); }
+  table("todo").patch(tid, #{ active: true });
+  #{ active: true }

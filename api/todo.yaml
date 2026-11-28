@@ -1,0 +1,171 @@
+# yaml-language-server: $schema=./api-schema-1.json
+title: To-do
+entities:
+  - name: todos
+    observe: todo
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [name, priority, state, active, sequence, date_deadline, date_last_stage_update, tag_ids, tag_names, assignee_ids, board_rank]
+      filter: [state, active, name, tag_names, date_deadline, date_last_stage_update, priority]
+      default_sort: board_rank
+      row_actions: [toggle_done, move_card, set_priority, rename, set_deadline, archive, unarchive, duplicate, delete_todo, save_todo, description_version,
+        edit_message, delete_message, pin_message, unpin_message,
+        follow, add_followers, remove_follower, set_follower_subtypes, delete_attachment,
+        schedule_activity, edit_activity, cancel_activity, restore_activity, mark_activity_done]
+    api: { sortable: [board_rank, state, priority, date_deadline, sequence, name] }
+  # The form's own read: one to-do's description and its versions, by id only (the board's
+  # `todos` collection doesn't carry descriptions). Writes go through todos.save_todo.
+  - name: todo_detail
+    observe: todo_detail
+    deny: { actions: [insert, update, delete] }
+    # Chunk 05 (Q-S1): a follower who isn't an assignee opens the to-do here by its link,
+    # read-only, and may post, react, bookmark, mark read and unfollow (Odoo's
+    # _mail_post_access = 'read'). Those six run on this record for everyone (assignees
+    # too); every other action stays on `todos` (assignees only).
+    params:
+      columns: [name, description, revisions, create_date, priority, state, active, date_deadline, tag_ids, tag_names, assignee_ids]
+      row_actions: [post_message, react, toggle_bookmark, mark_read, mark_unread, unfollow]
+    api: { list: false }
+  - name: my_assignments
+    observe: todo_user
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [task_id, user_id, stage_id]
+      filter: [user_id, task_id, stage_id]
+  - name: stages
+    observe: personal_stage
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [label, sequence, fold]
+      default_sort: sequence
+    api: { load: instant, sortable: [sequence, label] }
+  - name: activities
+    observe: todo_activity
+    params:
+      columns: [activity_state, next_icon, next_title]
+  # Chunk 04, activities (agents/chunks/04-activities/notes/*.md), read-only; every write is a
+  # `todos` row action above or the top-level create_todo_from_anywhere.
+  - name: activity_types
+    observe: activity_type
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [label, summary_label, sequence, active, delay_count, delay_unit, delay_from, icon, category, res_model, suggested_next_type_id, default_user_id, default_note_label, decoration_type]
+      filter: [active, res_model, category]
+      default_sort: sequence
+    api: { load: instant, sortable: [sequence] }
+  - name: todo_activities
+    observe: activity
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [res_id, activity_type_id, activity_type.label, activity_type.icon, summary, note, date_deadline, user_id, user_tz, create_uid, create_date, active]
+      filter: [res_id, active, user_id]
+      default_sort: date_deadline
+    api: { sortable: [date_deadline, id] }
+  - name: activity_cells
+    observe: activity_cell
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [task_id, activity_type_id, state, count_overdue, count_today, count_planned, reporting_date, summaries, user_ids, activity_ids]
+      filter: [task_id, activity_type_id]
+  - name: my_activities
+    observe: my_todo_activity
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [state, deadline, summary]
+      filter: [state]
+  - name: tags
+    observe: tag
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [label, color]
+      default_sort: label
+    # Not `instant`: the page opens one collection per table (sorted), shared by every
+    # component; `instant` added a second, unsorted pipeline for the same rows.
+  - name: people
+    observe: person
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [login, partner_id, partner.name, active, share, is_regular]
+      filter: [active, share, is_regular]
+      default_sort: login
+  # My inbox notifications on the chatter's messages ("Mark as Read").
+  - name: notices
+    observe: notification
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [mail_message_id, res_partner_id, is_read, notification_type]
+      filter: [mail_message_id, res_partner_id, is_read, notification_type]
+  # Chunk 05 (Q-S2 A): my unread assignment notices, for "New · shared by <name>" on cards and
+  # list rows; the panel marks one read with todo_detail.mark_read when it opens.
+  - name: shared_notices
+    observe: shared_notice
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [task_id, mail_message_id, shared_by, unread]
+      filter: [unread, task_id]
+  # The chatter (chunk 03), read-only; every write is a `todos` row action above.
+  # Spec: agents/chunks/03-chatter/notes/message-list.md.
+  - name: messages
+    observe: message
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [res_id, message_type, subtype_id, subtype_label, author_id, author_name, body, date, is_internal, pinned_at, edited, attachment_ids, parent_id]
+      filter: [res_id, message_type, subtype_id, pinned_at]
+      default_sort: { column: date, direction: desc }
+  # The web's message list: the same rows without follower and assignment notices.
+  - name: chatter
+    observe: chatter_message
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [res_id, message_type, subtype_id, subtype_label, author_id, author_name, body, date, is_internal, pinned_at, edited, attachment_ids, parent_id]
+      filter: [res_id, message_type, subtype_id, pinned_at, body]
+      default_sort: { column: date, direction: desc }
+    api: { sortable: [date, id, pinned_at] }
+  - name: subtypes
+    observe: subtype
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [label, description, res_model, internal, default, hidden, sequence]
+      default_sort: sequence
+    api: { load: instant }
+  - name: followers
+    observe: follower
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [res_id, partner_id, partner.name]
+      filter: [res_id]
+  - name: follower_subtypes
+    observe: follower_subtype
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [mail_followers_id, mail_message_subtype_id]
+      filter: [mail_followers_id]
+  - name: files
+    observe: attachment
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [name, res_id, mimetype, file_size, create_uid, create_date]
+      filter: [res_id]
+  - name: message_files
+    observe: message_attachment
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [message_id, attachment_id]
+      filter: [message_id, attachment_id]
+  - name: reactions
+    observe: reaction
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [message_id, partner_id, content]
+      filter: [message_id]
+  - name: my_bookmarks
+    observe: bookmark
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [mail_message_id, res_partner_id]
+      filter: [mail_message_id]
+actions: [sign_in, sign_out, quick_add, multi_edit, ensure_my_columns, create_todo, create_todo_from_anywhere]
+auth:
+  local:
+    session:
+      sign_in: [sign_in]

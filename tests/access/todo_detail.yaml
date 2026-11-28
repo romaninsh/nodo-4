@@ -1,0 +1,90 @@
+# The form's detail read (description and versions): the same rule as `todo`, and no writes.
+# 67 is Mitchell's alone, 69 is Marc's alone, 73 is shared.
+app: todo
+table: todo_detail
+cases:
+  - name: Mitchell reads his own to-do's description
+    as: users.admin
+    record: { id: 67 }
+    read: { visible: true }
+
+  - name: Marc can't read Mitchell's to-do's description
+    as: users.demo
+    record: { id: 67 }
+    read: { visible: false }
+
+  - name: Mitchell can't read Marc's to-do's description
+    as: users.admin
+    record: { id: 69 }
+    read: { visible: false }
+
+  - name: Both read the shared to-do's description
+    as: users.*
+    record: { id: 73 }
+    read: { visible: true }
+
+  - name: Project tasks' descriptions never show
+    as: users.admin
+    list: { count: 0, where: { project_id: 1 } }
+
+  # Descriptions change only through todos.save_todo (sanitised, versioned).
+  - name: Mitchell can't write his own description directly
+    as: users.admin
+    record: { id: 67 }
+    patch: { description: "<p>probe</p>" }
+    expect: refused
+
+  # todo_text: the same text, for the form's actions only.
+  - name: Mitchell can't write his own description through todo_text directly
+    table: todo_text
+    as: users.admin
+    record: { id: 67 }
+    patch: { description: "<p>probe</p>" }
+    expect: refused
+
+  - name: Marc can't read Mitchell's description through todo_text
+    table: todo_text
+    as: users.demo
+    record: { id: 67 }
+    read: { visible: false }
+
+  # Chunk 05 (Q-S1 A): to-do 213 "nodo-4 access: Marc follows only" is Mitchell's; Marc was
+  # removed from it and still follows it (follower 669). He reads it by its link, read-only.
+  - name: Marc, a follower only, reads the to-do by its link
+    as: users.demo
+    record: { id: 213 }
+    read: { visible: true }
+
+  - name: Marc, a follower only, can't change it directly
+    as: users.demo
+    record: { id: 213 }
+    patch: { name: "Follower probe" }
+    expect: refused
+
+  - name: Marc, a follower only, can't read its description through todo_text
+    table: todo_text
+    as: users.demo
+    record: { id: 213 }
+    read: { visible: false }
+
+  - name: Marc, a follower only, is offered Send message on the to-do
+    as: users.demo
+    record: { id: 213 }
+    action: post_message
+    expect: offered
+
+  - name: Marc, a follower only, is offered Unfollow on the to-do
+    as: users.demo
+    record: { id: 213 }
+    action: unfollow
+    expect: offered
+
+  - name: Project tasks Marc follows don't open as to-dos
+    as: users.demo
+    record: { id: 13 }
+    read: { visible: false }
+
+  - name: Nobody inserts through the detail
+    as: users.*
+    insert: { name: Cross-user probe }
+    expect: refused

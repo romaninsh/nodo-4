@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# mail_activity_type, read-only: To-Do, Email, Call, … with their defaults. name, summary and
+# default_note are translated jsonb; we read en_US. Offered on to-dos: active, res_model NULL or
+# 'project.task', by sequence, id (lib/board.rhai:offered_types).
+# Spec: agents/chunks/04-activities/notes/schedule-edit-cancel.md, "Our design".
+datasource: odoo
+table: mail_activity_type
+title: Activity type
+allow: { actions: [] }
+columns:
+  - { name: id, type: int, flags: [id] }
+  - { name: name, type: json, flags: [hidden] }
+  - { name: label, type: string, label: Name, flags: [title, searchable], nested_path: name.en_US }
+  - { name: summary, type: json, flags: [hidden] }
+  - { name: summary_label, type: string, label: Default summary, nested_path: summary.en_US }
+  - { name: sequence, type: int }
+  - { name: active, type: bool }
+  - { name: delay_count, type: int }
+  - { name: delay_unit, type: string, enum: [days, weeks, months] }
+  - { name: delay_from, type: string, enum: [current_date, previous_activity] }
+  - { name: icon, type: string }
+  - { name: category, type: string }
+  - { name: res_model, type: string, label: Model }
+  - { name: suggested_next_type_id, type: int, label: Suggested next }
+  - { name: default_user_id, type: int, label: Default assignee }
+  - { name: default_note, type: json, flags: [hidden] }
+  - { name: default_note_label, type: string, label: Default note, nested_path: default_note.en_US }
+  - { name: decoration_type, type: string }

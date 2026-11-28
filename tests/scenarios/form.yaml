@@ -1,0 +1,379 @@
+# To-do form (chunk 02): what save_todo, create_todo and description_version write, refuse or
+# compute on Odoo's tables. Specs: agents/chunks/02-form/notes/open-and-save.md,
+# assignees-and-tags.md, description.md, stage-bar.md.
+# Expected rows read from Odoo 20 on 2026-11-28 (to-do 176, messages 5111-5118). The fixture has
+# no time zone for Mitchell, so deadlines render in UTC (deadline_label is empty in tests).
+# Forms save explicitly (Q-F1, changed 2026-11-28): each `do` is ONE Save with every field
+# changed since the last one, so each writes at most one tracking message.
+# Ids of created rows come from the store: look rows up by result.id and fixed values. On the
+# first test_run adjust lookups, never the expected values.
+fixtures: form
+vars:
+  cable:     { record: todo, id: 68 }
+  errand:    { record: todo, id: 95 }
+  plumber:   { record: todo, id: 137 }
+  garden:    { record: todo, id: 150 }
+  # its description and versions (table todo_text: the board's `todo` rows don't carry them)
+  garden_text: { record: todo_text, id: 150 }
+  mine:      { vista: todo_user, where: { user_id: 2 } }
+  marcs:     { vista: todo_user, where: { user_id: 5 } }
+  followers: { vista: follower, where: { res_model: "project.task" } }
+  messages:  { vista: message, where: { model: "project.task" } }
+  notices:   { vista: notification, where: { author_id: 3 } }
+  stages:    { vista: personal_stage, where: { active: true } }
+
+scenarios:
+
+  # ---------------------------------------------------------------- one save, many fields
+  save-fields:
+    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-11-28T10:27:07Z
+    steps:
+      - step: Mitchell renames Call the plumber, adds Marc, tags Office and a new tag, and sets a deadline, then saves
+        do:
+          record: $plumber
+          action: save_todo
+          args:
+            name: "Call the plumber & roofer"
+            user_ids: [2, 5]
+            tag_ids: [15, 11]
+            new_tags: ["Repairs"]
+            date_deadline: "2026-12-04T10:00:00Z"
+        assert:
+          - plumber.name == "Call the plumber & roofer"
+          - plumber.date_deadline != ()
+          # it had an assignee already: date_assign untouched
+          - 'plumber.date_assign == date("2026-11-28T08:00:00Z")'
+          - plumber.write_uid == 2
+          # Marc joins in his first column (Inbox 12); my column unchanged
+          - 'marcs.where("task_id", 137).first().stage_id == 12'
+          - 'mine.where("task_id", 137).first().stage_id == 6'
+          # tags: Work kept, Office linked, Repairs created with a colour 1..11 and linked
+          - 'table("todo_tag").where("project_task_id", 137).count() == 3'
+          - 'table("tag").where("label", "Repairs").count() == 1'
+          - 'table("tag").where("label", "Repairs").first().color >= 1 && table("tag").where("label", "Repairs").first().color <= 11'
+          # Marc follows (subtype 1); I already did
+          - 'followers.where("res_id", 137).count() == 2'
+          - 'followers.where("res_id", 137).where("partner_id", 6).count() == 1'
+          # one notice to Marc with the new title, inbox only (Q1, Q2)
+          - 'messages.where("res_id", 137).where("message_type", "user_notification").count() == 1'
+          - 'messages.where("res_id", 137).where("message_type", "user_notification").first().subject == "You have been assigned to Call the plumber & roofer"'
+          - 'messages.where("res_id", 137).where("message_type", "user_notification").first().body.contains("the Task Call the plumber &amp; roofer.")'
+          - 'notices.where("res_partner_id", 6).first().notification_type == "inbox"'
+          # ONE tracking message: Title, Assignees, Deadline in that order; tags not tracked
+          - 'messages.where("res_id", 137).where("message_type", "tracking").count() == 1'
+          - 'messages.where("res_id", 137).where("message_type", "tracking").first().body == "<div>Call the plumber → <b>Call the plumber &amp; roofer</b> <i>(Title)</i><br>Mitchell Admin → <b>Mitchell Admin, Marc Demo</b> <i>(Assignees)</i><br>None → <b>Dec 4, 2026, 10:00 AM (GMT+00:00)</b> <i>(Deadline)</i>\n</div>"'
+          - 'messages.where("res_id", 137).where("message_type", "tracking").first().subtype_id == 2'
+          - 'messages.where("res_id", 137).where("message_type", "tracking").first().is_internal == true'
+          - 'messages.where("res_id", 137).where("message_type", "tracking").first().parent_id == ()'
+          - 'messages.where("res_id", 137).where("message_type", "tracking").first().record_company_id == ()'
+          - 'messages.where("res_id", 137).where("message_type", "tracking").first().email_add_signature == false'
+          # the notice is written before the tracking message (Odoo: 5112 then 5113)
+          - 'parse_int(messages.where("res_id", 137).where("message_type", "user_notification").first().id) < parse_int(messages.where("res_id", 137).where("message_type", "tracking").first().id)'
+        what_if: [empty-title, not-mine, no-assignee, assign-portal-user, new-tag-exists, new-assignee-without-columns, deadline-impossible-year]
+
+      - step: Mitchell stars it High, ticks it done and moves it to This Week, then saves
+        clock: +1m   # Odoo saved 26 s later; clocks move in minutes
+        do: { record: $plumber, action: save_todo, args: { priority: "2", done: true, stage_id: 7 } }
+        assert:
+          - plumber.priority == "2"
+          - plumber.state == "1_done"
+          - plumber.date_last_stage_update != ()
+          - 'mine.where("task_id", 137).first().stage_id == 7'
+          # the sequence is not touched by a stage change from the form
+          - plumber.sequence == 10
+          # one message, posted with the Done subtype because the state changed
+          - 'messages.where("res_id", 137).where("subtype_id", 35).count() == 1'
+          - 'messages.where("res_id", 137).where("subtype_id", 35).first().body == "<div>Low priority → <b>High priority</b> <i>(Priority)</i><br>In Progress → <b>Done</b> <i>(State)</i>\n</div>"'
+          - 'messages.where("res_id", 137).where("subtype_id", 35).first().message_type == "tracking"'
+          - 'messages.where("res_id", 137).where("subtype_id", 35).first().is_internal == ()'
+          - 'messages.where("res_id", 137).where("subtype_id", 35).first().record_company_id == 1'
+          - 'messages.where("res_id", 137).where("subtype_id", 35).first().email_add_signature == true'
+          - 'messages.where("res_id", 137).where("subtype_id", 35).first().message_id.contains("-openerp-137-project.task@")'
+          # parent: the newest message but assignment notices = the first save's tracking message
+          - 'messages.where("res_id", 137).where("subtype_id", 35).first().parent_id == parse_int(messages.where("res_id", 137).where("subtype_id", 2).where("message_type", "tracking").first().id)'
+        what_if: [nothing-changed]
+
+      - step: Mitchell removes Marc and the Work and Repairs tags, then saves
+        clock: +1m   # Odoo: 13 s later
+        # tag_ids is the full new set: only Office stays
+        do: { record: $plumber, action: save_todo, args: { user_ids: [2], tag_ids: [11] } }
+        assert:
+          - 'marcs.where("task_id", 137).count() == 0'
+          # Marc stays a follower
+          - 'followers.where("res_id", 137).where("partner_id", 6).count() == 1'
+          # old list in name order (Marc Demo, Mitchell Admin); new = old minus Marc
+          - 'messages.where("res_id", 137).where("body", "<div>Marc Demo, Mitchell Admin → <b>Mitchell Admin</b> <i>(Assignees)</i>\n</div>").count() == 1'
+          - 'table("todo_tag").where("project_task_id", 137).count() == 1'
+          - 'table("todo_tag").where("project_task_id", 137).where("project_tags_id", 11).count() == 1'
+          # the tag itself stays
+          - 'table("tag").where("label", "Repairs").count() == 1'
+          # no notice for a removal
+          - 'messages.where("res_id", 137).where("message_type", "user_notification").count() == 1'
+        what_if: [remove-myself]
+
+  empty-title:
+    steps:
+      - step: Mitchell clears the title and saves
+        do: { record: $plumber, action: save_todo, args: { name: "  " } }
+        fails: "Give the to-do a title"
+
+  # UX review (chunk 04): a six-digit year must be refused in plain words, nothing written.
+  deadline-impossible-year:
+    steps:
+      - step: Mitchell types year 122026 into the deadline and saves
+        do: { record: $plumber, action: save_todo, args: { date_deadline: "122026-12-04T10:00:00Z" } }
+        fails: "Pick a date between 1900 and 2100"
+
+  not-mine:
+    steps:
+      - step: Mitchell saves Marc's private errand
+        do: { record: $errand, action: save_todo, args: { name: "Mine now" } }
+        fails: "You are not on this to-do"
+
+  no-assignee:
+    steps:
+      - step: Mitchell removes every assignee and saves
+        do: { record: $plumber, action: save_todo, args: { user_ids: [] } }
+        fails: "A to-do needs at least one assignee"
+
+  assign-portal-user:
+    steps:
+      - step: Mitchell tries to assign Joel Willis, a portal user
+        do: { record: $plumber, action: save_todo, args: { user_ids: [2, 7] } }
+        fails: "Joel Willis can't be assigned"
+
+  # Odoo's name_create finds an existing tag by =ilike before creating one.
+  new-tag-exists:
+    steps:
+      - step: Mitchell picks Create "office" for a tag that exists as Office and clicks Save
+        do: { record: $plumber, action: save_todo, args: { new_tags: ["office"] } }
+        assert:
+          - 'table("tag").where("label", "office").count() == 0'
+          - 'table("todo_tag").where("project_task_id", 137).where("project_tags_id", 11).count() == 1'
+          # tags aren't tracked: no message, but the to-do row is written (binding rule)
+          - 'messages.where("res_id", 137).where("message_type", "tracking").count() == 0'
+          - 'plumber.write_date == date("2026-11-28T10:27:07Z")'
+
+  new-assignee-without-columns:
+    steps:
+      - step: Mitchell assigns Sam, who has no columns yet, and clicks Save
+        do: { record: $plumber, action: save_todo, args: { user_ids: [2, 8] } }
+        assert:
+          - 'stages.where("user_id", 8).count() == 7'
+          - 'table("todo_user").where("task_id", 137).where("user_id", 8).first().stage_id == parse_int(stages.where("user_id", 8).where("sequence", 1).first().id)'
+          - 'notices.where("res_partner_id", 9).count() == 1'
+
+  nothing-changed:
+    steps:
+      - step: Mitchell saves without changing anything (values equal to the stored ones)
+        do: { record: $plumber, action: save_todo, args: { name: "Call the plumber & roofer", priority: "0" } }
+        assert:
+          - 'messages.where("res_id", 137).where("message_type", "tracking").count() == 1'
+          - 'plumber.write_date == date("2026-11-28T10:27:07Z")'
+
+  # Q-F2, answered: allowed after a confirmation. The confirmation is the screen's; the action
+  # just writes it, and the to-do leaves Mitchell's board.
+  remove-myself:
+    steps:
+      - step: Mitchell removes himself, confirms with Remove me, and clicks Save
+        do: { record: $plumber, action: save_todo, args: { user_ids: [5] } }
+        assert:
+          # my assignee row (my column for it) is gone: the to-do is off my board
+          - 'mine.where("task_id", 137).count() == 0'
+          - 'marcs.where("task_id", 137).count() == 1'
+          # I stay a follower; no notice to anyone
+          - 'followers.where("res_id", 137).where("partner_id", 3).count() == 1'
+          - 'messages.where("res_id", 137).where("message_type", "user_notification").count() == 1'
+          - 'messages.where("res_id", 137).where("body", "<div>Marc Demo, Mitchell Admin → <b>Marc Demo</b> <i>(Assignees)</i>\n</div>").count() == 1'
+      - step: Mitchell can't change it any more
+        do: { record: $plumber, action: save_todo, args: { name: "Back again" } }
+        fails: "You are not on this to-do"
+
+  # ---------------------------------------------------------------- create from the form
+  create-from-form:
+    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-11-28T10:26:03Z
+    steps:
+      - step: Mitchell fills a new form with Marc, a tag, a deadline and a description, and saves
+        do:
+          action: create_todo
+          args:
+            name: "Analyst2: form test"
+            description: "<div>Analyst2: **from** description first line</div><div>second line &lt;b&gt;x&lt;/b&gt;</div>"
+            user_ids: [2, 5]
+            tag_ids: [11]
+            date_deadline: "2026-12-04T10:00:00Z"
+        assert:
+          - 'table("todo").get(result.id).name == "Analyst2: form test"'
+          # the form sends the assignees: date_assign is stamped (unlike a quick add)
+          - 'table("todo").get(result.id).date_assign != ()'
+          - 'table("todo").get(result.id).date_last_stage_update == ()'
+          # The description of a NEW to-do is written through todo_text, a second key over
+          # project_task. Scenario tests keep one store per key, so the new row isn't there
+          # (FEEDBACK.md); checked over the API instead (tests/api/save_once.mjs, 2026-11-28).
+          - 'table("todo").get(result.id).duration_tracking.s == 0'
+          # my first column, Marc's first column
+          - 'mine.where("task_id", result.id).first().stage_id == 5'
+          - 'marcs.where("task_id", result.id).first().stage_id == 12'
+          - 'followers.where("res_id", result.id).count() == 2'
+          # Task Created + one notice; no tracking message on create
+          - 'messages.where("res_id", result.id).where("subtype_id", 29).count() == 1'
+          - 'messages.where("res_id", result.id).where("message_type", "user_notification").count() == 1'
+          - 'messages.where("res_id", result.id).where("message_type", "tracking").count() == 0'
+        what_if: [create-without-title, create-without-me]
+
+  create-without-title:
+    steps:
+      - step: Mitchell saves a new form with only a description
+        do: { action: create_todo, args: { description: "<div>Buy milk</div>" } }
+        fails: "Give the to-do a title"
+
+  # Odoo's create always adds the creator to a to-do's assignees.
+  create-without-me:
+    steps:
+      - step: Mitchell creates a to-do for Marc only
+        do: { action: create_todo, args: { name: "For Marc", user_ids: [5] } }
+        assert:
+          - 'mine.where("task_id", result.id).count() == 1'
+          - 'marcs.where("task_id", result.id).count() == 1'
+
+  # ---------------------------------------------------------------- personal stage bar
+  stage-bar:
+    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-11-28T10:27:33Z
+    steps:
+      - step: Mitchell moves Change left screen cable to This Month from the form and clicks Save
+        do: { record: $cable, action: save_todo, args: { stage_id: 8 } }
+        assert:
+          - 'mine.where("task_id", 68).first().stage_id == 8'
+          - cable.sequence == 12
+          - cable.state == "01_in_progress"
+          - cable.date_last_stage_update == ()
+          - 'messages.where("res_id", 68).count() == 0'
+          - 'cable.write_date == date("2026-11-28T10:27:33Z")'
+        what_if: [not-my-stage, folded-stage]
+
+  not-my-stage:
+    steps:
+      - step: Mitchell sends Marc's Today column
+        do: { record: $cable, action: save_todo, args: { stage_id: 13 } }
+        fails: "That column is not one of yours"
+
+  # Q6: the Done column doesn't mark the to-do done.
+  folded-stage:
+    steps:
+      - step: Mitchell picks Done under "..."
+        do: { record: $cable, action: save_todo, args: { stage_id: 10 } }
+        assert:
+          - 'mine.where("task_id", 68).first().stage_id == 10'
+          - cable.state == "01_in_progress"
+          - cable.date_end == ()
+
+  # ---------------------------------------------------------------- description and history
+  description:
+    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-11-28T11:00:00Z
+    steps:
+      - step: Mitchell adds a line to Plan the garden's description and clicks Save
+        do: { record: $garden, action: save_todo, args: { description: "<div data-oe-version=\"2.0\">Buy seeds</div><div>Dig the beds</div><div>Water daily</div>" } }
+        assert:
+          - garden_text.description == "<div data-oe-version=\"2.0\">Buy seeds</div><div>Dig the beds</div><div>Water daily</div>"
+          # Odoo's reverse patch: delete new lines 5..6 (split on "<")
+          - garden_text.html_field_history.description.len() == 1
+          - garden_text.html_field_history.description[0].patch == "-@5,6"
+          - garden_text.html_field_history.description[0].revision_id == 1
+          - garden_text.html_field_history.description[0].create_uid == 2
+          - garden_text.html_field_history.description[0].create_user_name == "Mitchell Admin"
+          - garden_text.html_field_history.description[0].create_date == "2026-11-28T11:00:00"
+          # the description isn't tracked
+          - 'messages.where("res_id", 150).where("message_type", "tracking").count() == 0'
+        what_if: [script-in-description, same-description]
+
+      - step: Mitchell changes Dig to Rake and clicks Save
+        clock: +1m
+        do: { record: $garden, action: save_todo, args: { description: "<div data-oe-version=\"2.0\">Buy seeds</div><div>Rake the beds</div><div>Water daily</div>" } }
+        assert:
+          - garden_text.html_field_history.description.len() == 2
+          - garden_text.html_field_history.description[0].patch == "R@3:<div>Dig the beds"
+          - garden_text.html_field_history.description[0].revision_id == 2
+          - garden_text.html_field_history.description[1].revision_id == 1
+
+      - step: Mitchell views the first version
+        do: { record: $garden, action: description_version, args: { revision_id: 1 } }
+        assert:
+          - result.html == "<div data-oe-version=\"2.0\">Buy seeds</div><div>Dig the beds</div>"
+        what_if: [restore-version]
+
+  # Restore = save the old text: a new revision, the history keeps the others.
+  restore-version:
+    steps:
+      - step: Mitchell restores the first version and saves
+        clock: +1m
+        do: { record: $garden, action: save_todo, args: { description: "<div data-oe-version=\"2.0\">Buy seeds</div><div>Dig the beds</div>" } }
+        assert:
+          - garden_text.description == "<div data-oe-version=\"2.0\">Buy seeds</div><div>Dig the beds</div>"
+          - garden_text.html_field_history.description.len() == 3
+          - garden_text.html_field_history.description[0].revision_id == 3
+          - garden_text.html_field_history.description[0].create_date == "2026-11-28T11:02:00"
+
+  script-in-description:
+    steps:
+      - step: A client sends a script and an onclick in the description
+        do: { record: $garden, action: save_todo, args: { description: "<div>Buy seeds</div><script>alert(1)</script><div onclick=\"x()\">Dig</div>" } }
+        assert:
+          - '!garden_text.description.contains("<script")'
+          - '!garden_text.description.contains("onclick")'
+          - garden_text.description.contains("Buy seeds")
+
+  same-description:
+    steps:
+      - step: Mitchell saves the stored text unchanged
+        do: { record: $garden, action: save_todo, args: { description: "<div data-oe-version=\"2.0\">Buy seeds</div><div>Dig the beds</div>" } }
+        assert:
+          - garden_text.html_field_history == ()
+
+  # Odoo keeps at most 300 revisions.
+  history-cap:
+    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-11-28T12:00:00Z
+    steps:
+      - step: Plan the garden has 300 revisions and Mitchell saves one more
+        before: |
+          let revs = [];
+          for i in 0..300 { revs.push(#{ patch: "-@3,4", revision_id: 300 - i, create_uid: 2, create_date: "2026-11-28T10:00:00", create_user_name: "Mitchell Admin" }); }
+          set(garden_text, #{ html_field_history: #{ description: revs } });
+        do: { record: $garden, action: save_todo, args: { description: "<div>Only this</div>" } }
+        assert:
+          - garden_text.html_field_history.description.len() == 300
+          - garden_text.html_field_history.description[0].revision_id == 301
+          - garden_text.html_field_history.description[299].revision_id == 2
+
+  # ---------------------------------------------------------------- title from the description
+  # Odoo's rule for a to-do created without a title (chunk 04's "Add a To-Do"; the form keeps
+  # the title required, Q-F4 answered). Tested through the shared helper.
+  title-from-description:
+    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    steps:
+      - step: The first line, without the bold stars, becomes the title
+        do: |
+          import "board" as b;
+          #{ title: b::title_from_description("<p>Call <b>Bob</b> about the <em>fence</em></p><p>second line</p>") }
+        assert:
+          - result.title == "Call Bob about the /fence/"
+      - step: No description gives Untitled to-do
+        do: |
+          import "board" as b;
+          #{ a: b::title_from_description(()), b: b::title_from_description("") }
+        assert:
+          - result.a == "Untitled to-do"
+          - result.b == "Untitled to-do"
+      - step: A first line over 100 characters is cut to 97 and three dots
+        do: |
+          import "board" as b;
+          let long = "";
+          for i in 0..11 { long += "abcdefghij"; }
+          #{ title: b::title_from_description("<p>" + long + "</p>") }
+        assert:
+          - result.title.len() == 100
+          - result.title.ends_with("...")

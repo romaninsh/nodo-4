@@ -1,0 +1,87 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Duplicate a to-do the way Odoo's copy() does: "<name> (copy)", same priority, sequence,
+# description, colour and tags; dates that don't copy left empty except date_assign; each
+# active assignee in their FIRST column; followers me then the others; one "Task Created"
+# log note; no assignment notices. Spec: notes/archive-duplicate-delete.md.
+# atomic: the copy, its assignee rows (and any default columns), tags, followers and note
+# land together.
+kind: script
+label: Duplicate
+table: todo
+atomic: true
+body: |
+  import "odoo_mail" as m;
+  let me = session.uid;
+  let tid = parse_int(`${row.id}`);
+  // The row rules are lifted in this action: only an assignee may copy it.
+  let rels = table("todo_user").where("task_id", tid).list();
+  let mine = false;
+  for r in rels { if r.user_id == me { mine = true; } }
+  if !mine { fail("You are not on this to-do"); }
+  let author = table("person").get(me);
+  let at = now();
+  let t = table("todo").get(tid);
+  // A copy is a new row, so the table's guard can't see where it came from: refuse here.
+  if t.project_id != () || t.parent_id != () { fail("Only to-dos can be changed here, not project tasks"); }
+
+  let copy = #{
+    name: `${t.name} (copy)`,
+    priority: if t.priority == () { "0" } else { t.priority },
+    sequence: t.sequence,
+    state: "01_in_progress",
+    active: true,
+    display_in_project: true,
+    has_template_ancestor: false,
+    date_assign: m::seconds(at),
+    working_hours_open: 0.0,
+    working_hours_close: 0.0,
+    working_days_open: 0.0,
+    working_days_close: 0.0,
+    rating_last_value: 0.0,
+    remaining_hours: 0.0,
+    effective_hours: 0.0,
+    total_hours_spent: 0.0,
+    progress: 0.0,
+    overtime: 0.0,
+    subtask_effective_hours: 0.0,
+    duration_tracking: #{ d: at.format("%Y-%m-%d %H:%M:%S"), s: 0 },
+  };
+  if t.color != () { copy.color = t.color; }
+  let id = table("todo").insert(copy);
+  // Odoo copies the description (not its versions); it lives on todo_text.
+  let src = table("todo_text").get(tid);
+  if src != () && src.description != () { table("todo_text").patch(id, #{ description: src.description }); }
+
+  // Each active assignee, me first, in their first column (default columns when none).
+  let users = [me];
+  for r in rels { if r.user_id != me { users.push(r.user_id); } }
+  let partners = [];
+  for uid in users {
+    let p = table("person").get(uid);
+    if p == () || p.active == false { continue; }
+    let first = ();
+    for s in table("personal_stage").where("user_id", uid).where("active", true).list() {
+      if first == () || s.sequence < first.sequence || (s.sequence == first.sequence && parse_int(`${s.id}`) < parse_int(`${first.id}`)) { first = s; }
+    }
+    let first_id = ();
+    if first == () {
+      for s in m::default_stages(uid, at) {
+        let sid = table("personal_stage").insert(s);
+        if first_id == () { first_id = sid; }
+      }
+    } else {
+      first_id = parse_int(`${first.id}`);
+    }
+    table("todo_user").insert(#{ task_id: id, user_id: uid, stage_id: first_id });
+    partners.push(p.partner_id);
+  }
+
+  for l in table("todo_tag").where("project_task_id", tid).list() {
+    table("todo_tag").insert(#{ project_task_id: id, project_tags_id: l.project_tags_id });
+  }
+  for pid in partners {
+    let fid = table("follower").insert(#{ res_model: "project.task", res_id: id, partner_id: pid });
+    table("follower_subtype").insert(#{ mail_followers_id: fid, mail_message_subtype_id: 1 });
+  }
+  table("message").insert(m::copied(id, author, at));
+  #{ id: id }

@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Today's date in a time zone ("YYYY-MM-DD"), for the activity defaults Odoo counts from the
+# user's own today (mail_activity_type.py:_get_date_deadline). Rhai has no time zones, so
+# Postgres answers. Args: tz (IANA name). One row, id 1. The actions fall back to today() (UTC)
+# when it gives no row (the scenario tests' store).
+datasource: odoo
+title: Local today
+columns:
+  - { name: id, type: int, flags: [id] }
+  - { name: day, type: string, flags: [title] }
+postgres:
+  rhai: |
+    let tz = if args.tz == () || args.tz == "" { "UTC" } else { args.tz };
+    sql::select()
+        .expression(sql::expr("1").alias("id"))
+        .expression(sql::expr("to_char((now() AT TIME ZONE {})::date, 'YYYY-MM-DD')", [tz]).alias("day"))

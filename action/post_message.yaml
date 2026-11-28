@@ -1,0 +1,85 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The chatter's "Send message" (note: false) and "Log note" (note: true). One post = the
+# message, a recipient row per @mention and an inbox notification per recipient: the
+# followers subscribed to the message's subtype, plus the people mentioned, minus me, each
+# once. Inbox only, never an email (Q-C1); mentions are colleagues only (Q-C3). The to-do
+# row is not written (Odoo doesn't). Spec: agents/chunks/03-chatter/notes/send-and-log.md.
+# atomic: Odoo writes the message, recipients and notifications in one transaction.
+kind: script
+label: Send message
+# Runs on `todo_detail` (chunk 05, Q-S1): the one record both assignees and followers read.
+table: todo_detail
+atomic: true
+params:
+  body: { type: string, required: false }
+  note: { type: bool, required: false }
+  # Partner ids of the people @mentioned in the text.
+  mention_ids: { type: array, required: false }
+body: |
+  import "odoo_mail" as m;
+  import "board" as b;
+  let me = session.uid;
+  if me == () { fail("Sign in first"); }
+  let tid = parse_int(`${row.id}`);
+  // The row rules are lifted in this action: only an assignee or a follower may post.
+  // Q-S1 (chunk 05): an assignee, or a follower who opened the to-do by its link.
+  if table("todo_user").where("task_id", tid).where("user_id", me).count() == 0 {
+    let mp = table("person").get(me);
+    if mp == () || table("follower").where("res_model", "project.task").where("res_id", tid).where("partner_id", mp.partner_id).count() == 0 { fail("You are not on this to-do"); }
+  }
+  let t = table("todo").get(tid);
+  if t == () { fail("You are not on this to-do"); }
+  if t.project_id != () || t.parent_id != () { fail("Only to-dos can be changed here, not project tasks"); }
+  let author = table("person").get(me);
+
+  let text = if args.body == () { "" } else { `${args.body}` };
+  let check = text;
+  check.trim();
+  if check == "" { fail("Write a message first"); }
+
+  // Mentions: colleagues only.
+  let mentions = [];
+  let mentioned = [];
+  if args.mention_ids != () {
+    for raw in args.mention_ids {
+      let pid = parse_int(`${raw}`);
+      if mentioned.contains(pid) { continue; }
+      let p = table("person").where("partner_id", pid).first();
+      if !m::colleague(p) {
+        let pr = table("partner").get(pid);
+        let name = if p != () { p["partner.name"] } else if pr != () { pr.name } else { `Contact ${pid}` };
+        fail(`${name} can't be mentioned`);
+      }
+      mentioned.push(pid);
+      mentions.push(#{ partner_id: pid, name: p["partner.name"] });
+    }
+  }
+
+  let note = args.note == true;
+  let subtype = if note { 2 } else { 1 };
+  let at = now();
+
+  // Recipients: followers of this subtype who are internal users (an inbox needs one), then
+  // the people mentioned; never me.
+  let recipients = [];
+  for f in table("follower").where("res_model", "project.task").where("res_id", tid).list() {
+    let pid = parse_int(`${f.partner_id}`);
+    if pid == author.partner_id || recipients.contains(pid) { continue; }
+    if table("follower_subtype").where("mail_followers_id", f.id).where("mail_message_subtype_id", subtype).count() == 0 { continue; }
+    let u = table("person").where("partner_id", pid).first();
+    if u == () || u.share == true || u.active != true { continue; }
+    recipients.push(pid);
+  }
+  for pid in mentioned {
+    if pid != author.partner_id && !recipients.contains(pid) { recipients.push(pid); }
+  }
+
+  let parent = b::post_parent(table("message").where("model", "project.task").where("res_id", tid).list());
+  let mid = table("message").insert(m::comment(t, author, m::html_body(text, mentions), note, parent, at));
+  for pid in mentioned {
+    table("message_partner").insert(#{ mail_message_id: mid, res_partner_id: pid });
+  }
+  for pid in recipients {
+    table("notification").insert(m::inbox_notification(mid, #{ partner_id: pid }, author));
+  }
+  #{ id: mid }

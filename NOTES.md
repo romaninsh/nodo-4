@@ -1,0 +1,111 @@
+# Notes
+
+## Performance
+
+Measured 2026-11-28, 10:08 to 10:16, desktop app on the `odoo` Postgres sample data. Each page
+was opened with `ui_navigate`, left for about 10 s, and its queries were read from the
+`queries` log feed and `query_stats`. The web board (API `todo`, two sessions, users 2 and 5) was in
+use by another client during the run. It wrote rows (todo, todo_user, follower, message inserts) and
+sent its own reads, so only the desktop page's own queries are counted below.
+
+Budgets: one query per list, tile or dropdown and none per row; no repeated query within one
+open; slowest under 100 ms; 0 queries/s idle; `stalls.max_ms` under 400.
+
+| Page | Queries on open | Slowest query ms | Repeats | Verdict |
+|---|---|---|---|---|
+| assignees (todo_user binder) | 2 windows (0..100, 100..115); a quiet re-open sent 3 (one more for a shrunk count) | 5.4 | Yes, while rows are being written: each todo_user insert re-pulled both windows, and one insert re-pulled them 4 times in 60 ms. `perf_stats`: 15 fetches, 11 repeats, worst range 0..115 x7 | Over: repeated windows on a live change |
+| follower_subtypes | 3 windows (0..100, 100..200, 200..227) | 5.3 | none | Within budget |
+| followers | 2 windows | 4.7 | none | Within budget |
+| message_partners | 2 windows | 4.9 | none | Within budget |
+| messages | 2 windows | 8.2 | none | Within budget |
+| notifications | 2 windows | 5.7 | none | Within budget |
+| odoo_users | 1 window | 4.6 | none | Within budget |
+| partners | 2 windows | 4.3 | none | Within budget |
+| people | 1 window | 3.2 | none | Within budget |
+| personal_stages | 1 window | 4.1 | none | Within budget |
+| sessions | 1 window | 0.4 | none | Within budget |
+| tag_links | 1 window | 4.5 | none | Within budget |
+| tags | 1 window | 2.7 | none | Within budget |
+| todo_activities (grid) | 1 window | 4.6 | none | Within budget |
+| todos (todo binder) | 2 windows (0..100, 100..127) | 19.3 | Yes: every todo watch event re-pulls window 0..100 (15 ms each). `perf_stats` desktop todos pipeline: 100 fetches, 97 repeats, worst range 0..100 x92 since launch | Over: whole first window re-fetched on every live change |
+| web board (API `todo`, admin, warm) | 1 window each on todo, todo_user, todo_activity, personal_stage; person and tag were 3 each (2 identical) → fixed to 1 each by sharing one sorted collection; plus Vantage's session + odoo_user `get` | 10.9 (todo window) | person/tag repeated → fixed | Within budget after the fix. Settled (every card drawn) in 123–128 ms over 3 opens; sign-in run 131 ms. Quick add: server 170–210 ms; input ready again 4–5 ms after Enter (was ~180 ms), pending card at once. move_card 417 → 274 ms (one `in` read instead of a get per card; the rest is Odoo's per-card resequence writes) |
+
+Form panel (chunk 02, 2026-11-28): open from a card 1 query (1.8 ms); paging 1 query per
+to-do (1.3–3.0 ms); autosave of a title 6 queries, slowest the update (30 ms); version history 3
+queries, slowest 13 ms (was 5 with one repeat, fixed). Board rows no longer carry the description
+and its history (moved to `todo_text`): 42 → 40 columns, about 18 K characters less per board load.
+
+Chatter (chunk 03, 2026-11-28): opening a to-do's chatter ~11 queries (one per list: messages,
+followers, follower subtypes, files, reactions, bookmarks, notices, subtypes…), all under 6 ms,
+none per message; a post runs 7 queries in the action, then one refresh per open list; older
+messages one window query per 30. Unexplained: on a post Vantage also ran one unfiltered window
+over all chatter messages (100 rows, 11 ms); in FEEDBACK.md if it persists.
+
+Live re-pulls: a re-pull of the open window after a live change is the expected cost of live
+updates (one per change). The overs above were bursts of several re-pulls for one change.
+Fixed in our files: `todo` now listens to `project_task` and `project_tags` only, and
+`todo_activity` to `mail_activity` only. For one quick add with the desktop assignees binder and
+the web board open, that went from 9 watch events and 10 re-pulls to 4 watch events and 7
+re-pulls. The rest is Vantage's: one change still gives 2 watch events per table and an identical
+window re-pulled twice within ~20 ms. That's in FEEDBACK.md with the numbers.
+
+Idle on the web: Vantage's session re-check (`recheck_seconds`, default 30 s) gets `session`
+and `odoo_user` once per open connection every 30 s and after each action run, about 2 queries a
+minute per open tab, ~2 ms each. Left at the default, by choice.
+
+None of the pages sent a query per row: every open was `window` queries only, one pipeline per
+page. The todos window is the most expensive query shape in the app: 36 columns plus `board_rank`
+and three correlated sub-selects per row (`tag_names`, `tag_ids`, `assignee_ids`).
+
+Notes on method:
+- The query log switched itself off once during the run (between partners and people), so
+  `query_log {on: true}` was called again and people was measured a second time.
+- The first assignees open was taken while the web board was writing. A quiet re-open at
+  10:14 showed no repeats, so assignees only goes over budget while rows are being written.
+
+### Idle rate
+
+- Desktop: 0 queries/s. With the assignees page open and no clicks for 62 s (10:14:24 to
+  10:15:26), the desktop sent no queries.
+- Whole app in the same minute: 65 queries (about 1.0/s), all from the web board's two API
+  sessions. They came in two bursts at 10:14:56 and 10:15:02, each with a `session` get, an
+  `odoo_user` get and windows on todo, todo_user, todo_activity, person, tag and personal_stage.
+- `query_stats` `last_minute.per_second` read 2.5 right after that minute. By then the other
+  client had started writing again (inserts and updates on todo, todo_user, message, follower), so
+  this number is not an idle rate. At the start of the run it read 0.8/s.
+
+### Stalls
+
+- `stalls`: count 2, max_ms 3694 (2846 ms for the other), the same at the start and at the end of
+  the run. Both happened about 2 h before this run, near launch. None happened during these
+  page opens. Max is over the 400 ms budget. The sample is in
+  `/tmp/vantage-stall-8454-1795853258.txt`.
+
+### Activities (chunk 04)
+
+Measured on 2026-11-28 with `query_log` on, signed in as Mitchell, on the web app.
+
+| screen | queries on open | slowest | settled | notes |
+|---|---|---|---|---|
+| `/activity` (activity view) | activity_cell 2, my_todo_activity 2, activity_type 2, todo 1, person 1, personal_stage 1, subtype 1 | todo 14 ms (cells 6 ms) | table drawn about 40 ms after navigation, warm | the doubles are Vantage's, see below; the view's code loads only when opened (lazy chunk, 2 KB + 8 KB) |
+| header badge (every screen) | my_todo_activity: one collection, shared with the board's "My activities" filter | 2.5 ms | live; the badge went from 1 to 2 without a reload after Add a To-Do | the server runs the window twice, as below |
+| chatter Planned Activities (`/todo/140`) | todo_activities 1 (1 row) | 3.2 ms | rows shown about 100 ms after the panel opened | the card popover reads the same collection only when opened |
+
+Checking the doubles: a raw WebSocket script with no client and no React sent one
+`open_table` for `activity_cells` and the server logged two identical window queries, 13 ms
+apart. One `open_table` each for `tags`, `activity_types` and `my_activities` gave six windows.
+On plain tables the first query has no `ORDER BY` and the second adds `default_sort`; on query
+tables both are the same. So the page opens one collection each and the repeat comes from
+the server. It is in FEEDBACK.md ("One `open_table` runs its window query twice on the
+server"). Nothing to change in our code; each query is under 8 ms.
+
+### Sharing (chunk 05)
+
+Measured on 2026-11-28 with `query_log` on, signed in as Marc in an isolated browser tab, the
+board opened fresh after 20 s of idle (0.16 queries/s across the app while idle).
+
+| screen | queries on open | slowest | notes |
+|---|---|---|---|
+| web board (`/`, Marc) | 17 in all: one window each on todo, todo_user, todo_activity, person, personal_stage, tag, activity_type, subtype, **shared_notice (new)**; my_todo_activity 2 (the server's double, above); the rest are Vantage's session and odoo_user `get`s | todo window 10 ms; shared_notice 3.6 ms (0 rows) | "New · shared by" costs one window per open, shared with the panel (same query, one collection). mark_read changes only mail_notification (no NOTIFY trigger), so the board hides the mark itself (lib/seen.ts) |
+| read-only panel (`/todo/213`, a follower) | todo_detail by id, chatter, followers, subtypes, reactions, bookmarks, notices, files, activities: one each, as for an assignee | under 9 ms | the follower's `todos.ref` comes back missing, the panel reads the detail record instead |
+| list Assignees cell | no query on open (people and names come from the board's collections); one save_todo or multi_edit run on Save | | |

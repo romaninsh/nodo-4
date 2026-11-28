@@ -1,0 +1,33 @@
+# Personal stages (board columns): each person sees and changes only their own.
+# 5 = Mitchell's Inbox, 12 = Marc's Inbox.
+app: todo
+table: personal_stage
+cases:
+  - name: Marc sees his own columns
+    as: users.demo
+    list: { count: 7 }
+
+  - name: Marc can't see Mitchell's Inbox
+    as: users.demo
+    record: { id: 5 }
+    read: { visible: false }
+
+  # Renaming Mitchell's Inbox as Marc is blocked before any hook ("row isn't in this set"),
+  # reported as a failed write, not a refusal (FEEDBACK.md); Marc can't even see it (above).
+
+  - name: Marc can't make a column for Mitchell
+    as: users.demo
+    insert: { label: Probe, sequence: 99, user_id: 2, active: true }
+    expect: refused
+
+  # A co-assignee's default columns are made only inside save_todo / create_todo / quick_add.
+  - name: Mitchell can't make a column for Sam outside the form's save
+    as: users.admin
+    insert: { label: Probe, sequence: 99, user_id: 8, active: true }
+    expect: refused
+
+  - name: Mitchell renames his own Inbox
+    as: users.admin
+    record: { id: 5 }
+    patch: { label: Inbox }
+    expect: { allowed: true, then: { visible: true } }

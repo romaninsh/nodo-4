@@ -1,0 +1,61 @@
+# To-dos: a person reads and changes only the to-dos they are an assignee on.
+# 67 is Mitchell's alone, 69 is Marc's alone, 73 is shared.
+app: todo
+table: todo
+cases:
+  - name: Mitchell reads his own to-do
+    as: users.admin
+    record: { id: 67 }
+    read: { visible: true }
+
+  - name: Mitchell can't read Marc's to-do
+    as: users.admin
+    record: { id: 69 }
+    read: { visible: false }
+
+  - name: Marc can't read Mitchell's to-do
+    as: users.demo
+    record: { id: 67 }
+    read: { visible: false }
+
+  - name: Both read a shared to-do
+    as: users.*
+    record: { id: 73 }
+    read: { visible: true }
+
+  # Chunk 05 (Q-S1 A): Marc follows Mitchell's 213 without being on it. It never shows on his
+  # board or list (as in Odoo); he opens it only through `todo_detail` (tests/access/todo_detail.yaml).
+  - name: A to-do Marc only follows is not on his board
+    as: users.demo
+    record: { id: 213 }
+    read: { visible: false }
+
+  - name: Its assignee still has it on his board
+    as: users.admin
+    record: { id: 213 }
+    read: { visible: true }
+
+  - name: Project tasks never show on the board
+    as: users.admin
+    list: { count: 0, where: { project_id: 1 } }
+
+  # A write to a to-do Marc can't see is blocked before any hook ("row isn't in this set"),
+  # which access tests report as a failed write, not a refusal (FEEDBACK.md). The same write
+  # over the API is refused: tests/api/cross_user.mjs ("no record `67`").
+
+  # Deleting Mitchell's to-do as Marc deletes nothing (the row is outside Marc's set), but
+  # access tests report it as "allowed" (FEEDBACK.md); the run is not dirty, so the row is
+  # intact. Over the API: delete is denied on the entity and delete_todo answers "no record".
+
+  # Even his own: to-dos change only through the board's actions (toggle_done, set_priority,
+  # move_card, quick_add), which check "I am an assignee" in their bodies.
+  - name: Mitchell can't write his own to-do directly
+    as: users.admin
+    record: { id: 67 }
+    patch: { priority: "1" }
+    expect: refused
+
+  - name: Nobody inserts a to-do directly
+    as: users.*
+    insert: { name: Cross-user probe, state: 01_in_progress }
+    expect: refused

@@ -1,0 +1,29 @@
+# yaml-language-server: $schema=./menu-schema-1.json
+title: Nodo admin
+items:
+  - { page: todos, label: To-dos, icon: ListChecks }
+  - { page: todo_details, label: To-do descriptions, icon: FileText }
+  - { page: assignees, label: Assignees, icon: Users }
+  - { page: personal_stages, label: Personal stages, icon: Kanban }
+  - { page: tags, label: Tags, icon: Tag }
+  - { page: tag_links, label: Tag links, icon: Link }
+  - { page: todo_activities, label: To-do activities, icon: AlarmClock }
+  - { page: activities, label: Activities, icon: CalendarCheck }
+  - { page: activity_types, label: Activity types, icon: ClipboardList }
+  - { page: activity_cells, label: Activity view cells, icon: LayoutGrid }
+  - { page: my_todo_activities, label: My to-do activities, icon: Clock }
+  - { page: followers, label: Followers, icon: Eye }
+  - { page: follower_subtypes, label: Follower subtypes, icon: Layers }
+  - { page: messages, label: Messages, icon: MessageSquare }
+  - { page: message_partners, label: Message recipients, icon: Send }
+  - { page: notifications, label: Notifications, icon: Bell }
+  - { page: shared_notices, label: Shared with me, icon: Share2 }
+  - { page: subtypes, label: Message subtypes, icon: Tags }
+  - { page: reactions, label: Reactions, icon: ThumbsUp }
+  - { page: bookmarks, label: Bookmarks, icon: Bookmark }
+  - { page: attachments, label: Files, icon: Paperclip }
+  - { page: message_files, label: Message files, icon: FileText }
+  - { page: people, label: People, icon: User }
+  - { page: partners, label: Partners, icon: CircleUser }
+  - { page: odoo_users, label: Sign-in users, icon: Key }
+  - { page: sessions, label: Web sessions, icon: Clock }

@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Admin page (chunk 03, the chatter): plain rows for review and debugging.
+title: Reactions
+body:
+  - kind: binder
+    name: reactions
+    observe: reaction
+    params:
+      columns: [message_id, partner_id, content]

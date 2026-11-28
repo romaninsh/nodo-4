@@ -1,0 +1,10 @@
+nodo-4
+
+nodo-4 works on the database of an Odoo installation. That database's structure (tables,
+columns, the meaning of their values) and its data come from Odoo, which is
+Copyright (c) Odoo S.A. and licensed under the GNU Lesser General Public License v3 (Odoo
+Community). nodo-4 contains none of Odoo's source code. Its behaviour was worked out from
+Odoo's user interface, its source code and the rows it writes, and every rule, query and screen
+was written anew. Odoo's source was used for reference only, kept outside this repository.
+
+"Odoo" is a trademark of Odoo S.A. nodo-4 is not affiliated with or endorsed by Odoo S.A.

@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Web sign-in with an Odoo login and password. Only internal users who have Odoo 20's
+# "regular user" group (the To-do menu's group) get in (Q11). A person with no columns yet
+# gets Odoo's seven default columns here (Q12, notes/first-sign-in-columns.md).
+kind: script
+label: Sign in
+rate_limit: { per_second: 2, burst: 5 }
+params:
+  login: { type: string }
+  password: { type: string }
+log_events: false
+body: |
+  import "odoo_mail" as m;
+  let id = session.check_password(#{ login: args.login, active: true }, args.password, "password");
+  if id == () { fail("Wrong login or password"); }
+  let person = session.identity(id);
+  if person.share == true || person.is_regular != true {
+    fail("Your Odoo account doesn't include the To-do app. Ask your administrator.");
+  }
+  let uid = parse_int(id);
+  let token = session.create(id, #{ uid: uid, name: person.login });
+
+  // ensure_my_columns for the verified person (this run is still signed out, so the
+  // action can't be called; the datasource rule excepts sign_in for this one write).
+  if table("personal_stage").where("user_id", uid).where("active", true).count() == 0 {
+    let at = now();
+    for s in m::default_stages(uid, at) {
+      s.create_uid = uid;
+      s.write_uid = uid;
+      table("personal_stage").insert(s);
+    }
+  }
+  #{ token: token, uid: uid, login: person.login }

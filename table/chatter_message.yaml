@@ -1,0 +1,37 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# mail_message as the chatter lists it, read-only: the messages of to-dos I am on, without
+# follower and assignment notices (`user_notification`), which Odoo never shows in the
+# chatter. Writes go through `message` and the chatter's actions.
+# Spec: agents/chunks/03-chatter/notes/message-list.md.
+datasource: odoo
+table: mail_message
+title: Chatter message
+allow: { actions: [] }
+columns:
+  - { name: id, type: int, flags: [id] }
+  - { name: res_id, type: int, label: Record }
+  - { name: message_type, type: string }
+  - { name: subtype_id, type: int, label: Subtype, references: subtype }
+  - { name: author_id, type: int, label: Author, references: partner }
+  - { name: author_name, type: string, label: Author name, expr: 'table.ref("partner").field("name")' }
+  - { name: subtype_label, type: string, label: Kind, expr: 'table.ref("subtype").field("description")' }
+  - { name: subject, type: string, flags: [title] }
+  - { name: body, type: string, flags: [searchable] }
+  - { name: is_internal, type: bool }
+  - { name: edited, type: bool, expr: 'sql::expr("COALESCE(body LIKE ''%o-mail-Message-edited%'', false)")' }
+  - { name: attachment_ids, type: json, label: Files, expr: 'table.ref("files").order_by("attachment_id").join_json("attachment_id")' }
+  - { name: pinned_at, type: timestamp, label: Pinned }
+  - { name: parent_id, type: int }
+  - { name: date, type: timestamp }
+references:
+  files: { table: message_attachment, kind: has_many, foreign_key: message_id }
+  reactions: { table: reaction, kind: has_many, foreign_key: message_id }
+postgres:
+  listen: [mail_message, message_attachment_rel, res_partner]
+invariants:
+  res_id:
+    script: |
+      // Chunk 05 (Q-S1): an assignee, or a follower of the to-do (read by its link; never on the board).
+      table.with_condition(sql::expr(
+        "model = 'project.task' AND message_type <> 'user_notification' AND res_id::integer IN (SELECT r.task_id FROM project_task_user_rel r WHERE r.user_id = {} UNION SELECT f.res_id FROM mail_followers f JOIN res_users fu ON fu.partner_id = f.partner_id JOIN project_task ft ON ft.id = f.res_id WHERE f.res_model = 'project.task' AND fu.id = {} AND ft.project_id IS NULL AND ft.parent_id IS NULL)",
+        [session.uid, session.uid]));

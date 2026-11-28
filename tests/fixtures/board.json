@@ -1,0 +1,456 @@
+{
+  "partner": [
+    {
+      "id": 3,
+      "name": "Mitchell Admin",
+      "email": "admin@example.com",
+      "active": true
+    },
+    {
+      "id": 6,
+      "name": "Marc Demo",
+      "email": "mark.brown23@example.com",
+      "active": true
+    },
+    {
+      "id": 7,
+      "name": "Monica Light",
+      "email": "light@example.com",
+      "active": true
+    },
+    {
+      "id": 8,
+      "name": "Joel Willis",
+      "email": "joel.willis63@example.com",
+      "active": true
+    },
+    {
+      "id": 9,
+      "name": "Sam Newman",
+      "email": "sam@example.com",
+      "active": true
+    }
+  ],
+  "person": [
+    {
+      "id": 2,
+      "login": "admin",
+      "partner_id": 3,
+      "partner.name": "Mitchell Admin",
+      "partner.email": "admin@example.com",
+      "active": true,
+      "share": false,
+      "company_id": 1,
+      "notification_type": "email",
+      "is_regular": true
+    },
+    {
+      "id": 5,
+      "login": "demo",
+      "partner_id": 6,
+      "partner.name": "Marc Demo",
+      "partner.email": "mark.brown23@example.com",
+      "active": true,
+      "share": false,
+      "company_id": 1,
+      "notification_type": "email",
+      "is_regular": true
+    },
+    {
+      "id": 6,
+      "login": "light",
+      "partner_id": 7,
+      "partner.name": "Monica Light",
+      "partner.email": "light@example.com",
+      "active": true,
+      "share": false,
+      "company_id": 1,
+      "notification_type": "email",
+      "is_regular": false
+    },
+    {
+      "id": 7,
+      "login": "portal",
+      "partner_id": 8,
+      "partner.name": "Joel Willis",
+      "partner.email": "joel.willis63@example.com",
+      "active": true,
+      "share": true,
+      "company_id": 1,
+      "notification_type": "email",
+      "is_regular": false
+    },
+    {
+      "id": 8,
+      "login": "sam",
+      "partner_id": 9,
+      "partner.name": "Sam Newman",
+      "partner.email": "sam@example.com",
+      "active": true,
+      "share": false,
+      "company_id": 1,
+      "notification_type": "inbox",
+      "is_regular": true
+    }
+  ],
+  "personal_stage": [
+    {
+      "id": 5,
+      "name": {
+        "en_US": "Inbox"
+      },
+      "label": "Inbox",
+      "sequence": 1,
+      "user_id": 2,
+      "active": true
+    },
+    {
+      "id": 6,
+      "name": {
+        "en_US": "Today"
+      },
+      "label": "Today",
+      "sequence": 2,
+      "user_id": 2,
+      "active": true
+    },
+    {
+      "id": 7,
+      "name": {
+        "en_US": "This Week"
+      },
+      "label": "This Week",
+      "sequence": 3,
+      "user_id": 2,
+      "active": true
+    },
+    {
+      "id": 8,
+      "name": {
+        "en_US": "This Month"
+      },
+      "label": "This Month",
+      "sequence": 4,
+      "user_id": 2,
+      "active": true
+    },
+    {
+      "id": 9,
+      "name": {
+        "en_US": "Later"
+      },
+      "label": "Later",
+      "sequence": 5,
+      "user_id": 2,
+      "active": true
+    },
+    {
+      "id": 10,
+      "name": {
+        "en_US": "Done"
+      },
+      "label": "Done",
+      "sequence": 6,
+      "fold": true,
+      "user_id": 2,
+      "active": true
+    },
+    {
+      "id": 11,
+      "name": {
+        "en_US": "Cancelled"
+      },
+      "label": "Cancelled",
+      "sequence": 7,
+      "fold": true,
+      "user_id": 2,
+      "active": true
+    },
+    {
+      "id": 12,
+      "name": {
+        "en_US": "Inbox"
+      },
+      "label": "Inbox",
+      "sequence": 1,
+      "user_id": 5,
+      "active": true
+    },
+    {
+      "id": 13,
+      "name": {
+        "en_US": "Today"
+      },
+      "label": "Today",
+      "sequence": 2,
+      "user_id": 5,
+      "active": true
+    },
+    {
+      "id": 14,
+      "name": {
+        "en_US": "This Week"
+      },
+      "label": "This Week",
+      "sequence": 3,
+      "user_id": 5,
+      "active": true
+    },
+    {
+      "id": 15,
+      "name": {
+        "en_US": "This Month"
+      },
+      "label": "This Month",
+      "sequence": 4,
+      "user_id": 5,
+      "active": true
+    },
+    {
+      "id": 16,
+      "name": {
+        "en_US": "Later"
+      },
+      "label": "Later",
+      "sequence": 5,
+      "user_id": 5,
+      "active": true
+    },
+    {
+      "id": 17,
+      "name": {
+        "en_US": "Done"
+      },
+      "label": "Done",
+      "sequence": 6,
+      "fold": true,
+      "user_id": 5,
+      "active": true
+    },
+    {
+      "id": 18,
+      "name": {
+        "en_US": "Cancelled"
+      },
+      "label": "Cancelled",
+      "sequence": 7,
+      "fold": true,
+      "user_id": 5,
+      "active": true
+    }
+  ],
+  "tag": [
+    {
+      "id": 11,
+      "name": {
+        "en_US": "Office"
+      },
+      "label": "Office",
+      "color": 4
+    },
+    {
+      "id": 14,
+      "name": {
+        "en_US": "Home"
+      },
+      "label": "Home",
+      "color": 1
+    },
+    {
+      "id": 15,
+      "name": {
+        "en_US": "Work"
+      },
+      "label": "Work",
+      "color": 9
+    }
+  ],
+  "todo": [
+    {
+      "id": 68,
+      "name": "Change left screen cable",
+      "priority": "0",
+      "state": "01_in_progress",
+      "active": true,
+      "sequence": 10,
+      "display_in_project": true,
+      "has_template_ancestor": false,
+      "create_uid": 2,
+      "write_uid": 2,
+      "create_date": "2026-11-28T00:45:07Z",
+      "write_date": "2026-11-28T00:45:07Z"
+    },
+    {
+      "id": 73,
+      "name": "Empty Trash Bins",
+      "priority": "0",
+      "state": "01_in_progress",
+      "active": true,
+      "sequence": 10,
+      "date_deadline": "2026-12-03T00:44:00Z",
+      "display_in_project": true,
+      "has_template_ancestor": false,
+      "create_uid": 2,
+      "write_uid": 2,
+      "create_date": "2026-11-28T00:45:07Z",
+      "write_date": "2026-11-28T00:45:07Z"
+    },
+    {
+      "id": 77,
+      "name": "Fix the gate",
+      "priority": "3",
+      "state": "01_in_progress",
+      "active": true,
+      "sequence": 10,
+      "display_in_project": true,
+      "has_template_ancestor": false,
+      "create_uid": 2,
+      "write_uid": 2,
+      "create_date": "2026-11-28T00:45:07Z",
+      "write_date": "2026-11-28T00:45:07Z"
+    },
+    {
+      "id": 90,
+      "name": "Plan the offsite",
+      "priority": "0",
+      "state": "1_canceled",
+      "active": true,
+      "sequence": 10,
+      "display_in_project": true,
+      "has_template_ancestor": false,
+      "create_uid": 2,
+      "write_uid": 2,
+      "create_date": "2026-11-28T00:45:07Z",
+      "write_date": "2026-11-28T00:45:07Z"
+    },
+    {
+      "id": 95,
+      "name": "Marc's private errand",
+      "priority": "0",
+      "state": "01_in_progress",
+      "active": true,
+      "sequence": 10,
+      "display_in_project": true,
+      "has_template_ancestor": false,
+      "create_uid": 5,
+      "write_uid": 5,
+      "create_date": "2026-11-28T00:45:07Z",
+      "write_date": "2026-11-28T00:45:07Z"
+    },
+    {
+      "id": 137,
+      "name": "Call the plumber",
+      "priority": "0",
+      "state": "01_in_progress",
+      "active": true,
+      "sequence": 10,
+      "display_in_project": true,
+      "has_template_ancestor": false,
+      "create_uid": 2,
+      "write_uid": 2,
+      "create_date": "2026-11-28T08:00:00Z",
+      "write_date": "2026-11-28T08:00:00Z"
+    },
+    {
+      "id": 200,
+      "name": "Pour the foundations",
+      "project_id": 7,
+      "priority": "3",
+      "state": "01_in_progress",
+      "active": true,
+      "sequence": 10,
+      "display_in_project": true,
+      "has_template_ancestor": false,
+      "create_uid": 1,
+      "write_uid": 1,
+      "create_date": "2026-11-27T10:00:00Z",
+      "write_date": "2026-11-27T10:00:00Z"
+    }
+  ],
+  "todo_user": [
+    {
+      "id": 101,
+      "task_id": 68,
+      "user_id": 2,
+      "stage_id": 7
+    },
+    {
+      "id": 102,
+      "task_id": 73,
+      "user_id": 2,
+      "stage_id": 7
+    },
+    {
+      "id": 103,
+      "task_id": 73,
+      "user_id": 5,
+      "stage_id": 14
+    },
+    {
+      "id": 104,
+      "task_id": 77,
+      "user_id": 2,
+      "stage_id": 7
+    },
+    {
+      "id": 105,
+      "task_id": 90,
+      "user_id": 2,
+      "stage_id": 6
+    },
+    {
+      "id": 106,
+      "task_id": 137,
+      "user_id": 2,
+      "stage_id": 6
+    },
+    {
+      "id": 107,
+      "task_id": 95,
+      "user_id": 5,
+      "stage_id": 12
+    },
+    {
+      "id": 120,
+      "task_id": 200,
+      "user_id": 2,
+      "stage_id": 7,
+      "write_uid": 1,
+      "write_date": "2026-11-27T10:00:00Z"
+    }
+  ],
+  "todo_tag": [
+    {
+      "id": "73:15",
+      "project_task_id": 73,
+      "project_tags_id": 15
+    },
+    {
+      "id": "200:15",
+      "project_task_id": 200,
+      "project_tags_id": 15
+    }
+  ],
+  "message": [
+    {
+      "id": 4001,
+      "model": "project.task",
+      "res_id": 68,
+      "message_type": "notification",
+      "subtype_id": 29,
+      "author_id": 3,
+      "body": "<div><p>This new task is not part of any project.</p></div>",
+      "date": "2026-11-28T00:45:07Z"
+    },
+    {
+      "id": 4002,
+      "model": "project.task",
+      "res_id": 137,
+      "message_type": "notification",
+      "subtype_id": 29,
+      "author_id": 3,
+      "body": "<div><p>This new task is not part of any project.</p></div>",
+      "date": "2026-11-28T08:00:00Z"
+    }
+  ]
+}

@@ -1,0 +1,510 @@
+{
+ "partner": [
+  {
+   "id": 3,
+   "name": "Mitchell Admin",
+   "email": "admin@example.com",
+   "active": true
+  },
+  {
+   "id": 6,
+   "name": "Marc Demo",
+   "email": "mark.brown23@example.com",
+   "active": true
+  },
+  {
+   "id": 7,
+   "name": "Monica Light",
+   "email": "light@example.com",
+   "active": true
+  },
+  {
+   "id": 8,
+   "name": "Joel Willis",
+   "email": "joel.willis63@example.com",
+   "active": true
+  },
+  {
+   "id": 9,
+   "name": "Sam Newman",
+   "email": "sam@example.com",
+   "active": true
+  }
+ ],
+ "person": [
+  {
+   "id": 2,
+   "login": "admin",
+   "partner_id": 3,
+   "partner.name": "Mitchell Admin",
+   "partner.email": "admin@example.com",
+   "active": true,
+   "share": false,
+   "company_id": 1,
+   "notification_type": "email",
+   "is_regular": true
+  },
+  {
+   "id": 5,
+   "login": "demo",
+   "partner_id": 6,
+   "partner.name": "Marc Demo",
+   "partner.email": "mark.brown23@example.com",
+   "active": true,
+   "share": false,
+   "company_id": 1,
+   "notification_type": "email",
+   "is_regular": true
+  },
+  {
+   "id": 6,
+   "login": "light",
+   "partner_id": 7,
+   "partner.name": "Monica Light",
+   "partner.email": "light@example.com",
+   "active": true,
+   "share": false,
+   "company_id": 1,
+   "notification_type": "email",
+   "is_regular": false
+  },
+  {
+   "id": 7,
+   "login": "portal",
+   "partner_id": 8,
+   "partner.name": "Joel Willis",
+   "partner.email": "joel.willis63@example.com",
+   "active": true,
+   "share": true,
+   "company_id": 1,
+   "notification_type": "email",
+   "is_regular": false
+  },
+  {
+   "id": 8,
+   "login": "sam",
+   "partner_id": 9,
+   "partner.name": "Sam Newman",
+   "partner.email": "sam@example.com",
+   "active": true,
+   "share": false,
+   "company_id": 1,
+   "notification_type": "inbox",
+   "is_regular": true
+  }
+ ],
+ "todo": [
+  {
+   "id": 195,
+   "name": "Analyst3: chatter test",
+   "priority": "0",
+   "state": "01_in_progress",
+   "active": true,
+   "sequence": 10,
+   "display_in_project": true,
+   "has_template_ancestor": false,
+   "date_assign": "2026-11-28T12:08:04Z",
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-11-28T12:08:03Z",
+   "write_date": "2026-11-28T12:08:03Z"
+  },
+  {
+   "id": 95,
+   "name": "Marc's private errand",
+   "priority": "0",
+   "state": "01_in_progress",
+   "active": true,
+   "sequence": 10,
+   "display_in_project": true,
+   "has_template_ancestor": false,
+   "create_uid": 5,
+   "write_uid": 5,
+   "create_date": "2026-11-27T09:00:00Z",
+   "write_date": "2026-11-27T09:00:00Z"
+  },
+  {
+   "id": 196,
+   "name": "Analyst5: multi-edit two",
+   "priority": "0",
+   "state": "01_in_progress",
+   "active": true,
+   "sequence": 10,
+   "display_in_project": true,
+   "has_template_ancestor": false,
+   "date_assign": "2026-11-28T12:10:00Z",
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-11-28T12:10:00Z",
+   "write_date": "2026-11-28T12:10:00Z"
+  }
+ ],
+ "todo_detail": [
+  { "id": 195, "name": "Analyst3: chatter test", "priority": "0", "state": "01_in_progress", "active": true, "create_date": "2026-11-28T12:08:03Z" },
+  { "id": 95, "name": "Marc's private errand", "priority": "0", "state": "01_in_progress", "active": true, "create_date": "2026-11-27T09:00:00Z" },
+  { "id": 196, "name": "Analyst5: multi-edit two", "priority": "0", "state": "01_in_progress", "active": true, "create_date": "2026-11-28T12:10:00Z" }
+ ],
+ "personal_stage": [
+  {
+   "id": 5,
+   "name": {
+    "en_US": "Inbox"
+   },
+   "label": "Inbox",
+   "sequence": 1,
+   "fold": false,
+   "user_id": 2,
+   "active": true
+  },
+  {
+   "id": 12,
+   "name": {
+    "en_US": "Inbox"
+   },
+   "label": "Inbox",
+   "sequence": 1,
+   "fold": false,
+   "user_id": 5,
+   "active": true
+  }
+ ],
+ "todo_user": [
+  {
+   "id": 701,
+   "task_id": 195,
+   "user_id": 2,
+   "stage_id": 5
+  },
+  {
+   "id": 702,
+   "task_id": 95,
+   "user_id": 5,
+   "stage_id": 12
+  },
+  {
+   "id": 703,
+   "task_id": 196,
+   "user_id": 2,
+   "stage_id": 5
+  }
+ ],
+ "follower": [
+  {
+   "id": 632,
+   "res_model": "project.task",
+   "res_id": 195,
+   "partner_id": 3,
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-11-28T12:08:03Z",
+   "write_date": "2026-11-28T12:08:03Z"
+  },
+  {
+   "id": 650,
+   "res_model": "project.task",
+   "res_id": 195,
+   "partner_id": 9,
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-11-28T11:00:00Z",
+   "write_date": "2026-11-28T11:00:00Z"
+  },
+  {
+   "id": 640,
+   "res_model": "project.task",
+   "res_id": 95,
+   "partner_id": 6,
+   "create_uid": 5,
+   "write_uid": 5,
+   "create_date": "2026-11-27T09:00:00Z",
+   "write_date": "2026-11-27T09:00:00Z"
+  },
+  {
+   "id": 651,
+   "res_model": "project.task",
+   "res_id": 196,
+   "partner_id": 3,
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-11-28T12:10:00Z",
+   "write_date": "2026-11-28T12:10:00Z"
+  }
+ ],
+ "follower_subtype": [
+  {
+   "id": "632:1",
+   "mail_followers_id": 632,
+   "mail_message_subtype_id": 1
+  },
+  {
+   "id": "650:1",
+   "mail_followers_id": 650,
+   "mail_message_subtype_id": 1
+  },
+  {
+   "id": "640:1",
+   "mail_followers_id": 640,
+   "mail_message_subtype_id": 1
+  },
+  {
+   "id": "651:1",
+   "mail_followers_id": 651,
+   "mail_message_subtype_id": 1
+  }
+ ],
+ "subtype": [
+  {
+   "id": 1,
+   "label": "Messages",
+   "description": null,
+   "res_model": null,
+   "internal": false,
+   "default": true,
+   "hidden": false,
+   "sequence": 0
+  },
+  {
+   "id": 4,
+   "label": "Important Notification",
+   "description": null,
+   "res_model": null,
+   "internal": true,
+   "default": false,
+   "hidden": false,
+   "sequence": 1
+  },
+  {
+   "id": 2,
+   "label": "Notes",
+   "description": null,
+   "res_model": null,
+   "internal": true,
+   "default": false,
+   "hidden": false,
+   "sequence": 90
+  },
+  {
+   "id": 3,
+   "label": "Activities",
+   "description": null,
+   "res_model": null,
+   "internal": true,
+   "default": false,
+   "hidden": false,
+   "sequence": 100
+  },
+  {
+   "id": 29,
+   "label": "Task Created",
+   "description": "Task Created",
+   "res_model": "project.task",
+   "internal": false,
+   "default": false,
+   "hidden": true,
+   "sequence": 1
+  },
+  {
+   "id": 30,
+   "label": "Stage Changed",
+   "description": "Stage changed",
+   "res_model": "project.task",
+   "internal": false,
+   "default": false,
+   "hidden": false,
+   "sequence": 1
+  },
+  {
+   "id": 35,
+   "label": "Task Done",
+   "description": "Task done",
+   "res_model": "project.task",
+   "internal": false,
+   "default": false,
+   "hidden": false,
+   "sequence": 105
+  },
+  {
+   "id": 37,
+   "label": "Task Rating",
+   "description": null,
+   "res_model": "project.task",
+   "internal": false,
+   "default": false,
+   "hidden": true,
+   "sequence": 108
+  }
+ ],
+ "message": [
+  {
+   "id": 5175,
+   "model": "project.task",
+   "res_id": 195,
+   "message_type": "notification",
+   "subtype_id": 29,
+   "author_id": 3,
+   "body": "<div><p>This new task is not part of any project.</p></div>",
+   "record_company_id": 1,
+   "email_add_signature": true,
+   "date": "2026-11-28T12:08:04Z",
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-11-28T12:08:03Z",
+   "write_date": "2026-11-28T12:08:03Z"
+  },
+  {
+   "id": 5203,
+   "model": "project.task",
+   "res_id": 195,
+   "message_type": "comment",
+   "subtype_id": 1,
+   "author_id": 3,
+   "subject": "Analyst3: chatter test",
+   "body": "<p>Please call the roofer</p>",
+   "parent_id": 5175,
+   "record_company_id": 1,
+   "email_add_signature": true,
+   "date": "2026-11-28T12:00:00Z",
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-11-28T12:00:00Z",
+   "write_date": "2026-11-28T12:00:00Z"
+  },
+  {
+   "id": 5202,
+   "model": "project.task",
+   "res_id": 195,
+   "message_type": "comment",
+   "subtype_id": 2,
+   "author_id": 3,
+   "subject": "Analyst3: chatter test",
+   "body": "<p>Internal: check with <a href=\"/odoo/res.partner/9\" class=\"o_mail_redirect\" data-oe-id=\"9\" data-oe-model=\"res.partner\" target=\"_blank\">@Sam Newman</a><br>second line</p>",
+   "parent_id": 5203,
+   "record_company_id": 1,
+   "email_add_signature": true,
+   "date": "2026-11-28T12:01:00Z",
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-11-28T12:01:00Z",
+   "write_date": "2026-11-28T12:01:00Z"
+  },
+  {
+   "id": 5200,
+   "model": "project.task",
+   "res_id": 195,
+   "message_type": "comment",
+   "subtype_id": 2,
+   "author_id": 6,
+   "subject": "Analyst3: chatter test",
+   "body": "<p>Marc's note</p>",
+   "record_company_id": 1,
+   "email_add_signature": true,
+   "date": "2026-11-28T12:08:30Z",
+   "create_uid": 5,
+   "write_uid": 5,
+   "create_date": "2026-11-28T12:08:30Z",
+   "write_date": "2026-11-28T12:08:30Z"
+  },
+  {
+   "id": 5201,
+   "model": "project.task",
+   "res_id": 195,
+   "message_type": "tracking",
+   "subtype_id": 2,
+   "is_internal": true,
+   "author_id": 3,
+   "body": "<div>Low priority → <b>High priority</b> <i>(Priority)</i>\n</div>",
+   "date": "2026-11-28T12:08:40Z",
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-11-28T12:08:40Z",
+   "write_date": "2026-11-28T12:08:40Z"
+  },
+  {
+   "id": 5300,
+   "model": "project.task",
+   "res_id": 95,
+   "message_type": "notification",
+   "subtype_id": 29,
+   "author_id": 6,
+   "body": "<div><p>This new task is not part of any project.</p></div>",
+   "date": "2026-11-27T09:00:00Z",
+   "create_uid": 5,
+   "write_uid": 5,
+   "create_date": "2026-11-27T09:00:00Z",
+   "write_date": "2026-11-27T09:00:00Z"
+  }
+ ],
+ "message_partner": [
+  {
+   "id": "5203:9",
+   "mail_message_id": 5203,
+   "res_partner_id": 9
+  },
+  {
+   "id": "5202:9",
+   "mail_message_id": 5202,
+   "res_partner_id": 9
+  }
+ ],
+ "notification": [
+  {
+   "id": 900,
+   "author_id": 3,
+   "mail_message_id": 5203,
+   "res_partner_id": 9,
+   "notification_type": "inbox",
+   "notification_status": "sent",
+   "is_read": false
+  },
+  {
+   "id": 901,
+   "author_id": 3,
+   "mail_message_id": 5202,
+   "res_partner_id": 9,
+   "notification_type": "inbox",
+   "notification_status": "sent",
+   "is_read": false
+  }
+ ],
+ "attachment": [
+  {
+   "id": 1455,
+   "name": "analyst3-notes.txt",
+   "res_model": "project.task",
+   "res_id": 195,
+   "type": "binary",
+   "mimetype": "text/plain",
+   "file_size": 34,
+   "checksum": "f8b136ec68ee99e7bb5bdf7138bb6f9fbaa70c08",
+   "store_fname": "f8/f8b136ec68ee99e7bb5bdf7138bb6f9fbaa70c08",
+   "company_id": 1,
+   "create_uid": 2,
+   "create_date": "2026-11-28T12:11:58Z",
+   "write_uid": 2,
+   "write_date": "2026-11-28T12:12:04Z"
+  },
+  {
+   "id": 1460,
+   "name": "receipt.pdf",
+   "res_model": "project.task",
+   "res_id": 95,
+   "type": "binary",
+   "mimetype": "application/pdf",
+   "file_size": 1200,
+   "company_id": 1,
+   "create_uid": 5,
+   "create_date": "2026-11-27T09:05:00Z",
+   "write_uid": 5,
+   "write_date": "2026-11-27T09:05:00Z"
+  }
+ ],
+ "message_attachment": [
+  {
+   "id": "5200:1455",
+   "message_id": 5200,
+   "attachment_id": 1455
+  }
+ ],
+ "reaction": [],
+ "bookmark": []
+}

@@ -1,0 +1,37 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# ir_attachment: the files of my to-dos (name, type, size, who, when). Never inserted or
+# updated by nodo-4 (files live in Odoo's filestore, Q-C4: option A); removed only by
+# delete_attachment and delete_message, whose bytes then stay on Odoo's disk (Q-C7).
+# delete_todo reads it to refuse a to-do that still has files.
+# Spec: agents/chunks/03-chatter/notes/attachments.md.
+datasource: odoo
+table: ir_attachment
+title: Attachment
+allow: { actions: [delete] }
+columns:
+  - { name: id, type: int, flags: [id] }
+  - { name: name, type: string, flags: [title, searchable] }
+  - { name: res_model, type: string }
+  - { name: res_id, type: int }
+  - { name: type, type: string }
+  - { name: mimetype, type: string }
+  - { name: file_size, type: int, label: Size }
+  - { name: checksum, type: string, flags: [hidden] }
+  - { name: store_fname, type: string, flags: [hidden] }
+  - { name: company_id, type: int }
+  - { name: create_uid, type: int }
+  - { name: create_date, type: timestamp }
+  - { name: write_uid, type: int }
+  - { name: write_date, type: timestamp }
+invariants:
+  res_id:
+    script: |
+      // Chunk 05 (Q-S1): an assignee, or a follower of the to-do (read by its link; never on the board).
+      table.with_condition(sql::expr(
+        "res_model = 'project.task' AND res_id::integer IN (SELECT r.task_id FROM project_task_user_rel r WHERE r.user_id = {} UNION SELECT f.res_id FROM mail_followers f JOIN res_users fu ON fu.partner_id = f.partner_id JOIN project_task ft ON ft.id = f.res_id WHERE f.res_model = 'project.task' AND fu.id = {} AND ft.project_id IS NULL AND ft.parent_id IS NULL)",
+        [session.uid, session.uid]));
+      table.before_delete(|id| throw "Files are removed by the chatter's actions only");
+    exceptions:
+      - { type: action, name: delete_todo, when: 'session.uid != ()' }
+      - { type: action, name: delete_message, when: 'session.uid != ()' }
+      - { type: action, name: delete_attachment, when: 'session.uid != ()' }

@@ -1,0 +1,117 @@
+<!doctype html>
+<!-- Wireframe, chunk 02 form, phone (full screen). Same controls and states as form-panel.html.
+     Spec: agents/chunks/02-form/notes/*.md; answers Q-F1..Q-F5. Layout and labels only. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wireframe: to-do form (phone)</title>
+<style>
+  body { font-family: sans-serif; font-size: 14px; margin: 12px; }
+  .phones { display: flex; flex-wrap: wrap; gap: 16px; }
+  .phone { width: 375px; height: 740px; border: 2px solid #000; overflow: hidden; position: relative; }
+  .phone h3 { margin: 0; padding: 4px 8px; font-size: 12px; background: #eee; border-bottom: 1px solid #000; }
+  .bar { display: flex; gap: 8px; align-items: center; border-bottom: 1px solid #000; padding: 10px 8px; }
+  .grow { flex: 1; }
+  .box { border: 1px dashed #666; padding: 8px; }
+  .btn { border: 1px solid #000; padding: 8px 12px; display: inline-block; min-width: 24px; text-align: center; }
+  .muted { color: #888; }
+  .row { padding: 8px; }
+  .label { font-weight: bold; display: block; margin-bottom: 4px; }
+  .chip { border: 1px solid #000; border-radius: 14px; padding: 6px 10px; display: inline-block; margin: 2px; }
+  .note { border: 1px solid #000; padding: 8px; margin: 8px; }
+  .err { border: 2px solid #000; }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; border-top: 2px solid #000; background: #fff; }
+  .sheet div { padding: 12px; border-bottom: 1px solid #ccc; }
+  .anno { font-size: 12px; color: #555; font-style: italic; }
+</style>
+</head>
+<body>
+<p class="anno">Tapping a card opens the form full screen; ← goes back to the board (pending changes saved first).
+Swipe left/right moves through the pager. Targets are at least 44 px.</p>
+
+<div class="phones">
+
+  <!-- 1. the form -->
+  <div class="phone">
+    <h3>1. To-do 138, saved</h3>
+    <div class="bar"><span class="btn">←</span> <b class="grow">Analyst: keywords</b> <span class="muted">Saved</span> <span class="btn">⋮</span></div>
+    <div class="row"><span class="label">Column</span><span class="box">Inbox ▾</span>
+      <span class="anno">select: Inbox, Today, This Week, This Month, Later, Done, Cancelled</span></div>
+    <div class="row"><div class="box" style="font-size:20px">Analyst: keywords</div></div>
+    <div class="row"><span class="btn">★</span><span class="btn">☆</span><span class="btn">☆</span> <span class="grow"></span> <span class="btn">○ Mark as done</span></div>
+    <div class="row"><span class="label">Assignees</span>
+      <span class="chip">MD Marc Demo ×</span><span class="chip">MA Mitchell Admin ×</span><span class="chip muted">+ Add</span></div>
+    <div class="row"><span class="label">Tags</span>
+      <span class="chip">AnalystNewTag ×</span><span class="chip">Office ×</span><span class="chip muted">+ Add</span></div>
+    <div class="row"><span class="label">Deadline</span><span class="box muted">Add a deadline</span></div>
+    <div class="row"><div class="box" style="height:120px">Pay the invoice from the printer company.<br>Ask Marc about the toner model.</div>
+      <span class="anno">Type Here... when empty; toolbar above the keyboard while editing</span></div>
+    <div class="row muted">‹ 3 / 15 ›</div>
+  </div>
+
+  <!-- 2. menu and tag picker -->
+  <div class="phone">
+    <h3>2. ⋮ menu (bottom sheet)</h3>
+    <div class="bar"><span class="btn">←</span> <b class="grow">Analyst: keywords</b> <span class="muted">Saved</span> <span class="btn">⋮</span></div>
+    <div class="row muted">(form dimmed)</div>
+    <div class="sheet">
+      <div>Duplicate</div>
+      <div>Archive</div>
+      <div>Delete</div>
+      <div>Version history</div>
+      <div class="muted">Convert to Task <i>(later)</i></div>
+      <div>Cancel</div>
+    </div>
+  </div>
+
+  <div class="phone">
+    <h3>3. Adding a tag (full-screen picker)</h3>
+    <div class="bar"><span class="btn">←</span> <b class="grow">Tags</b> <span class="btn">Done</span></div>
+    <div class="row"><div class="box">wind|</div></div>
+    <div class="row">☐ Windows</div>
+    <div class="row muted">+ Create "wind"</div>
+    <div class="row"><span class="label">Selected</span><span class="chip">AnalystNewTag ×</span><span class="chip">Office ×</span></div>
+    <p class="anno" style="margin:8px">The new tag is created when the to-do saves. The assignee picker works the same way, internal users only, no Invite.</p>
+  </div>
+
+  <!-- states -->
+  <div class="phone">
+    <h3>4. Saving, then removing myself</h3>
+    <div class="bar"><span class="btn">←</span> <b class="grow">Analyst: keywords</b> <span>Saving…</span> <span class="btn">Discard</span></div>
+    <div class="row"><span class="label">Assignees</span><span class="chip">MD Marc Demo ×</span><span class="chip muted"><s>MA Mitchell Admin</s></span></div>
+    <div class="note">Remove yourself? The to-do leaves your board; only the other assignees keep it.<br><br>
+      <span class="btn">Remove me</span> <span class="btn">Keep me</span></div>
+    <p class="anno" style="margin:8px">After Remove me: back to the board, toast "Removed from Analyst: keywords".</p>
+  </div>
+
+  <div class="phone">
+    <h3>5. Refused save</h3>
+    <div class="bar"><span class="btn">←</span> <b class="grow">Analyst: keywords</b> <span class="btn">⋮</span></div>
+    <div class="note err">Not saved: Joel Willis can't be assigned<br><span class="btn">Retry</span> <span class="btn">Discard</span></div>
+    <div class="row"><span class="label">Assignees</span><span class="chip">MD Marc Demo ×</span><span class="chip">MA Mitchell Admin ×</span><span class="chip err">JW Joel Willis ×</span></div>
+  </div>
+
+  <div class="phone">
+    <h3>6. New to-do, title missing</h3>
+    <div class="bar"><span class="btn">←</span> <b class="grow">New to-do</b></div>
+    <div class="row"><span class="label">Column</span><span class="box">Inbox ▾</span></div>
+    <div class="row"><div class="box err muted" style="font-size:20px">Task Title...</div>
+      <span>Give the to-do a title</span></div>
+    <div class="row"><span class="btn">☆</span><span class="btn">☆</span><span class="btn">☆</span> <span class="btn">○</span></div>
+    <div class="row"><span class="label">Assignees</span><span class="chip">MA Mitchell Admin ×</span><span class="chip muted">+ Add</span></div>
+    <div class="row"><span class="label">Tags</span><span class="chip muted">+ Add</span></div>
+    <div class="row"><span class="label">Deadline</span><span class="box muted">Add a deadline</span></div>
+    <div class="row"><div class="box muted" style="height:60px">Buy milk and bread</div></div>
+    <div class="note">Not saved: Give the to-do a title<br><span class="btn">Discard the new to-do</span> <span class="btn">Keep editing</span></div>
+  </div>
+
+  <div class="phone">
+    <h3>7. To-do gone or no longer mine</h3>
+    <div class="bar"><span class="btn">←</span> <b class="grow">To-dos</b></div>
+    <div class="note">This to-do isn't on your board. It may have been deleted, or you are no longer assigned to it.<br><br>
+      <span class="btn">Back to the board</span></div>
+  </div>
+
+</div>
+</body>
+</html>

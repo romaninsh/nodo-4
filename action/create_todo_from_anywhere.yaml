@@ -1,0 +1,84 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# "Add a To-Do" from anywhere (Odoo's wizard mail.activity.todo.create): a to-do for me alone
+# (the quick add's row set: my assignee row in my first column, my follower, "Task Created",
+# the note as its description) AND a To-Do activity on it for me, due on the date given.
+# Spec: agents/chunks/04-activities/notes/add-a-todo-wizard.md.
+# atomic: the to-do must never exist without its columns, chatter or activity.
+kind: script
+label: Add a To-Do
+atomic: true
+params:
+  summary: { type: string, required: false }
+  # YYYY-MM-DD; empty = today in my time zone.
+  date_deadline: { type: string, required: false }
+  # Plain text (Q-A5): the to-do's description.
+  note_text: { type: string, required: false }
+body: |
+  import "board" as b;
+  import "odoo_mail" as m;
+  let me = session.uid;
+  if me == () { fail("Sign in first"); }
+  let summary = if args.summary == () { "" } else { `${args.summary}` };
+  summary.trim();
+  // Q-A7: Summary stays required, as in Odoo.
+  if summary == "" { fail("Write what to do"); }
+  let author = table("person").get(me);
+  let at = now();
+
+  let ty = b::default_type(table("activity_type").list());
+  if ty == () { fail("Pick an activity type for to-dos"); }
+
+  let day = ();
+  if args.date_deadline != () && args.date_deadline != "" {
+    let picked = b::valid_day(args.date_deadline);
+    if picked == () { fail(b::date_range_message()); }
+    day = picked.format("%Y-%m-%d");
+  } else {
+    let today = today();
+    let tz = author["partner.tz"];
+    if tz != () && tz != "" && tz != "UTC" {
+      let r = table("local_today", #{ tz: tz }).first();
+      if r != () { today = date(r.day); }
+    }
+    day = today.format("%Y-%m-%d");
+  }
+
+  // The to-do (the wizard's project.task.create: name, description, deadline at 00:00 UTC, me).
+  let task = b::new_todo_row(summary, "0", at);
+  task.date_assign = m::seconds(at);
+  task.date_deadline = date(day);
+  let id = table("todo").insert(task);
+  let note = m::note_html(args.note_text);
+  if note != () { table("todo_text").patch(id, #{ description: note }); }
+
+  // My assignee row in my first column (my default columns first when I have none).
+  let first = b::first_stage(table("personal_stage").where("user_id", me).list());
+  if first == () {
+    for s in m::default_stages(me, at) {
+      let sid = table("personal_stage").insert(s);
+      if first == () { first = sid; }
+    }
+  }
+  table("todo_user").insert(#{ task_id: id, user_id: me, stage_id: first });
+
+  // Me as follower (Messages), "Task Created".
+  let pid = parse_int(`${author.partner_id}`);
+  let fid = table("follower").insert(m::follower_row(id, pid));
+  table("follower_subtype").insert(#{ mail_followers_id: fid, mail_message_subtype_id: 1 });
+  table("message").insert(m::created(id, author, at));
+
+  // The To-Do activity (created directly by the wizard: automated and note left empty).
+  let aid = table("activity").insert(#{
+    res_model: "project.task",
+    res_model_id: 2146,
+    res_id: id,
+    res_name: summary,
+    activity_type_id: parse_int(`${ty.id}`),
+    summary: summary,
+    date_deadline: date(day),
+    user_id: me,
+    user_tz: author["partner.tz"],
+    technical_usage: "none",
+    active: true,
+  });
+  #{ id: id, activity_id: aid, message: "Your to-do has been successfully added to your pipeline." }

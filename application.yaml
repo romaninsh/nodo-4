@@ -1,0 +1,22 @@
+session:
+  table: session
+  identity: odoo_user
+  password_schemes: [pbkdf2_sha512]
+  valid: >-
+    (identity == () || (identity.active == true && identity.share != true && identity.is_regular == true))
+    && (session.assumed || session.expires_at > now())
+  principal: |
+    if identity == () {
+      #{ name: if session.name == () { "desktop" } else { session.name }, uid: session.uid }
+    } else {
+      #{ name: identity.login, id: session.uid }
+    }
+  fields:
+    uid: {}
+    name: {}
+  signed_out: [sign_in]
+  desktop: '#{ uid: user_id, name: user }'
+user: { table: odoo_user, label: login }
+# One profile, the same .env as before; access tests need a declared profile.
+profiles:
+  local: { env_file: .env }

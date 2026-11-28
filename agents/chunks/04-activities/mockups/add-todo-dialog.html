@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wireframe: Add a To-Do dialog (chunk 04)</title>
+<!-- Spec: notes/add-a-todo-wizard.md. Answer Q-A7 applied (unchanged from Odoo). Grey wireframe. -->
+<style>
+  body { font-family: sans-serif; font-size: 14px; margin: 0; background: #f4f4f4; }
+  h2 { margin: 24px 12px 4px; font-size: 16px; }
+  .anno { font-size: 12px; color: #555; font-style: italic; margin: 2px 12px 8px; max-width: 900px; }
+  .row-of { display: flex; gap: 24px; align-items: flex-start; margin: 0 12px; flex-wrap: wrap; }
+  .dialog { width: 560px; border: 2px solid #000; background: #fff; }
+  .head { display: flex; padding: 12px 16px; border-bottom: 1px solid #000; font-weight: bold; font-size: 16px; }
+  .grow { flex: 1; }
+  .body { padding: 12px 16px; }
+  .f { display: flex; gap: 12px; align-items: center; padding: 7px 0; }
+  .f label { width: 100px; }
+  .f label.req { color: #900; }
+  .input { flex: 1; border-bottom: 1px solid #000; padding: 3px 0; }
+  .input.focus { border-bottom: 2px solid #000; }
+  .note { border: 1px solid #666; min-height: 80px; padding: 6px; white-space: pre-wrap; margin-top: 8px; }
+  .ph { color: #999; }
+  .foot { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid #000; align-items: center; }
+  .btn { border: 1px solid #000; padding: 4px 12px; display: inline-block; }
+  .btn.primary { background: #bbb; font-weight: bold; }
+  .btn.off { color: #aaa; border-color: #aaa; }
+  .err { border: 1px solid #900; color: #900; padding: 6px 8px; margin-bottom: 8px; }
+  .kbd { border: 1px solid #999; padding: 0 4px; font-size: 11px; }
+  .toast { border: 1px solid #000; background: #fff; padding: 8px 12px; display: inline-flex; gap: 16px; align-items: center; border-left: 6px solid #6a6; }
+  .overlay { background: rgba(0,0,0,.25); padding: 30px; display: inline-block; }
+  .prompt { width: 380px; border: 2px solid #000; background: #fff; }
+  .phone { width: 390px; border: 2px solid #000; background: #fff; min-height: 640px; display: flex; flex-direction: column; }
+</style>
+</head>
+<body>
+
+<h2>1. Opened from the header menu or Alt+Shift+T (Ctrl+Shift+T on a Mac), on any screen</h2>
+<p class="anno">Odoo's dialog and words. Summary is required and focused; Due Date defaults to today; the to-do and its
+To-Do activity are mine ("Assigned to me" as text, not a disabled picker). The note is a plain box; it becomes
+the to-do's description. Enter in Summary or Ctrl/Cmd+Enter = Add To-Do.</p>
+<div class="row-of">
+  <div class="dialog">
+    <div class="head"><span class="grow">Add a To-Do</span><span>✕</span></div>
+    <div class="body">
+      <div class="f"><label class="req">Summary</label><span class="input focus ph">Reminder to...</span></div>
+      <div class="f"><label>Due Date</label><span class="input">Nov 28 <span class="ph">(today)</span></span></div>
+      <div class="f"><label>Assigned to</label><span>[MA] Mitchell Admin (me)</span></div>
+      <div class="note ph">Add details about your to-do...</div>
+    </div>
+    <div class="foot"><span class="btn primary">Add To-Do</span><span class="btn">Discard</span><span class="grow"></span><span class="ph" style="font-size:12px"><span class="kbd">Enter</span> add</span></div>
+  </div>
+</div>
+
+<h2>2. Filled in</h2>
+<div class="row-of">
+  <div class="dialog">
+    <div class="head"><span class="grow">Add a To-Do</span><span>✕</span></div>
+    <div class="body">
+      <div class="f"><label>Summary</label><span class="input">Analyst4: wizard to-do</span></div>
+      <div class="f"><label>Due Date</label><span class="input">Dec 2</span></div>
+      <div class="f"><label>Assigned to</label><span>[MA] Mitchell Admin (me)</span></div>
+      <div class="note">First line of details &amp; more</div>
+    </div>
+    <div class="foot"><span class="btn primary">Add To-Do</span><span class="btn">Discard</span></div>
+  </div>
+</div>
+
+<h2>3. After Add To-Do</h2>
+<p class="anno">The dialog closes; Odoo's toast, plus "Open" (ours). The card appears in my first column at once (live).</p>
+<div class="row-of"><div class="toast">Your to-do has been successfully added to your pipeline. <b><u>Open</u></b> <span>✕</span></div></div>
+
+<h2>4. States</h2>
+<div class="row-of">
+  <div class="dialog">
+    <div class="head"><span class="grow">Add a To-Do</span><span>✕</span></div>
+    <div class="body">
+      <div class="err">Write what to do</div>
+      <div class="f"><label class="req">Summary</label><span class="input ph" style="border-color:#900">Reminder to...</span></div>
+      <div class="f"><label>Due Date</label><span class="input">Nov 28</span></div>
+    </div>
+    <div class="foot"><span class="btn primary">Add To-Do</span><span class="btn">Discard</span></div>
+  </div>
+  <div class="dialog">
+    <div class="head"><span class="grow">Add a To-Do</span><span>✕</span></div>
+    <div class="body">
+      <div class="f"><label>Summary</label><span class="input">Call the bank</span></div>
+    </div>
+    <div class="foot"><span class="btn primary off">Adding…</span><span class="btn off">Discard</span></div>
+  </div>
+  <div class="dialog">
+    <div class="head"><span class="grow">Add a To-Do</span><span>✕</span></div>
+    <div class="body">
+      <div class="err">Couldn't add the to-do: you are signed out. Sign in again; what you typed is kept.</div>
+      <div class="f"><label>Summary</label><span class="input">Call the bank</span></div>
+    </div>
+    <div class="foot"><span class="btn primary">Add To-Do</span><span class="btn">Discard</span></div>
+  </div>
+</div>
+
+<h2>5. Closing with text typed (binding rule)</h2>
+<div class="row-of">
+  <div class="overlay">
+    <div class="prompt">
+      <div class="head">Add this to-do?</div>
+      <div class="body">You typed a to-do that isn't added yet.</div>
+      <div class="foot"><span class="btn primary">Add To-Do</span><span class="btn">Discard</span><span class="btn">Keep editing</span></div>
+    </div>
+  </div>
+</div>
+
+<h2>6. Phone (390 px): full-screen sheet</h2>
+<p class="anno">Opened from the header's Activities sheet (the shortcut doesn't exist on a phone).</p>
+<div class="row-of">
+  <div class="phone">
+    <div class="head"><span>✕</span><span class="grow" style="text-align:center">Add a To-Do</span><span class="btn primary">Add</span></div>
+    <div class="body" style="flex:1">
+      <div class="f" style="flex-direction:column;align-items:stretch"><label class="req">Summary</label><span class="input focus ph">Reminder to...</span></div>
+      <div class="f" style="flex-direction:column;align-items:stretch"><label>Due Date</label><span class="input">Nov 28 (today)</span></div>
+      <div class="f">Assigned to me</div>
+      <div class="note ph" style="min-height:160px">Add details about your to-do...</div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

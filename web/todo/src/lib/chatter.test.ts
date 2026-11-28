@@ -1,0 +1,63 @@
+import { describe, expect, it } from "vitest";
+import { bubbleOf, canEdit, dayLabel, editableText, headerOf, highlight, isEmpty, mentionQuery, mentionedIn, mentionsOf, safeBody, sizeLabel, withDays, type ChatMessage } from "./chatter";
+
+const MENTION = `<a href="/odoo/res.partner/9" class="o_mail_redirect" data-oe-id="9" data-oe-model="res.partner" target="_blank">@Sam Newman</a>`;
+const msg = (p: Partial<ChatMessage>): ChatMessage => ({
+  id: "1", message_type: "comment", subtype_id: 1, subtype_label: null, author_id: 3, author_name: "Mitchell Admin",
+  body: "<p>Hi</p>", date: "2026-11-28T12:00:00Z", pinned_at: null, edited: false, attachment_ids: [], ...p,
+});
+
+describe("chatter rules", () => {
+  it("bubbles: mine, mentions me, others; none for notes and notices", () => {
+    expect(bubbleOf(msg({}), "3")).toBe("mine");
+    expect(bubbleOf(msg({ author_id: 6, body: `<p>${MENTION}</p>` }), "9")).toBe("me");
+    expect(bubbleOf(msg({ author_id: 6 }), "3")).toBe("other");
+    expect(bubbleOf(msg({ subtype_id: 2 }), "3")).toBeNull();
+    expect(bubbleOf(msg({ message_type: "tracking" }), "3")).toBeNull();
+  });
+  it("header: the subtype's description, not on messages and notes", () => {
+    expect(headerOf(msg({ message_type: "notification", subtype_id: 29, subtype_label: "Task Created" }))).toBe("Task Created");
+    expect(headerOf(msg({ subtype_id: 2, subtype_label: null }))).toBeNull();
+  });
+  it("a deleted message is hidden; only my own comments can be edited", () => {
+    const gone = msg({ body: `<span class="o-mail-Message-edited" data-o-datetime="2026-11-28 12:14:43"></span>` });
+    expect(isEmpty(gone)).toBe(true);
+    expect(canEdit(gone, "3")).toBe(false);
+    expect(canEdit(msg({}), "3")).toBe(true);
+    expect(canEdit(msg({ author_id: 6 }), "3")).toBe(false);
+    expect(canEdit(msg({ message_type: "tracking" }), "3")).toBe(false);
+  });
+  it("days: Today, Yesterday, then the date", () => {
+    const now = new Date("2026-11-28T15:00:00");
+    expect(dayLabel("2026-11-28T09:00:00", now)).toBe("Today");
+    expect(dayLabel("2026-11-27T09:00:00", now)).toBe("Yesterday");
+    expect(dayLabel("2026-11-20T09:00:00", now)).toBe("Nov 20, 2026");
+    const rows = withDays([{ date: "2026-11-28T10:00:00" }, { date: "2026-11-28T09:00:00" }, { date: "2026-11-27T09:00:00" }], now);
+    expect(rows.filter((r) => "day" in r).length).toBe(2);
+  });
+  it("mentions in the composer", () => {
+    expect(mentionQuery("Can you check this, @Ma", 23)).toEqual({ start: 20, query: "Ma" });
+    expect(mentionQuery("mail@x", 6)).toBeNull();
+    const sam = { id: "8", partner_id: "9", name: "Sam Newman", login: "sam" };
+    expect(mentionedIn("Ask @Sam Newman now", [sam])).toEqual(["9"]);
+    expect(mentionedIn("Ask Sam", [sam])).toEqual([]);
+  });
+  it("editing: a stored body back to text and its mentions", () => {
+    const body = `<p>Internal: check with ${MENTION}<br>second line<span class="o-mail-Message-edited" data-o-datetime="x"></span></p>`;
+    expect(editableText(body)).toBe("Internal: check with @Sam Newman\nsecond line");
+    expect(mentionsOf(body)).toEqual([{ partner_id: "9", name: "Sam Newman" }]);
+  });
+  it("bodies: scripts and handlers go, mentions become chips, links open a new tab", () => {
+    const out = safeBody(`<p onclick="x()">Hi ${MENTION} <a href="javascript:alert(1)">bad</a><script>alert(1)</script> <a href="https://example.com/">ok</a></p>`);
+    expect(out).not.toContain("script");
+    expect(out).not.toContain("onclick");
+    expect(out).not.toContain("javascript:");
+    expect(out).toContain(`<span class="mention-chip">@Sam Newman</span>`);
+    expect(out).toContain(`target="_blank"`);
+    expect(highlight("<p>Note with a file</p>", "file")).toBe("<p>Note with a <mark>file</mark></p>");
+  });
+  it("sizes", () => {
+    expect(sizeLabel(34)).toBe("34 bytes");
+    expect(sizeLabel(38883)).toBe("38 KB");
+  });
+});

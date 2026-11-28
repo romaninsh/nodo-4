@@ -1,0 +1,37 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The list's inline deadline edit; an empty value clears it.
+# Spec: agents/chunks/01-board/notes/list-view.md.
+# atomic: the deadline and its tracking message land together.
+kind: script
+label: Set deadline
+table: todo
+atomic: true
+params:
+  date_deadline: { type: string, required: false }
+body: |
+  import "board" as b;
+  import "odoo_mail" as m;
+  let me = session.uid;
+  let tid = parse_int(`${row.id}`);
+  // The row rules are lifted in this action: only an assignee may change it.
+  if table("todo_user").where("task_id", tid).where("user_id", me).count() == 0 { fail("You are not on this to-do"); }
+  let author = table("person").get(me);
+  let tz = author["partner.tz"];
+  // Odoo's words for a deadline in the author's time zone; "None" when empty.
+  let label = |d| {
+    if d == () { return "None"; }
+    if tz != () && tz != "" && tz != "UTC" {
+      let r = table("deadline_label", #{ ts: d.format("%Y-%m-%d %H:%M:%S"), tz: tz }).first();
+      if r != () { return r.label; }
+    }
+    m::deadline_utc(d)
+  };
+  let picked = if args.date_deadline == () || args.date_deadline == "" { () } else { b::valid_day(args.date_deadline) };
+  if args.date_deadline != () && args.date_deadline != "" && picked == () { fail(b::date_range_message()); }
+  let value = if picked == () { () } else { m::seconds(picked) };
+  let old = if row.date_deadline == () { () } else { m::seconds(date(row.date_deadline)) };
+  let change = b::apply_deadline(row, value, label.call(old), label.call(value));
+  if change == () { return #{ date_deadline: row.date_deadline }; }
+  table("todo").patch(tid, change.patch);
+  table("message").insert(m::tracking(tid, author, [change.line], (), (), now()));
+  #{ date_deadline: if value == () { () } else { `${value}` } }

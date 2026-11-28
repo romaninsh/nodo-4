@@ -1,0 +1,6 @@
+# yaml-language-server: $schema=./action-schema-1.json
+kind: script
+label: Sign out
+body: |
+  session.end();
+  #{ ok: true }

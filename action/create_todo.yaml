@@ -1,0 +1,143 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# A new to-do from the form (/todo/new): the quick add's row set with the form's fields,
+# date_assign stamped (the form sends the assignees), me always among the assignees, followers
+# (others then me), "Task Created" and a notice per co-assignee; no tracking message.
+# Spec: agents/chunks/02-form/notes/open-and-save.md, "Action create_todo".
+# atomic: the to-do, its assignee rows (and any default columns), tags, followers and
+# messages land together, or Odoo shows a to-do without its chatter or columns.
+kind: script
+label: New to-do
+atomic: true
+params:
+  name: { type: string, required: false }
+  description: { type: string, required: false }
+  priority: { type: string, required: false }
+  done: { type: bool, required: false }
+  date_deadline: { type: string, required: false }
+  user_ids: { type: array, required: false }
+  tag_ids: { type: array, required: false }
+  new_tags: { type: array, required: false }
+  stage_id: { type: int, required: false }
+body: |
+  import "board" as b;
+  import "odoo_mail" as m;
+
+  let me = session.uid;
+  if me == () { fail("Sign in first"); }
+  let title = if args.name == () { "" } else { `${args.name}` };
+  title.trim();
+  // Q-F4: the form keeps the title required.
+  if title == "" { fail("Give the to-do a title"); }
+  let priority = if args.priority == () { "0" } else { `${args.priority}` };
+  if !["0", "1", "2", "3"].contains(priority) { fail("Priority is 0 to 3"); }
+  let author = table("person").get(me);
+  let at = now();
+
+  // My column: the one given (mine), else my first one.
+  let my_stage = ();
+  if args.stage_id != () {
+    let stage = table("personal_stage").get(args.stage_id);
+    if stage == () || stage.user_id != me || stage.active == false { fail("That column is not one of yours"); }
+    my_stage = parse_int(`${stage.id}`);
+  }
+
+  // Co-assignees: colleagues only (b::assignable, chunk 05); me is always added, as Odoo's create does.
+  let users = [];
+  let seen = [me];
+  if args.user_ids != () {
+    for raw in args.user_ids {
+      let id = parse_int(`${raw}`);
+      if seen.contains(id) { continue; }
+      seen.push(id);
+      let p = table("person").get(id);
+      if p == () { fail(`User ${id} can't be assigned`); }
+      if !b::assignable(p) { fail(`${b::person_name(p)} can't be assigned`); }
+      p.uid = id;
+      users.push(p);
+    }
+  }
+
+  // Tags: existing ids, and new names (an existing tag by case-insensitive name first).
+  let tag_ids = [];
+  if args.tag_ids != () {
+    for raw in args.tag_ids {
+      let id = parse_int(`${raw}`);
+      if tag_ids.contains(id) { continue; }
+      if table("tag").get(id) == () { fail(`Tag ${id} doesn't exist`); }
+      tag_ids.push(id);
+    }
+  }
+  let create_tags = [];
+  if args.new_tags != () {
+    let names = [];
+    for raw in args.new_tags {
+      let w = `${raw}`;
+      w.trim();
+      if w == "" { continue; }
+      let lw = w.to_lower();
+      if names.contains(lw) { continue; }
+      names.push(lw);
+      let hit = ();
+      for x in table("tag").where("label", "like", w).list() {
+        if hit == () && x.label != () && x.label.to_lower() == lw { hit = x; }
+      }
+      if hit == () { create_tags.push(w); } else {
+        let id = parse_int(`${hit.id}`);
+        if !tag_ids.contains(id) { tag_ids.push(id); }
+      }
+    }
+  }
+
+  // The to-do.
+  let task = b::new_todo_row(title, priority, at);
+  task.date_assign = m::seconds(at);
+  if args.done == true { task.state = "1_done"; }
+  if args.date_deadline != () && args.date_deadline != "" {
+    let picked = b::valid_day(args.date_deadline);
+    if picked == () { fail(b::date_range_message()); }
+    task.date_deadline = m::seconds(picked);
+  }
+  let id = table("todo").insert(task);
+  // The description goes on the same row through todo_text (sanitised by its hook).
+  if args.description != () && args.description != "" { table("todo_text").patch(id, #{ description: `${args.description}` }); }
+
+  // Assignee rows: mine, then each co-assignee in their first column (defaults when none).
+  let first_of = |uid| {
+    let first = b::first_stage(table("personal_stage").where("user_id", uid).list());
+    if first == () {
+      for s in m::default_stages(uid, at) {
+        let sid = table("personal_stage").insert(s);
+        if first == () { first = sid; }
+      }
+    }
+    first
+  };
+  if my_stage == () { my_stage = first_of.call(me); }
+  table("todo_user").insert(#{ task_id: id, user_id: me, stage_id: my_stage });
+  for u in users {
+    table("todo_user").insert(#{ task_id: id, user_id: u.uid, stage_id: first_of.call(u.uid) });
+  }
+
+  // Tags (new ones created now).
+  for w in create_tags { tag_ids.push(table("tag").insert(#{ label: w, color: random_int(1, 11) })); }
+  for t in tag_ids { table("todo_tag").insert(#{ project_task_id: id, project_tags_id: t }); }
+
+  // Followers: each co-assignee's partner, then mine (subtype 1, "Messages").
+  let partners = [];
+  for u in users { partners.push(u.partner_id); }
+  partners.push(author.partner_id);
+  for pid in partners {
+    if table("follower").where("res_model", "project.task").where("res_id", id).where("partner_id", pid).count() == 0 {
+      let fid = table("follower").insert(#{ res_model: "project.task", res_id: id, partner_id: pid });
+      table("follower_subtype").insert(#{ mail_followers_id: fid, mail_message_subtype_id: 1 });
+    }
+  }
+
+  // "Task Created", then a notice per co-assignee (Odoo's inbox only, Q1/Q2).
+  table("message").insert(m::created(id, author, at));
+  for u in users {
+    let mid = table("message").insert(m::assigned(id, title, u, author, at));
+    table("message_partner").insert(#{ mail_message_id: mid, res_partner_id: u.partner_id });
+    table("notification").insert(m::inbox_notification(mid, u, author));
+  }
+  #{ id: id }

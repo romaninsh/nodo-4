@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Remove a file of this to-do (the Files box's Remove): its message links, then the row. The
+# file's bytes stay on Odoo's disk (Q-C7). When it was the card's cover, the cover is cleared
+# on the to-do row. Any assignee may, as in Odoo.
+# Spec: agents/chunks/03-chatter/notes/attachments.md.
+# atomic: the links, the cover and the file row go together.
+kind: script
+label: Remove
+table: todo
+atomic: true
+params:
+  attachment_id: { type: int }
+body: |
+  let me = session.uid;
+  if me == () { fail("Sign in first"); }
+  let tid = parse_int(`${row.id}`);
+  if table("todo_user").where("task_id", tid).where("user_id", me).count() == 0 { fail("You are not on this to-do"); }
+  let t = table("todo").get(tid);
+  if t == () { fail("You are not on this to-do"); }
+  if t.project_id != () || t.parent_id != () { fail("Only to-dos can be changed here, not project tasks"); }
+  let a = table("attachment").get(args.attachment_id);
+  if a == () || a.res_model != "project.task" || parse_int(`${a.res_id}`) != tid { fail("That file isn't on this to-do"); }
+  for l in table("message_attachment").where("attachment_id", a.id).list() { table("message_attachment").delete(l.id); }
+  if t.displayed_image_id != () && parse_int(`${t.displayed_image_id}`) == parse_int(`${a.id}`) {
+    table("todo").patch(tid, #{ displayed_image_id: () });
+  }
+  table("attachment").delete(a.id);
+  #{ removed: a.id }

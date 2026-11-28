@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: To-do activities
+body:
+  - kind: grid
+    name: todo_activities
+    observe: todo_activity
+    params:
+      columns: [id, activity_state, next_icon, next_title]

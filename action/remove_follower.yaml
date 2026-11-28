@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Remove a follower of this to-do (the × in the followers menu), with its subtype rows. Any
+# assignee may, as in Odoo; an assignee removed as a follower stays an assignee.
+# Spec: agents/chunks/03-chatter/notes/followers.md.
+# atomic: the subtype rows and the follower go together.
+kind: script
+label: Remove this follower
+table: todo
+atomic: true
+params:
+  follower_id: { type: int }
+body: |
+  let me = session.uid;
+  if me == () { fail("Sign in first"); }
+  let tid = parse_int(`${row.id}`);
+  if table("todo_user").where("task_id", tid).where("user_id", me).count() == 0 { fail("You are not on this to-do"); }
+  let t = table("todo").get(tid);
+  if t == () { fail("You are not on this to-do"); }
+  if t.project_id != () || t.parent_id != () { fail("Only to-dos can be changed here, not project tasks"); }
+  let f = table("follower").get(args.follower_id);
+  if f == () || f.res_model != "project.task" || parse_int(`${f.res_id}`) != tid { fail("That follower isn't on this to-do"); }
+  for s in table("follower_subtype").where("mail_followers_id", f.id).list() { table("follower_subtype").delete(s.id); }
+  table("follower").delete(f.id);
+  #{ removed: f.id }

@@ -1,0 +1,60 @@
+# Chatter, my inbox (chunk 03, Q-C9): Mark as Read and Mark as Unread on a message that
+# notified me write only my own inbox notification (is_read, read_date). Fixture: chatter
+# (to-do 195, Mitchell's note 5202 notified Sam: notification 901); Marc's note 5200 notified
+# Mitchell (notification 950, set up below).
+fixtures: chatter
+vars:
+  chat:   { record: todo, id: 195 }
+  # The panel's record: the chatter's actions run on it for assignees and followers (chunk 05, Q-S1).
+  chat_detail: { record: todo_detail, id: 195 }
+  mine:   { vista: notification, where: { mail_message_id: 5200, res_partner_id: 3 } }
+  sams:   { vista: notification, where: { mail_message_id: 5202, res_partner_id: 9 } }
+
+scenarios:
+  read-and-unread:
+    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-11-28T12:20:00Z
+    steps:
+      - step: Mitchell reads Marc's note that mentioned him
+        before: |
+          set("notification", 950, #{ author_id: 6, mail_message_id: 5200, res_partner_id: 3, notification_type: "inbox", notification_status: "sent", is_read: false })
+        do: { record: $chat_detail, action: mark_read, args: { message_id: 5200 } }
+        assert:
+          - result.marked == 1
+          - mine.first().is_read == true
+          - 'mine.first().read_date == date("2026-11-28T12:20:00Z")'
+          # Sam's notification is not mine: untouched
+          - sams.first().is_read == false
+        what_if: [nothing-to-read]
+      - step: Mitchell marks it unread again
+        clock: +5m
+        do: { record: $chat_detail, action: mark_unread, args: { message_id: 5200 } }
+        assert:
+          - result.marked == 1
+          - mine.first().is_read == false
+          - mine.first().read_date == ()
+          - sams.first().is_read == false
+        what_if: [email-notification-stays-read]
+
+  # Odoo's mark_as_unread (mail_message.py:mark_as_unread) touches only notification_type
+  # 'inbox'. An email notification (is_read true from the moment it is sent) must stay read:
+  # Odoo counts every unread notification in the inbox counter (res_partner.py:_get_needaction_count).
+  email-notification-stays-read:
+    steps:
+      - step: Mitchell marks unread a message he was notified about by email
+        before: |
+          set("notification", 951, #{ author_id: 6, mail_message_id: 5201, res_partner_id: 3, notification_type: "email", notification_status: "exception", failure_type: "mail_smtp", is_read: true, read_date: date("2026-11-28T12:08:40Z") })
+        do: { record: $chat_detail, action: mark_unread, args: { message_id: 5201 } }
+        assert:
+          - result.marked == 0
+          - 'table("notification").get(951).is_read == true'
+          - 'table("notification").get(951).read_date == date("2026-11-28T12:08:40Z")'
+
+  # A message that never notified me: nothing to mark.
+  nothing-to-read:
+    steps:
+      - step: Mitchell marks his own note as read
+        do: { record: $chat_detail, action: mark_read, args: { message_id: 5202 } }
+        assert:
+          - result.marked == 0
+          - sams.first().is_read == false

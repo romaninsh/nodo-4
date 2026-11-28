@@ -1,0 +1,79 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# One to-do opened in the form: its description and the metadata of its description versions.
+# The board's `todo` rows don't carry descriptions; this key is read by id only (API entity
+# `todo_detail`, list: false). Reads only: every write goes through `todo` (save_todo).
+# Spec: agents/chunks/02-form/notes/open-and-save.md, description.md.
+datasource: odoo
+table: project_task
+title: To-do detail
+allow: { actions: [] }
+columns:
+  - { name: id, type: int, flags: [id] }
+  - { name: name, type: string, label: Title, flags: [title, searchable] }
+  - { name: description, type: string }
+  - { name: html_field_history, type: json, flags: [hidden] }
+  - { name: project_id, type: int }
+  - { name: parent_id, type: int }
+  - { name: is_template, type: bool }
+  # The oldest version's date in Version History.
+  - { name: create_date, type: timestamp }
+  # Chunk 05 (Q-S1): a follower who isn't an assignee reads the to-do here only (never in
+  # `todo`, the board's table), so the read-only panel needs the card's fields too.
+  - { name: priority, type: string }
+  - { name: state, type: string }
+  - { name: active, type: bool }
+  - { name: date_deadline, type: timestamp, label: Deadline }
+  - name: tag_names
+    type: string
+    expr: 'table.ref("tag_links").order_by("tag_name").join_concat("tag_name", ", ")'
+  - name: tag_ids
+    type: json
+    expr: 'table.ref("tag_links").order_by("tag_name").join_json("project_tags_id")'
+  # Read straight from the link table: todo_user's own rule shows a session only the rows of
+  # to-dos it is on, and a follower isn't.
+  - name: assignee_ids
+    type: json
+    expr: >-
+      sql::expr("(SELECT coalesce(jsonb_agg(r.user_id ORDER BY r.user_id), '[]'::jsonb) FROM project_task_user_rel r WHERE r.task_id = project_task.id)")
+  # Odoo's history metadata (html_field_history_metadata): each revision without its patch,
+  # newest first: [{revision_id, create_date, create_uid, create_user_name}].
+  - name: revisions
+    type: json
+    expr: >-
+      sql::expr("(SELECT coalesce(jsonb_agg(r - 'patch'), '[]'::jsonb) FROM jsonb_array_elements(coalesce(html_field_history->'description', '[]'::jsonb)) r)")
+references:
+  tag_links: { table: todo_tag, kind: has_many, foreign_key: project_task_id }
+# Live updates of the open form (a new version, a change in Odoo), as `todo` does
+# (records read by id don't follow them yet: FEEDBACK.md).
+postgres:
+  listen: [project_task]
+invariants:
+  id:
+    script: |
+      // The same rule as `todo`: only to-dos (not project tasks) on which I am an assignee.
+      // Chunk 05 (Q-S1): an assignee, or a follower of the to-do (read by its link; never on the board).
+      table.with_condition(sql::expr(
+        "project_id IS NULL AND parent_id IS NULL AND is_template::boolean IS NOT TRUE AND id::integer IN (SELECT r.task_id FROM project_task_user_rel r WHERE r.user_id = {} UNION SELECT f.res_id FROM mail_followers f JOIN res_users fu ON fu.partner_id = f.partner_id JOIN project_task ft ON ft.id = f.res_id WHERE f.res_model = 'project.task' AND fu.id = {} AND ft.project_id IS NULL AND ft.parent_id IS NULL)",
+        [session.uid, session.uid]));
+      table.before_insert(|record| throw "To-dos are changed through the board's actions only");
+      table.before_update(|record| throw "To-dos are changed through the board's actions only");
+      table.before_delete(|id| throw "To-dos are changed through the board's actions only");
+    exceptions:
+      # Chunk 05 (Q-S1): the chatter actions an assignee or a follower may run on this record;
+      # each body checks "I am an assignee or a follower" itself (a subquery rule can't run on
+      # the scenario tests' in-memory store), and writes no to-do row.
+      - { type: action, name: post_message, when: 'session.uid != ()' }
+      - { type: action, name: react, when: 'session.uid != ()' }
+      - { type: action, name: toggle_bookmark, when: 'session.uid != ()' }
+      - { type: action, name: mark_read, when: 'session.uid != ()' }
+      - { type: action, name: mark_unread, when: 'session.uid != ()' }
+      - { type: action, name: unfollow, when: 'session.uid != ()' }
+hook:
+  # Same guard as `todo`: this key never touches project tasks.
+  validate: |
+    if (stored != () && (stored.project_id != () || stored.parent_id != ()))
+       || record.project_id != () || record.parent_id != () {
+      throw "Only to-dos can be changed here, not project tasks";
+    }
+  before_delete: |
+    if row.project_id != () || row.parent_id != () { throw "Only to-dos can be changed here, not project tasks"; }

@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# res_users, read-only and without the password: who the assignees are.
+datasource: odoo
+table: res_users
+title: Person
+allow: { actions: [] }
+columns:
+  - { name: id, type: int, flags: [id] }
+  - { name: login, type: string, flags: [searchable] }
+  - { name: partner_id, type: int, references: partner }
+  - { name: partner.name, type: string, label: Name, flags: [title] }
+  - { name: partner.email, type: string, label: Email }
+  - { name: partner.tz, type: string, label: Time zone }
+  - { name: active, type: bool }
+  - { name: share, type: bool, label: Portal user }
+  - { name: company_id, type: int }
+  - { name: notification_type, type: string }
+  # Has base.group_user_regular (the To-do group), as odoo_user's sign-in check: only such
+  # colleagues can be @mentioned or added as followers (chunk 03, Q-C3).
+  - name: is_regular
+    type: bool
+    label: Has To-do
+    expr: >-
+      sql::expr("EXISTS (WITH RECURSIVE g(gid) AS (SELECT gu.gid FROM res_groups_users_rel gu WHERE gu.uid = res_users.id UNION SELECT r.hid FROM g JOIN res_groups_implied_rel r ON r.gid = g.gid) SELECT 1 FROM g WHERE g.gid = (SELECT d.res_id FROM ir_model_data d WHERE d.module = 'base' AND d.name = 'group_user_regular' AND d.model = 'res.groups'))")
