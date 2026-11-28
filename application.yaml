@@ -17,6 +17,10 @@ session:
   signed_out: [sign_in]
   desktop: '#{ uid: user_id, name: user }'
 user: { table: odoo_user, label: login }
-# One profile, the same .env as before; access tests need a declared profile.
+# local: the same .env as before (access tests need a declared profile). prod: the live demo on
+# Cloud Run (nodo-vg); it has no env file there, so SECRET_ODOO_URL comes from the environment
+# (Secret Manager nodo-vg-pg-url). datasource/odoo.yaml and odoo_people.yaml both read it;
+# datasource/sessions.yaml is the image's own data/sessions.db under either profile.
 profiles:
   local: { env_file: .env }
+  prod: {}

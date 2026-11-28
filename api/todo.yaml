@@ -169,3 +169,7 @@ auth:
   local:
     session:
       sign_in: [sign_in]
+  # The live demo (Cloud Run nodo-vg): the same Odoo-login sign-in.
+  prod:
+    session:
+      sign_in: [sign_in]

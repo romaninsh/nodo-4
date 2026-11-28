@@ -2,7 +2,7 @@
 # on the PR up to date with what each job found and how the PR changes the amount of code
 # (scripts/ci_report.py), and fails when a job it needs failed or was cancelled. Adapted from
 # romaninsh/nodo-vg. Not here yet: the access tests (tests/access) and an end-to-end run, which
-# need their own records in a fresh copy of the demo database (ghcr.io/romaninsh/nodo-vg-db).
+# need their own records in a fresh copy of the demo database (ghcr.io/romaninsh/nodo-4-db, .github/workflows/seed.yaml).
 name: checks
 
 on:
@@ -32,7 +32,7 @@ jobs:
             | tar -xz actionlint
           ./actionlint -color
       - name: shellcheck
-        run: shellcheck ingress.sh
+        run: shellcheck ingress.sh seed/*.sh
 
   # The app's scenario tests, headless against in-memory copies of the tables, in the released
   # server image. No database and no secrets: every table starts from tests/fixtures.

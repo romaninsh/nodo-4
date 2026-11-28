@@ -4,6 +4,9 @@ nodo-4: a copy of Odoo 20 To-do on the same Odoo database (complement). Rebuild 
 `agents/`; one line per chunk below.
 
 - [x] Setup: Odoo source in refs/, demo at localhost:8070, same database, browser signed in
+- [x] Repository: github.com/romaninsh/nodo-4 (public), initial commit 756d1de with CI
+  (.github/workflows/checks.yaml, scripts/); changes go in by pull request from here on.
+  Ruleset: vantage-terraform branch `nodo-4` (module nodo_4), waiting for the user to apply
 - [x] Survey: 10 chunks in agents/chunks.md
 - [x] Chunk 01 board: web board and list over Odoo's to-dos, sign-in with Odoo logins, quick add
   with #tag @person !, stars, done, drag, search/filters/group-by, archive/duplicate/delete,
@@ -22,6 +25,10 @@ nodo-4: a copy of Odoo 20 To-do on the same Odoo database (complement). Rebuild 
 - [x] Chunk 05 sharing with colleagues: colleagues only, followers can open read-only and post,
   assignees editable in the list (one row or many), "New · shared by …" mark; 123 scenarios +
   122 access cases green
+- [ ] Go live (branch `go-live`): takes over nodo-vg's slot (Cloud Run `nodo-vg`,
+  nodo.demo.vantage-ui.com). Dockerfile, `prod` profile, two-click demo sign-in, seed/ and the
+  nightly reseed (seed.yaml), deploy on merge (deploy-nodo.yaml); checked locally, waiting for
+  the merge and the first deploy
 - [ ] Chunk 06 tags
 - [ ] Chunk 07 my columns
 - [ ] Chunk 08 calendar

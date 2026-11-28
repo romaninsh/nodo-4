@@ -38,6 +38,27 @@ Open this folder in Vantage. It needs `SECRET_ODOO_URL` in `.env`, a `postgres:/
 database. Vantage asks for it. The web board runs at the `todo` API's address once its dev
 container is started. `ingress.sh` builds the local session store (`data/sessions.db`).
 
+## Live demo
+
+<https://nodo.demo.vantage-ui.com> runs the board on Odoo Community 20's demo data. The sign-in
+page lists Odoo's demo accounts, Mitchell Admin (`admin`/`admin`) and Marc Demo (`demo`/`demo`):
+click one to fill in the login and password, then click Sign in. The list appears because
+`web/todo/public/config/settings.json` sets `"demoLogins": true`. A deployment with real people
+mounts its own `/config/settings.json` without it.
+
+- **Reset every night.** At 04:00 UTC `.github/workflows/seed.yaml` packs `seed/master` into the
+  Postgres image `ghcr.io/romaninsh/nodo-4-db`. It then loads that data into the demo's Cloud SQL
+  database, so visitors' changes last until the next morning. The data's dates are the ones from
+  the day the master was made.
+- **Deploys happen on merge to `main`.** `.github/workflows/deploy-nodo.yaml` builds the image
+  (`Dockerfile`), applies `tests/notify.sql` to the database and deploys the Cloud Run service
+  `nodo-vg` under the `prod` profile. It then checks the page, `/v1/ready` and a sign-in as
+  `demo` (`tests/ws_probe.mjs`). Sign-ins live inside the container, so a new deploy or a
+  restart signs everyone out.
+- **The seed** is Odoo with the apps in `seed/modules.txt`, installed with demo data. To move the
+  demo dates to today or change the apps, run `seed/refresh.sh` by hand (Docker, a few minutes)
+  and commit the new `seed/master`. `seed/build.sh` builds the image locally.
+
 ## Tests
 
 - `tests/scenarios/`: what-if scenarios for every action, run with `test_run`.
@@ -61,7 +82,7 @@ in vantage-terraform). `.github/workflows/checks.yaml` runs on every pull reques
 
 The access tests still run on the desktop against the demo database, because they point at its
 records. They join CI once they make their own records in a fresh copy of the demo database
-(`ghcr.io/romaninsh/nodo-vg-db`).
+(`ghcr.io/romaninsh/nodo-4-db`).
 
 A pull request is written for the people who use nodo-4: one line on what they'll notice, then
 **What changes** (what they can now do) and **Good to know** (limits, anything technical worth

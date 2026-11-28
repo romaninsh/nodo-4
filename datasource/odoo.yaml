@@ -2,8 +2,8 @@
 description: The Odoo demo's own database (localhost:5435). Its structure is never changed.
 type: postgres
 url: "${secret.odoo_url}"
-# Live updates: statement-level NOTIFY triggers from tests/notify.sql (project_task,
-# project_task_user_rel, project_task_type, project_tags_project_task_rel, mail_activity).
+# Live updates: statement-level NOTIFY triggers from tests/notify.sql (the to-do, tag, stage,
+# activity, people and chatter tables it lists).
 notify: true
 invariants:
   user_id:
