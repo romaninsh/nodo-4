@@ -5,9 +5,17 @@ import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { useDb } from "../db";
 import { auth } from "../auth";
+import { useSettings } from "../settings";
+
+/** Odoo's demo accounts, offered only when /config/settings.json turns `demoLogins` on. */
+export const DEMO_ACCOUNTS = [
+  { name: "Mitchell Admin", login: "admin", password: "admin" },
+  { name: "Marc Demo", login: "demo", password: "demo" },
+];
 
 export function SignIn({ notice, onSignedIn }: { notice?: string; onSignedIn: () => void }) {
   const db = useDb();
+  const { demoLogins } = useSettings();
   const [login, setLogin] = useState(auth.login());
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -53,6 +61,31 @@ export function SignIn({ notice, onSignedIn }: { notice?: string; onSignedIn: ()
             {busy ? "Signing in…" : "Sign in"}
           </Button>
         </form>
+        {demoLogins && (
+          // One click fills in the account; Sign in is the second.
+          <div className="mt-5 border-t pt-4">
+            <p className="mb-2 text-sm text-muted-foreground">Demo accounts</p>
+            <div className="flex flex-wrap gap-2">
+              {DEMO_ACCOUNTS.map((a) => (
+                <Button
+                  key={a.login}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="rounded-full"
+                  title={`Fill in ${a.login} / ${a.password}`}
+                  onClick={() => {
+                    setLogin(a.login);
+                    setPassword(a.password);
+                    setError(undefined);
+                  }}
+                >
+                  {a.name}
+                </Button>
+              ))}
+            </div>
+          </div>
+        )}
       </Card>
     </div>
   );

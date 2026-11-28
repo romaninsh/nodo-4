@@ -1,0 +1,115 @@
+# The To-do web app (api/todo.yaml with web/todo on vantage-server, ./Dockerfile) to Cloud Run as
+# nodo-vg (https://nodo.demo.vantage-ui.com), on every merge to main that changes it. It took over
+# romaninsh/nodo-vg's live slot. Auth: Workload Identity Federation as github-nodo-vg
+# (vantage-terraform; it admits only romaninsh/nodo-4's protected main); the database URL comes
+# from Secret Manager (nodo-vg-pg-url), never the image or this repository.
+name: deploy-nodo
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'application.yaml'
+      - 'api/**'
+      - 'table/**'
+      - 'datasource/**'
+      - 'action/**'
+      - 'lib/**'
+      - 'web/todo/**'
+      - 'tests/schema.sql'
+      - 'tests/notify.sql'
+      - 'tests/ws_probe.mjs'
+      - 'Dockerfile'
+      - '.dockerignore'
+      - '.github/workflows/deploy-nodo.yaml'
+  workflow_dispatch:
+
+permissions: {}
+
+# A second merge waits for the running deploy; neither is cancelled.
+concurrency:
+  group: deploy-nodo
+  cancel-in-progress: false
+
+env:
+  PROJECT: inlaid-agility-461020-e4
+  REGION: europe-west2
+  SERVICE: nodo-vg
+  IMAGE: europe-west2-docker.pkg.dev/inlaid-agility-461020-e4/nodo-vg/nodo
+  INSTANCE: inlaid-agility-461020-e4:europe-west2:wow-plan-pg
+  PROXY_VERSION: v2.28.0
+  # Cloud Run's deterministic URL (<name>-<project number>.<region>.run.app)
+  URL: https://nodo-vg-129027965449.europe-west2.run.app
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          workload_identity_provider: projects/129027965449/locations/global/workloadIdentityPools/golf/providers/nodo-vg-main
+          service_account: github-nodo-vg@inlaid-agility-461020-e4.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+
+      - name: Build and push the image
+        run: |
+          gcloud auth configure-docker europe-west2-docker.pkg.dev --quiet
+          docker build --platform linux/amd64 -t "$IMAGE:$GITHUB_SHA" -t "$IMAGE:latest" .
+          docker push "$IMAGE:$GITHUB_SHA"
+          docker push "$IMAGE:latest"
+
+      # Live updates need nodo-4's NOTIFY triggers (tests/notify.sql) in the database before the
+      # new revision starts; the same script drops nodo-vg's old nodo_notify triggers. It goes
+      # through the Cloud SQL proxy on the socket path the runtime URL names, as seed.yaml does.
+      - name: Apply tests/notify.sql to Cloud SQL
+        run: |
+          url="$(gcloud secrets versions access latest --secret nodo-vg-pg-url --project "$PROJECT")"
+          echo "::add-mask::$url"
+          curl -fsSL -o "$RUNNER_TEMP/cloud-sql-proxy" \
+            "https://storage.googleapis.com/cloud-sql-connectors/cloud-sql-proxy/${PROXY_VERSION}/cloud-sql-proxy.linux.amd64"
+          chmod +x "$RUNNER_TEMP/cloud-sql-proxy"
+          sudo mkdir -p /cloudsql && sudo chown "$USER" /cloudsql
+          "$RUNNER_TEMP/cloud-sql-proxy" --unix-socket /cloudsql "$INSTANCE" > "$RUNNER_TEMP/proxy.log" 2>&1 &
+          for _ in $(seq 30); do [ -S "/cloudsql/$INSTANCE/.s.PGSQL.5432" ] && break; sleep 1; done
+          [ -S "/cloudsql/$INSTANCE/.s.PGSQL.5432" ] || { cat "$RUNNER_TEMP/proxy.log"; exit 1; }
+          pg() { docker run --rm -i -v /cloudsql:/cloudsql -v "$PWD/tests:/tests:ro" postgres:17 "$@"; }
+          pg psql "$url" -v ON_ERROR_STOP=1 -q -f /tests/notify.sql
+          pg psql "$url" -Atc "select 'app_notify triggers ' || count(*) from pg_trigger where tgname = 'app_notify'"
+
+      # Scales to zero, one instance at most (the server keeps each client's live view and the
+      # sign-in sessions in memory and in the container's own SQLite file), CPU billed only while a
+      # request or an open WebSocket runs; the hour-long timeout keeps a page's socket open. The
+      # database is reached over the /cloudsql socket. The startup probe keeps traffic off a
+      # revision until /v1/ready says every datasource connected.
+      - name: Deploy
+        run: |
+          gcloud run deploy "$SERVICE" --project "$PROJECT" --region "$REGION" \
+            --image "$IMAGE:$GITHUB_SHA" \
+            --service-account "nodo-vg-runtime@$PROJECT.iam.gserviceaccount.com" \
+            --add-cloudsql-instances "$INSTANCE" \
+            --min-instances 0 --max-instances 1 --concurrency 1000 --cpu 1 --memory 512Mi --cpu-boost --timeout 3600 \
+            --set-env-vars "VANTAGE_PROFILE=prod" \
+            --set-secrets "SECRET_ODOO_URL=nodo-vg-pg-url:latest" \
+            --startup-probe httpGet.path=/v1/ready,httpGet.port=8080,periodSeconds=2,timeoutSeconds=1,failureThreshold=60
+
+      # The page, the database (/v1/ready), and a sign-in as Odoo's demo user over the WebSocket
+      # (tests/ws_probe.mjs asserts each outcome): a broken deploy fails here, not at a visitor's
+      # first click.
+      - name: Smoke check
+        run: |
+          curl -fsS -m 60 "$URL/" | grep -q 'id="root"'
+          ready="$(curl -sS -m 60 "$URL/v1/ready")"
+          echo "$URL/v1/ready: $ready"
+          echo "$ready" | grep -q '"ready":true'
+          curl -fsS -m 30 "$URL/config/settings.json" | grep -q '"demoLogins": *true'
+          node tests/ws_probe.mjs "$URL"

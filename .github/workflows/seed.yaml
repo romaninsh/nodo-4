@@ -1,0 +1,135 @@
+# The demo database, reset every night (moved here from romaninsh/nodo-vg). `build` packs the
+# committed master seed (seed/master: Odoo Community 20 with the apps in seed/modules.txt and their
+# demo data) and nodo-4's live-update triggers (tests/notify.sql) into the Postgres image
+# ghcr.io/romaninsh/nodo-4-db (seed/build.sh, seconds: no Odoo install). `reseed` loads the same
+# data into Cloud SQL (database `nodo` on wow-plan-pg) for the live demo, so visitors' edits are
+# wiped every night like on Odoo's own demo. Demo dates are those of the day the master was made;
+# seed/refresh.sh (by hand) moves them to today.
+# On a pull request that touches the seed or the notify file, only `build` runs, without pushing.
+# Auth for `reseed`: Workload Identity Federation as github-nodo-vg (vantage-terraform; it admits
+# only romaninsh/nodo-4's protected main); the database URL comes from Secret Manager.
+name: seed
+
+on:
+  schedule:
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'seed/**'
+      - 'tests/notify.sql'
+      - '.github/workflows/seed.yaml'
+
+permissions: {}
+
+concurrency:
+  group: seed-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/romaninsh/nodo-4-db
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Build the image
+        run: seed/build.sh "$IMAGE:$GITHUB_SHA"
+
+      # The data, not just a running server: apps installed, demo records and to-dos present, and
+      # nodo-4's triggers on every table tests/notify.sql names, with none of nodo-vg's left.
+      - name: Smoke check
+        run: |
+          docker run -d --name seed "$IMAGE:$GITHUB_SHA"
+          for _ in $(seq 30); do docker exec seed pg_isready -U odoo -d nodo -q && break; sleep 1; done
+          q() { docker exec seed psql -U odoo -d nodo -Atc "$1"; }
+          modules="$(q "select count(*) from ir_module_module where state = 'installed'")"
+          products="$(q "select count(*) from product_template")"
+          leads="$(q "select count(*) from crm_lead")"
+          todos="$(q "select count(*) from project_task where project_id is null and parent_id is null")"
+          demo="$(q "select count(*) from res_users where login in ('admin', 'demo') and active")"
+          app="$(q "select count(*) from pg_trigger where tgname = 'app_notify'")"
+          old="$(q "select count(*) from pg_trigger where tgname = 'nodo_notify'")"
+          want="$(grep -cE "^ +'[a-z_]+',?$" tests/notify.sql)"
+          echo "installed modules: $modules, products: $products, crm leads: $leads, to-dos: $todos, demo users: $demo"
+          echo "app_notify triggers: $app (tests/notify.sql names $want), nodo_notify: $old"
+          [ "$modules" -ge 150 ] && [ "$products" -ge 100 ] && [ "$leads" -ge 20 ] && [ "$todos" -ge 5 ] \
+            && [ "$demo" -eq 2 ] && [ "$app" -eq "$want" ] && [ "$old" -eq 0 ]
+
+      - name: Push
+        if: github.event_name != 'pull_request'
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          day="$(date -u +%Y-%m-%d)"
+          docker tag "$IMAGE:$GITHUB_SHA" "$IMAGE:$day"
+          docker tag "$IMAGE:$GITHUB_SHA" "$IMAGE:latest"
+          docker push "$IMAGE:$day"
+          docker push "$IMAGE:latest"
+
+  reseed:
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read
+      id-token: write
+    env:
+      PROJECT: inlaid-agility-461020-e4
+      INSTANCE: inlaid-agility-461020-e4:europe-west2:wow-plan-pg
+      PROXY_VERSION: v2.28.0
+    steps:
+      # tests/notify.sql, applied again after the load.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          workload_identity_provider: projects/129027965449/locations/global/workloadIdentityPools/golf/providers/nodo-vg-main
+          service_account: github-nodo-vg@inlaid-agility-461020-e4.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+
+      # The URL is the runtime's own (host=/cloudsql/<instance>), so the proxy serves the same
+      # socket path Cloud Run mounts.
+      - name: Connect to Cloud SQL
+        run: |
+          url="$(gcloud secrets versions access latest --secret nodo-vg-pg-url --project "$PROJECT")"
+          echo "::add-mask::$url"
+          echo "PG_URL=$url" >> "$GITHUB_ENV"
+          curl -fsSL -o "$RUNNER_TEMP/cloud-sql-proxy" \
+            "https://storage.googleapis.com/cloud-sql-connectors/cloud-sql-proxy/${PROXY_VERSION}/cloud-sql-proxy.linux.amd64"
+          chmod +x "$RUNNER_TEMP/cloud-sql-proxy"
+          sudo mkdir -p /cloudsql && sudo chown "$USER" /cloudsql
+          "$RUNNER_TEMP/cloud-sql-proxy" --unix-socket /cloudsql "$INSTANCE" > "$RUNNER_TEMP/proxy.log" 2>&1 &
+          for _ in $(seq 30); do [ -S "/cloudsql/$INSTANCE/.s.PGSQL.5432" ] && exit 0; sleep 1; done
+          cat "$RUNNER_TEMP/proxy.log"; exit 1
+
+      # pg_trgm stays: only cloudsqlsuperuser may create or drop it, so it was created once by hand
+      # and the dump leaves it out. DROP OWNED clears everything else the nodo user owns. Then
+      # tests/notify.sql again: the restore brings the image's triggers, and this makes sure the
+      # live database holds exactly the committed set (and no nodo_notify) even if the image lags.
+      - name: Load the seed into Cloud SQL
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker run -d --name seed "$IMAGE:latest"
+          for _ in $(seq 30); do docker exec seed pg_isready -U odoo -d nodo -q && break; sleep 1; done
+          docker exec seed pg_dump -U odoo -Fc --no-owner --no-privileges --exclude-extension=pg_trgm nodo > "$RUNNER_TEMP/nodo.dump"
+          pg() { docker run --rm -i -v /cloudsql:/cloudsql -v "$RUNNER_TEMP:/dump:ro" -v "$PWD/tests:/tests:ro" postgres:17 "$@"; }
+          pg psql "$PG_URL" -v ON_ERROR_STOP=1 -c 'DROP OWNED BY nodo'
+          pg pg_restore --no-owner --no-privileges --exit-on-error -d "$PG_URL" /dump/nodo.dump
+          pg psql "$PG_URL" -v ON_ERROR_STOP=1 -q -f /tests/notify.sql
+          pg psql "$PG_URL" -Atc "select 'products ' || count(*) from product_template"
+          pg psql "$PG_URL" -Atc "select 'app_notify triggers ' || count(*) from pg_trigger where tgname = 'app_notify'"
