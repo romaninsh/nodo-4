@@ -80,7 +80,7 @@ jobs:
     needs: build
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: read
@@ -115,10 +115,13 @@ jobs:
           for _ in $(seq 30); do [ -S "/cloudsql/$INSTANCE/.s.PGSQL.5432" ] && exit 0; sleep 1; done
           cat "$RUNNER_TEMP/proxy.log"; exit 1
 
-      # pg_trgm stays: only cloudsqlsuperuser may create or drop it, so it was created once by hand
-      # and the dump leaves it out. DROP OWNED clears everything else the nodo user owns. Then
-      # tests/notify.sql again: the restore brings the image's triggers, and this makes sure the
-      # live database holds exactly the committed set (and no nodo_notify) even if the image lags.
+      # DROP OWNED clears everything the nodo user owns; pg_trgm (Odoo's search indexes need it) is created
+      # again first, which the nodo user may do on Cloud SQL, and the dump leaves it out. The load
+      # runs over 8 connections: the dump is about 8,800 objects, and from a GitHub runner each one
+      # is a round trip to europe-west2, so one connection took over 20 minutes (4 s locally).
+      # Then tests/notify.sql again: the restore brings the image's triggers, and this makes sure
+      # the live database holds exactly the committed set (and no nodo_notify) even if the image
+      # lags.
       - name: Load the seed into Cloud SQL
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -128,8 +131,8 @@ jobs:
           for _ in $(seq 30); do docker exec seed pg_isready -U odoo -d nodo -q && break; sleep 1; done
           docker exec seed pg_dump -U odoo -Fc --no-owner --no-privileges --exclude-extension=pg_trgm nodo > "$RUNNER_TEMP/nodo.dump"
           pg() { docker run --rm -i -v /cloudsql:/cloudsql -v "$RUNNER_TEMP:/dump:ro" -v "$PWD/tests:/tests:ro" postgres:17 "$@"; }
-          pg psql "$PG_URL" -v ON_ERROR_STOP=1 -c 'DROP OWNED BY nodo'
-          pg pg_restore --no-owner --no-privileges --exit-on-error -d "$PG_URL" /dump/nodo.dump
+          pg psql "$PG_URL" -v ON_ERROR_STOP=1 -c 'DROP OWNED BY nodo' -c 'CREATE EXTENSION IF NOT EXISTS pg_trgm'
+          pg pg_restore --no-owner --no-privileges --exit-on-error --jobs 8 -d "$PG_URL" /dump/nodo.dump
           pg psql "$PG_URL" -v ON_ERROR_STOP=1 -q -f /tests/notify.sql
           pg psql "$PG_URL" -Atc "select 'products ' || count(*) from product_template"
           pg psql "$PG_URL" -Atc "select 'app_notify triggers ' || count(*) from pg_trigger where tgname = 'app_notify'"
