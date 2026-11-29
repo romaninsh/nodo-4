@@ -31,7 +31,8 @@ nodo-4: a copy of Odoo 20 To-do on the same Odoo database (complement). Rebuild 
   the merge and the first deploy
 - [ ] Chunk 06 tags: built, PR #4 (branch part-06-tags) waiting for the user's merge: recolour
   with Undo, Hide on cards, picker order, list tag editing, My tags, names per language
-- [ ] Chunk 07 my columns
+- [ ] Chunk 07 my columns: built, PR #5 (branch part-07-columns, builds on #4): add, rename on
+  the header, Edit (fold by default), reorder, delete with a confirmation, names per language
 - [ ] Chunk 08 calendar
 - [ ] Chunk 09 convert to a project task
 - [ ] Chunk 10 card colour and cover image

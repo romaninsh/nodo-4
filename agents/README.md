@@ -15,7 +15,10 @@
 - Chunk 05 sharing: DONE 2026-11-28 (123 scenarios, 122 access cases; followers read-only +
   chatter; list assignee editing; "New · shared by"; colleagues only).
 - Chunk 06 tags: built, PR #4 open (branch part-06-tags), checks green; UX review not run.
-- Current chunk: 07 my columns, branch part-07-columns (from part-06-tags: #4 not merged yet).
+- Chunk 07 my columns: built, PR #5 open (branch part-07-columns, base part-06-tags), UX review not run.
+- Current chunk: 08 calendar, branch part-08-calendar (from part-07-columns: #4, #5 not merged).
+- Known tool glitch (2026-11-29): `run_data_script` answers "no project is open yet" since 03:04
+  while ui_tree and test_run work; read the DB with psql instead.
 
 ## Setup answers (2026-11-28)
 - **Source**: Odoo 20.0, in `refs/odoo-source/odoo` (moved from `odoo-source/`, from the user's IT person).
