@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>nodo-4 wireframe: My columns (chunk 07)</title>
+<!-- Plain wireframe: layout, labels, states. No styling work, no app code.
+     Spec: agents/chunks/07-columns/notes/column-menu.md, edit-column.md, fold.md, reorder.md,
+     delete-column.md, add-column.md, phone.md. Answers Q-C1..Q-C5 (questions.md). -->
+<style>
+  body { font-family: sans-serif; font-size: 14px; margin: 0; background: #f4f4f4; }
+  h2 { margin: 28px 12px 4px; font-size: 16px; }
+  .anno { font-size: 12px; color: #555; font-style: italic; margin: 2px 12px 8px; max-width: 1000px; }
+  .row-of { display: flex; gap: 24px; align-items: flex-start; margin: 0 12px; flex-wrap: wrap; }
+  .board { display: flex; gap: 10px; padding: 10px; background: #fff; border: 2px solid #000; align-items: flex-start; }
+  .col { width: 210px; background: #eee; border: 1px solid #999; min-height: 200px; position: relative; }
+  .col .hd { display: flex; align-items: center; gap: 4px; padding: 6px 8px; font-weight: bold; }
+  .col .hd .sp { flex: 1; }
+  .ic { border: 1px solid #666; padding: 0 6px; font-weight: normal; background: #fff; }
+  .prog { display: flex; align-items: center; gap: 6px; padding: 0 8px 6px; font-size: 12px; }
+  .prog .b { flex: 1; height: 6px; background: #ccc; }
+  .card { background: #fff; border: 1px solid #999; margin: 6px; padding: 6px; font-size: 13px; }
+  .strip { width: 34px; background: #ddd; border: 1px solid #999; min-height: 200px; writing-mode: vertical-rl; padding: 8px 6px; font-size: 13px; }
+  .addcol { width: 150px; border: 1px dashed #666; padding: 8px; color: #333; }
+  .menu { border: 1px solid #000; background: #fff; width: 170px; font-size: 14px; position: absolute; top: 30px; right: 4px; z-index: 2; box-shadow: 2px 2px 0 #999; font-weight: normal; }
+  .menu div { padding: 7px 10px; border-bottom: 1px solid #eee; }
+  .menu .off { color: #aaa; }
+  .menu .danger { color: #900; }
+  .menu .kbd { float: right; color: #888; font-size: 11px; }
+  .inp { border: 1px solid #000; padding: 3px 6px; background: #fffbe6; flex: 1; font-weight: normal; }
+  .err { color: #900; font-size: 12px; padding: 0 8px 6px; }
+  .btn { border: 1px solid #000; padding: 2px 10px; display: inline-block; background: #fff; font-size: 13px; }
+  .btn.primary { background: #bbb; font-weight: bold; }
+  .btn.danger { border-color: #900; color: #900; font-weight: bold; }
+  .dlg { width: 440px; border: 2px solid #000; background: #fff; }
+  .dlg .t { display: flex; padding: 8px 12px; border-bottom: 1px solid #000; font-weight: bold; }
+  .dlg .t .x { margin-left: auto; font-weight: normal; }
+  .dlg .bd { padding: 12px; }
+  .dlg .ft { padding: 8px 12px; border-top: 1px solid #ccc; display: flex; gap: 8px; }
+  .dlg .ft.right { justify-content: flex-end; }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 12px; margin-bottom: 3px; }
+  .field .box { border: 1px solid #000; padding: 4px 6px; }
+  .sw { display: inline-block; width: 30px; height: 16px; border: 1px solid #000; border-radius: 8px; vertical-align: middle; background: #bbb; position: relative; }
+  .sw::after { content: ""; position: absolute; right: 1px; top: 1px; width: 12px; height: 12px; border-radius: 50%; background: #000; }
+  .sw.offsw { background: #fff; } .sw.offsw::after { left: 1px; right: auto; background: #888; }
+  .hint { font-size: 12px; color: #555; }
+  .ghost { opacity: .45; border-style: dashed; }
+  .marker { width: 4px; background: #000; min-height: 200px; }
+  .phone { width: 390px; border: 2px solid #000; background: #fff; position: relative; }
+  .phone .top { padding: 8px 10px; border-bottom: 1px solid #000; font-weight: bold; display: flex; gap: 8px; }
+  .pills { display: flex; gap: 6px; padding: 8px; border-bottom: 1px solid #ccc; overflow: hidden; font-size: 13px; }
+  .pill { border: 1px solid #666; border-radius: 12px; padding: 4px 10px; white-space: nowrap; }
+  .pill.on { background: #333; color: #fff; }
+  .pill.add { border-style: dashed; }
+  .phone .colhd { display: flex; align-items: center; gap: 8px; padding: 10px; font-weight: bold; font-size: 16px; }
+  .phone .colhd .sp { flex: 1; }
+  .big { border: 1px solid #000; padding: 8px 12px; background: #fff; font-weight: normal; }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; border-top: 2px solid #000; background: #fff; padding: 12px; box-shadow: 0 -4px 0 #ccc; }
+  .sheet .grab { width: 40px; height: 4px; background: #999; margin: 0 auto 10px; }
+  .toast { border: 1px solid #000; background: #333; color: #fff; padding: 6px 10px; font-size: 13px; display: inline-block; }
+</style>
+</head>
+<body>
+
+<h1 style="font-size:18px;margin:12px">My columns: wireframe (computer and phone)</h1>
+<p class="anno">Mitchell's board, grouped by his columns. Names, counts and to-dos are the demo's.
+Everything here works only when the board is grouped by "my columns" (not by priority, deadline
+or tag).</p>
+
+<!-- ============================================================ 1 -->
+<h2>1. The column menu (⋯)</h2>
+<p class="anno">A small "⋯" button sits on every open column header, always visible (Odoo shows it only
+on hover), focusable with Tab. Rename is on the header itself (section 2), so it isn't in the
+menu. "Move left" is greyed on the first column, "Move right" on the last. Folded strips have no
+menu: a click unfolds them. Fold is remembered in this browser (Q-C5); nothing is saved in Odoo.</p>
+<div class="row-of">
+  <div class="board">
+    <div class="col">
+      <div class="hd">Inbox <span class="sp"></span><span class="ic">+</span><span class="ic">⋯</span></div>
+      <div class="prog"><span class="b"></span> 12</div>
+      <div class="card">Analyst4: wizard to-do</div>
+      <div class="card">Order printer toner (2 boxes)</div>
+      <div class="menu">
+        <div>Fold</div>
+        <div>Edit…</div>
+        <div class="off">Move left</div>
+        <div>Move right</div>
+        <div class="danger">Delete…</div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="hd">Today <span class="sp"></span><span class="ic">+</span><span class="ic">⋯</span></div>
+      <div class="prog"><span class="b"></span> 4</div>
+      <div class="card">Order printer toner (copy)</div>
+    </div>
+    <div class="col">
+      <div class="hd">This Week <span class="sp"></span><span class="ic">+</span><span class="ic">⋯</span></div>
+      <div class="prog"><span class="b"></span> 2</div>
+      <div class="card">Change left screen cable</div>
+    </div>
+    <div class="strip">› Done (1)</div>
+    <div class="strip">› Cancelled (2)</div>
+    <div class="addcol">+ Add column</div>
+  </div>
+</div>
+
+<!-- ============================================================ 2 -->
+<h2>2. Rename in place on the header (Q-C3)</h2>
+<p class="anno">Double-click the name, or press Enter on a focused header: the name becomes an input with
+the text selected, plus ✓ and ×. Enter or ✓ saves; Esc or × puts the old name back; a click
+elsewhere saves if the name changed. Odoo has no unique rule on column names, so a name another
+column has is accepted (no error). The only refusal is an empty name: the input stays open.</p>
+<div class="row-of">
+  <div class="board">
+    <div class="col">
+      <div class="hd"><span class="inp">This Week|</span><span class="ic">✓</span><span class="ic">×</span></div>
+      <div class="prog"><span class="b"></span> 2</div>
+      <div class="card">Change left screen cable</div>
+      <p class="hint" style="padding:0 8px">a) editing: Enter saves, Esc cancels</p>
+    </div>
+    <div class="col">
+      <div class="hd"><span class="inp">&nbsp;</span><span class="ic">✓</span><span class="ic">×</span></div>
+      <div class="err">Give the column a name</div>
+      <div class="prog"><span class="b"></span> 2</div>
+      <p class="hint" style="padding:0 8px">b) empty name: refused, input stays open, old name kept on Esc</p>
+    </div>
+    <div class="col">
+      <div class="hd">Next week <span class="sp"></span><span class="ic">+</span><span class="ic">⋯</span></div>
+      <div class="prog"><span class="b"></span> 2</div>
+      <p class="hint" style="padding:0 8px">c) saved: the header shows the new name; Odoo shows it too (live)</p>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ 3 -->
+<h2>3. Edit dialog (⋯ → Edit…)</h2>
+<p class="anno">Name and "Fold by default" only (no "Rotting in": it does nothing for to-dos). Save
+(Ctrl+S / Alt+S) and Discard. Closing with changes (×, Esc, a click outside) asks first, as every
+form in nodo-4 does. Empty name: Save refused with the message under the field.</p>
+<div class="row-of">
+  <div class="dlg">
+    <div class="t">Edit column <span class="x">×</span></div>
+    <div class="bd">
+      <div class="field"><label>Name</label><div class="box">This Week</div></div>
+      <div class="field"><span class="sw"></span> &nbsp;Fold by default
+        <div class="hint">Starts folded when you open the board. Fold and unfold any column from its ⋯ menu.</div></div>
+    </div>
+    <div class="ft"><span class="btn primary">Save</span><span class="btn">Discard</span></div>
+  </div>
+  <div class="dlg">
+    <div class="t">Edit column <span class="x">×</span></div>
+    <div class="bd">
+      <div class="field"><label>Name</label><div class="box" style="background:#fffbe6">&nbsp;</div>
+        <div style="color:#900;font-size:12px">Give the column a name</div></div>
+      <div class="field"><span class="sw offsw"></span> &nbsp;Fold by default</div>
+    </div>
+    <div class="ft"><span class="btn primary">Save</span><span class="btn">Discard</span></div>
+  </div>
+  <div class="dlg" style="width:360px">
+    <div class="t">Save your changes to "This Week"?</div>
+    <div class="bd">You changed this column. Save before closing?</div>
+    <div class="ft right"><span class="btn">Keep editing</span><span class="btn">Discard</span><span class="btn primary">Save</span></div>
+  </div>
+</div>
+
+<!-- ============================================================ 4 -->
+<h2>4. Delete a column: confirmation (Q-C1)</h2>
+<p class="anno">Odoo deletes at once without asking; nodo-4 asks first. The neighbour is the column
+before it (or after it, when it is the first). N counts the open to-dos the board shows in it;
+archived to-dos and Project tasks move too without being counted (Q-C2). After Delete, a toast
+confirms; the cards appear in the neighbour.</p>
+<div class="row-of">
+  <div class="dlg">
+    <div class="t">Delete column "This Week"? <span class="x">×</span></div>
+    <div class="bd">Its 2 to-dos move to "Today".</div>
+    <div class="ft right"><span class="btn">Cancel</span><span class="btn danger">Delete</span></div>
+  </div>
+  <div class="dlg">
+    <div class="t">Delete column "Inbox"? <span class="x">×</span></div>
+    <div class="bd">Its 12 to-dos move to "Today", the next column.</div>
+    <div class="ft right"><span class="btn">Cancel</span><span class="btn danger">Delete</span></div>
+  </div>
+  <div class="dlg">
+    <div class="t">Delete column "Cancelled"? <span class="x">×</span></div>
+    <div class="bd">It has no to-dos.</div>
+    <div class="ft right"><span class="btn">Cancel</span><span class="btn danger">Delete</span></div>
+  </div>
+  <div><span class="toast">Column "This Week" deleted. 2 to-dos moved to "Today".</span></div>
+</div>
+
+<!-- ============================================================ 5 -->
+<h2>5. Deleting your only column: refused</h2>
+<p class="anno">Every person needs at least one column (Odoo refuses too). "Delete…" stays in the menu
+and opens this notice instead of the confirmation; the server refuses as well.</p>
+<div class="row-of">
+  <div class="dlg">
+    <div class="t">You can't delete your only column <span class="x">×</span></div>
+    <div class="bd">"Inbox" is your only column, and your to-dos need somewhere to be.
+      Add another column first; then this one can go and its to-dos move there.</div>
+    <div class="ft right"><span class="btn">Close</span><span class="btn primary">Add a column</span></div>
+  </div>
+</div>
+
+<!-- ============================================================ 6 -->
+<h2>6. "+ Add column" after the last column</h2>
+<p class="anno">Click the tile: it becomes an input. Enter adds the column at the end (open, empty) and
+keeps the input open for another, as Odoo does; Esc or × closes it. Spaces only: nothing is added
+and the message shows. Duplicate names are allowed.</p>
+<div class="row-of">
+  <div class="board">
+    <div class="strip">› Done (1)</div>
+    <div class="strip">› Cancelled (2)</div>
+    <div class="addcol">+ Add column</div>
+    <div class="addcol" style="width:210px;border-style:solid;background:#fff">
+      <div style="display:flex;gap:4px"><span class="inp">Waiting|</span><span class="ic">✓</span><span class="ic">×</span></div>
+      <div class="hint" style="margin-top:4px">Enter to add · Esc to close</div>
+    </div>
+    <div class="col">
+      <div class="hd">Waiting <span class="sp"></span><span class="ic">+</span><span class="ic">⋯</span></div>
+      <div class="prog" style="opacity:.4"><span class="b"></span> 0</div>
+      <div class="card" style="border-style:dashed;color:#666;text-align:center">Add a to-do</div>
+    </div>
+    <div class="addcol" style="width:210px;border-style:solid;background:#fff">
+      <div style="display:flex;gap:4px"><span class="inp">&nbsp;</span><span class="ic">✓</span><span class="ic">×</span></div>
+      <div style="color:#900;font-size:12px;margin-top:4px">Give the column a name</div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ 7 -->
+<h2>7. Reorder by dragging a header</h2>
+<p class="anno">Grab a header (cursor: move). The column follows the pointer faded; a thick bar marks where
+it will land; the others make room. Drop saves at once (no Save: a one-click board action). Esc
+while dragging cancels. Folded strips can be dragged too. With the keyboard or on a phone: ⋯ →
+Move left / Move right.</p>
+<div class="row-of">
+  <div class="board">
+    <div class="col"><div class="hd">Inbox</div><div class="prog"><span class="b"></span> 12</div></div>
+    <div class="col"><div class="hd">Today</div><div class="prog"><span class="b"></span> 4</div></div>
+    <div class="marker"></div>
+    <div class="col"><div class="hd">This Week</div><div class="prog"><span class="b"></span> 2</div></div>
+    <div class="col"><div class="hd">This Month</div><div class="prog"><span class="b"></span> 3</div></div>
+    <div class="col ghost"><div class="hd">✥ Later</div><div class="prog"><span class="b"></span> 2</div>
+      <p class="hint" style="padding:0 8px">Later, being dragged to between Today and This Week</p></div>
+  </div>
+</div>
+
+<!-- ============================================================ 8 -->
+<h2>8. Phone (390 × 844)</h2>
+<p class="anno">One column at a time (built). The pill strip ends with "+ Column". The shown column's
+header has the name (double-tap to rename) and ⋯ with Edit…, Move left, Move right, Delete… (no
+Fold on a phone). Edit and the delete confirmation open as bottom sheets with big buttons.</p>
+<div class="row-of">
+  <div class="phone" style="height:520px">
+    <div class="top">To-do</div>
+    <div class="pills"><span class="pill">Inbox 12</span><span class="pill on">Today 4</span><span class="pill">This Week 2</span><span class="pill add">+ Column</span></div>
+    <div class="colhd">Today <span class="sp"></span><span class="big">+</span><span class="big">⋯</span></div>
+    <div class="card">Order printer toner (copy)</div>
+    <div class="card">Review and reply to emails</div>
+    <div class="menu" style="top:100px;right:10px;width:200px">
+      <div>Edit…</div><div>Move left</div><div>Move right</div><div class="danger">Delete…</div>
+    </div>
+  </div>
+  <div class="phone" style="height:520px">
+    <div class="top">To-do</div>
+    <div class="pills"><span class="pill">Inbox 12</span><span class="pill on">Today 4</span><span class="pill">This Week 2</span></div>
+    <div class="colhd"><span class="inp" style="font-size:16px">Today|</span><span class="big">✓</span><span class="big">×</span></div>
+    <div class="card">Order printer toner (copy)</div>
+    <div class="sheet">
+      <div class="grab"></div>
+      <b>Edit column</b>
+      <div class="field" style="margin-top:10px"><label>Name</label><div class="box">Today</div></div>
+      <div class="field"><span class="sw offsw"></span> &nbsp;Fold by default</div>
+      <div style="display:flex;gap:8px"><span class="big" style="flex:1;text-align:center;background:#bbb"><b>Save</b></span><span class="big" style="flex:1;text-align:center">Discard</span></div>
+    </div>
+  </div>
+  <div class="phone" style="height:520px">
+    <div class="top">To-do</div>
+    <div class="pills"><span class="pill">Inbox 12</span><span class="pill">Today 4</span><span class="pill on">This Week 2</span></div>
+    <div class="colhd">This Week <span class="sp"></span><span class="big">+</span><span class="big">⋯</span></div>
+    <div class="sheet">
+      <div class="grab"></div>
+      <b>Delete column "This Week"?</b>
+      <p>Its 2 to-dos move to "Today".</p>
+      <div style="display:flex;gap:8px"><span class="big" style="flex:1;text-align:center">Cancel</span><span class="big" style="flex:1;text-align:center;color:#900;border-color:#900"><b>Delete</b></span></div>
+    </div>
+  </div>
+  <div class="phone" style="height:520px">
+    <div class="top">To-do</div>
+    <div class="pills"><span class="pill">Later 2</span><span class="pill">Done 1</span><span class="pill">Cancelled 2</span><span class="pill add on">+ Column</span></div>
+    <div style="padding:10px;display:flex;gap:6px"><span class="inp" style="font-size:16px">Waiting|</span><span class="big">Add</span></div>
+    <p class="hint" style="padding:0 10px">Add selects the new column; the strip scrolls to it.</p>
+  </div>
+</div>
+
+</body>
+</html>

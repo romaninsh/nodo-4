@@ -13,6 +13,7 @@
 - **Tried**: `patch` on a row the identity's rule hides (`todo` 67 as demo; `personal_stage` 5 as demo).
 - **Happened**: the write is blocked before any hook with `row isn't in this set (table: "project_task")`, and the access test reports `the write failed, not refused` (red). A `delete` of such a row reported `allowed` (the row was untouched, the run not dirty), until the table got `deny: { actions: [delete] }`.
 - **Workaround**: those cases are left out with a comment; the same writes over the API answer `no record `67``.
+- **Again (chunk 07)**: `delete` of `personal_stage` 5 as demo: `expect: refused` is red with "the write was allowed", and `expect: { allowed: true, then: { visible: false } }` is red with "the record is still there". The skill (access-tests.md) says it reports `refused: deleted nothing, the row is outside demo's set`. `deny: delete` doesn't fit: the `delete_column` action deletes columns. Case left out with a comment.
 
 ## In scenario tests, `where("id", …)` matches nothing and ids read back as text
 

@@ -9,6 +9,13 @@ import { DEFAULT } from "@/lib/filters";
 import { useBoardData, type Column } from "@/lib/useBoardData";
 import { TodoCard, type Lookups } from "@/components/TodoCard";
 import { QuickAdd } from "@/components/QuickAdd";
+import { useToast } from "@/components/Toast";
+import { useMedia } from "@/lib/useMedia";
+import { ColumnTitle } from "@/components/columns/ColumnTitle";
+import { ColumnMenu } from "@/components/columns/ColumnMenu";
+import { AddColumn } from "@/components/columns/AddColumn";
+import { DeleteColumnDialog, EditColumnDialog, type EditValues } from "@/components/columns/ColumnDialogs";
+import { deletedToast, dropAfter, isFolded, loadFolds, neighbour, saveFolds, setFold, stageName, stepAfter, type Folds } from "@/lib/columns";
 import type { Todos } from "../vantage.gen";
 import { useDb } from "../db";
 import type { PageProps } from "./Shell";
@@ -28,7 +35,23 @@ export const Board = observer(({ uid, filters, searchRef, onError, onHelp, newSi
   const db = useDb();
   const data = useBoardData(uid, filters, onError);
   const { columns, lookups, loading } = data;
-  const [unfolded, setUnfolded] = useState<Set<string>>(new Set());
+  const toast = useToast();
+  const phone = useMedia("(max-width: 767px)");
+  // Q-C5: folds remembered in this browser, over each column's saved Fold by default.
+  const [folds, setFolds] = useState<Folds>(() => loadFolds(uid));
+  const foldColumn = (c: Column, folded: boolean) =>
+    setFolds((f) => {
+      const next = setFold(f, c.key, folded, c.fold);
+      saveFolds(uid, next);
+      return next;
+    });
+  const byStage = filters.group === "stage"; // the column actions exist only on my columns
+  const stageCols = columns.filter((c) => c.stage);
+  const stageIds = stageCols.map((c) => c.key);
+  const [editing, setEditing] = useState<string | undefined>(); // column id in the Edit dialog
+  const [deleting, setDeleting] = useState<string | undefined>(); // column id being confirmed
+  const [addOpen, setAddOpen] = useState(false); // "+ Add column" (desktop) / "+ Column" (phone)
+  const [drag, setDrag] = useState<{ id: string; gap?: number } | undefined>(); // a header being dragged
   const [current, setCurrent] = useState<string | undefined>(); // the column shown on a phone
   const [adding, setAdding] = useState<string | undefined>(); // column key with the quick add open
   const [focused, setFocused] = useState<string | undefined>();
@@ -44,7 +67,7 @@ export const Board = observer(({ uid, filters, searchRef, onError, onHelp, newSi
     }
   }, [stagesDone, data.stages.items.length, db]);
 
-  const isOpen = (c: Column) => !c.fold || unfolded.has(c.key);
+  const isOpen = (c: Column) => (c.stage ? !isFolded(folds, c.key, c.fold) : !c.fold);
   const shown = current && columns.some((c) => c.key === current) ? current : (columns.find((c) => !c.fold) ?? columns[0])?.key;
   // The cards the keys walk over, column by column, as drawn.
   const grid = columns.filter(isOpen).map((c) => ({ key: c.key, ids: c.cards.map((t) => t.id) }));
@@ -63,6 +86,7 @@ export const Board = observer(({ uid, filters, searchRef, onError, onHelp, newSi
     if (document.querySelector("[role=dialog]")) return;
     if (e.key === "Escape") {
       setAdding(undefined);
+      setAddOpen(false);
       return;
     }
     if (e.altKey && (e.key === "c" || e.key === "C" || e.code === "KeyC")) {
@@ -164,6 +188,56 @@ export const Board = observer(({ uid, filters, searchRef, onError, onHelp, newSi
     if (!out.ok) onError(plainError(out.error?.message, "That didn't work"));
   }
 
+  // ---- My columns (chunk 07): add, rename / Edit, move, delete. Each returns the refusal.
+  async function addColumn(name: string): Promise<string | undefined> {
+    const r = db.run.add_column.start({ label: name });
+    const out = await r.done;
+    if (!out.ok) return plainError(r.error?.message, "Could not add the column");
+    const id = (out.value as { id?: number | string } | undefined)?.id;
+    if (phone && id !== undefined) {
+      setCurrent(String(id));
+      setAddOpen(false);
+    }
+    return undefined;
+  }
+  async function saveColumn(c: Column, v: { label: string; fold?: boolean }): Promise<string | undefined> {
+    if (!c.stage) return undefined;
+    const out = await c.stage.save_column(v);
+    return out.ok ? undefined : plainError(out.error.message, "Could not save the column");
+  }
+  async function moveColumn(c: Column, after: string | undefined | null) {
+    if (!c.stage || after === null) return;
+    await run(c.stage.move_column(after === undefined ? {} : { after_id: Number(after) }));
+  }
+  async function deleteColumn(c: Column) {
+    const s = c.stage;
+    if (!s) return;
+    const to = neighbour(stageCols.map((x) => x.stage!), c.key);
+    const count = c.cards.length;
+    const out = await s.delete_column();
+    if (!out.ok) onError(plainError(out.error.message, "Could not delete the column"));
+    else toast(deletedToast(c.label, count, stageName(to?.column)));
+  }
+  // Header drag (mockups section 7): the gap the pointer is nearest, among my columns.
+  function dragOverColumn(e: DragEvent, c: Column) {
+    if (!drag || !c.stage) return;
+    e.preventDefault();
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const i = stageIds.indexOf(c.key);
+    const gap = e.clientX > r.left + r.width / 2 ? i + 1 : i;
+    if (gap !== drag.gap) setDrag({ ...drag, gap });
+  }
+  function dropColumn() {
+    const d = drag;
+    setDrag(undefined);
+    if (!d || d.gap === undefined) return;
+    const c = stageCols.find((x) => x.key === d.id);
+    if (c) void moveColumn(c, dropAfter(stageIds, d.id, d.gap));
+  }
+  const editCol = stageCols.find((c) => c.key === editing);
+  const deleteCol = stageCols.find((c) => c.key === deleting);
+  const deleteTo = deleteCol ? neighbour(stageCols.map((x) => x.stage!), deleteCol.key) : undefined;
+
   // Phone: swipe left/right on the board goes to the next/previous column (ours).
   const touch = useRef<{ x: number; y: number } | undefined>(undefined);
   const onTouchStart = (e: React.TouchEvent) => {
@@ -206,7 +280,20 @@ export const Board = observer(({ uid, filters, searchRef, onError, onHelp, newSi
             {c.label} <span className="opacity-70">{c.cards.length}</span>
           </button>
         ))}
+        {byStage && (
+          <button
+            onClick={() => setAddOpen((o) => !o)}
+            aria-expanded={addOpen}
+            className={cn(
+              "min-h-9 shrink-0 rounded-full border border-dashed px-3 py-1.5 text-sm",
+              addOpen ? "border-solid bg-primary text-primary-foreground" : "text-foreground",
+            )}
+          >
+            + Column
+          </button>
+        )}
       </nav>
+      {byStage && phone && <AddColumn phone open={addOpen} onOpenChange={setAddOpen} onAdd={addColumn} />}
 
       {loading ? (
         <p className="p-6 text-muted-foreground">Loading…</p>
@@ -214,20 +301,42 @@ export const Board = observer(({ uid, filters, searchRef, onError, onHelp, newSi
         <p className="p-6 text-muted-foreground">Setting up your columns…</p>
       ) : (
         <div className="relative flex min-h-0 flex-1 flex-col" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-          <main className="flex min-h-0 flex-1 gap-3 overflow-x-auto p-3">
+          <main className="flex min-h-0 flex-1 gap-3 overflow-x-auto p-3" onDragEnd={() => setDrag(undefined)}>
             {columns.map((c) => (
               <ColumnView
                 key={c.key}
                 column={c}
                 group={filters.group}
-                folded={!isOpen(c)}
-                onUnfold={() => setUnfolded((u) => new Set(u).add(c.key))}
-                onFold={() =>
-                  setUnfolded((u) => {
-                    const n = new Set(u);
-                    n.delete(c.key);
-                    return n;
-                  })
+                folded={!isOpen(c) && !phone /* a phone shows one column at a time, open */}
+                onUnfold={() => foldColumn(c, false)}
+                onFold={() => foldColumn(c, true)}
+                columnTools={
+                  byStage && c.stage
+                    ? {
+                        phone,
+                        index: stageIds.indexOf(c.key),
+                        count: stageIds.length,
+                        dragging: drag?.id === c.key,
+                        dropBefore: !!drag && drag.gap === stageIds.indexOf(c.key) && dropAfter(stageIds, drag.id, drag.gap) !== null,
+                        dropAfterLast: !!drag && drag.gap === stageIds.length && stageIds.indexOf(c.key) === stageIds.length - 1 && dropAfter(stageIds, drag.id, drag.gap) !== null,
+                        onRename: (name) => saveColumn(c, { label: name }),
+                        onEdit: () => setEditing(c.key),
+                        onLeft: () => void moveColumn(c, stepAfter(stageIds, c.key, -1)),
+                        onRight: () => void moveColumn(c, stepAfter(stageIds, c.key, 1)),
+                        onDelete: () => setDeleting(c.key),
+                        onDragStart: (e) => {
+                          e.dataTransfer.setData("text/column", c.key);
+                          e.dataTransfer.effectAllowed = "move";
+                          setDrag({ id: c.key });
+                        },
+                        columnDrag: !!drag,
+                        onColumnDragOver: (e) => dragOverColumn(e, c),
+                        onColumnDrop: (e) => {
+                          e.preventDefault();
+                          dropColumn();
+                        },
+                      }
+                    : undefined
                 }
                 phoneHidden={c.key !== shown}
                 lookups={lookups}
@@ -242,6 +351,7 @@ export const Board = observer(({ uid, filters, searchRef, onError, onHelp, newSi
                 onOpen={onOpen}
               />
             ))}
+            {byStage && !phone && <AddColumn open={addOpen} onOpenChange={setAddOpen} onAdd={addColumn} />}
           </main>
           {noTodos && pristine && (
             <div className="absolute inset-x-0 top-1/3 mx-auto max-w-md rounded-lg bg-card/95 p-6 text-center shadow-sm">
@@ -257,9 +367,58 @@ export const Board = observer(({ uid, filters, searchRef, onError, onHelp, newSi
           )}
         </div>
       )}
+      {editCol && (
+        <EditColumnDialog
+          open
+          phone={phone}
+          name={editCol.label}
+          fold={editCol.fold}
+          onClose={() => setEditing(undefined)}
+          onSave={async (v: EditValues) => {
+            const e = await saveColumn(editCol, { label: v.name, fold: v.fold });
+            if (!e) setEditing(undefined);
+            return e;
+          }}
+        />
+      )}
+      {deleteCol && (
+        <DeleteColumnDialog
+          open
+          phone={phone}
+          name={deleteCol.label}
+          count={deleteCol.cards.length}
+          to={deleteTo ? { name: stageName(deleteTo.column), first: deleteTo.first } : undefined}
+          onClose={() => setDeleting(undefined)}
+          onDelete={() => void deleteColumn(deleteCol)}
+          onAddColumn={() => setAddOpen(true)}
+        />
+      )}
     </>
   );
 });
+
+type ColumnTools = {
+  phone: boolean;
+  index: number;
+  count: number;
+  dragging: boolean;
+  dropBefore: boolean;
+  dropAfterLast: boolean;
+  onRename: (name: string) => Promise<string | undefined>;
+  onEdit: () => void;
+  onLeft: () => void;
+  onRight: () => void;
+  onDelete: () => void;
+  onDragStart: (e: DragEvent) => void;
+  columnDrag: boolean;
+  onColumnDragOver: (e: DragEvent) => void;
+  onColumnDrop: (e: DragEvent) => void;
+};
+
+// The thick bar that marks where a dragged header will land.
+const DropBar = ({ side }: { side: "left" | "right" }) => (
+  <span aria-hidden className={cn("pointer-events-none absolute inset-y-0 w-1 rounded bg-primary", side === "left" ? "-left-2" : "-right-2")} />
+);
 
 const ColumnView = observer(
   ({
@@ -268,6 +427,7 @@ const ColumnView = observer(
     folded,
     onUnfold,
     onFold,
+    columnTools: tools,
     phoneHidden,
     lookups,
     people,
@@ -287,6 +447,7 @@ const ColumnView = observer(
     folded: boolean;
     onUnfold: () => void;
     onFold: () => void;
+    columnTools?: ColumnTools; // my columns only (grouped by stage)
     phoneHidden: boolean;
     lookups: Lookups;
     people: Person[];
@@ -320,8 +481,11 @@ const ColumnView = observer(
         : await t.set_priority({ priority: column.priority!, exact: true, after_id: after, include_closed: lookups.showClosed });
       if (!out.ok) lookups.onError(plainError(out.error.message));
     }
-    // A drop on the column itself puts the card last; on a card, just below it.
-    const dnd = droppable
+    // A drop on the column itself puts the card last; on a card, just below it. While a header
+    // is dragged, the columns take column drops instead.
+    const dnd = tools?.columnDrag
+      ? { onDragOver: tools.onColumnDragOver, onDrop: tools.onColumnDrop }
+      : droppable
       ? {
           onDragOver: (e: DragEvent) => {
             e.preventDefault();
@@ -339,18 +503,24 @@ const ColumnView = observer(
 
     if (folded) {
       return (
-        <button
-          {...dnd}
-          onClick={onUnfold}
-          className={cn("hidden w-10 shrink-0 flex-col items-center gap-2 rounded-lg bg-muted py-3 text-sm md:flex", over && "ring-2 ring-ring")}
-          title={`Show ${column.label}`}
-        >
-          <ChevronRight className="size-4" />
-          <span className="[writing-mode:vertical-rl]">
-            {column.label}
-            {cards.length > 0 && ` (${cards.length})`}
-          </span>
-        </button>
+        <div className={cn("relative hidden shrink-0 md:flex", tools?.dragging && "opacity-40")}>
+          {tools?.dropBefore && <DropBar side="left" />}
+          <button
+            {...dnd}
+            draggable={!!tools}
+            onDragStart={tools?.onDragStart}
+            onClick={onUnfold}
+            className={cn("flex w-10 flex-col items-center gap-2 rounded-lg bg-muted py-3 text-sm", over && "ring-2 ring-ring", tools && "cursor-move")}
+            title={`Show ${column.label}`}
+          >
+            <ChevronRight className="size-4" />
+            <span className="[writing-mode:vertical-rl]">
+              {column.label}
+              {cards.length > 0 && ` (${cards.length})`}
+            </span>
+          </button>
+          {tools?.dropAfterLast && <DropBar side="right" />}
+        </div>
       );
     }
 
@@ -360,20 +530,47 @@ const ColumnView = observer(
       <section
         {...dnd}
         aria-label={column.label}
-        className={cn("flex w-full shrink-0 flex-col rounded-lg bg-muted/60 md:w-72", phoneHidden && "hidden md:flex", over && "ring-2 ring-ring")}
+        className={cn(
+          "relative flex w-full shrink-0 flex-col rounded-lg bg-muted/60 md:w-72",
+          phoneHidden && "hidden md:flex",
+          over && "ring-2 ring-ring",
+          tools?.dragging && "opacity-40",
+        )}
       >
-        <div className="px-3 pt-2 pb-1">
+        {tools?.dropBefore && <DropBar side="left" />}
+        {tools?.dropAfterLast && <DropBar side="right" />}
+        <div
+          className={cn("px-3 pt-2 pb-1", tools && !tools.phone && "cursor-move")}
+          draggable={!!tools && !tools.phone}
+          onDragStart={(e) => {
+            // Only a drag that starts on the header itself, not on its buttons or the rename input.
+            if (!tools || (e.target as HTMLElement).closest("button,input")) return;
+            tools.onDragStart(e);
+          }}
+        >
           <div className="flex items-center gap-1">
-            <h2 className="font-semibold">{column.label}</h2>
-            {column.fold && (
-              <button className="hidden text-xs text-muted-foreground underline md:inline" onClick={onFold}>
-                fold
-              </button>
+            {tools ? (
+              <ColumnTitle name={column.label} canRename phone={tools.phone} onRename={tools.onRename} />
+            ) : (
+              <h2 className="font-semibold">{column.label}</h2>
             )}
             {canAdd && (
               <Button variant="ghost" size="icon" className="ml-auto size-11 md:size-9" aria-label={`Add a to-do in ${column.label}`} onClick={() => setAdding(true)}>
                 <Plus className="size-5" />
               </Button>
+            )}
+            {tools && (
+              <ColumnMenu
+                name={column.label}
+                phone={tools.phone}
+                canLeft={tools.index > 0}
+                canRight={tools.index < tools.count - 1}
+                onFold={onFold}
+                onEdit={tools.onEdit}
+                onLeft={tools.onLeft}
+                onRight={tools.onRight}
+                onDelete={tools.onDelete}
+              />
             )}
           </div>
           <div className={cn("flex h-6 items-center gap-2", total === 0 && "opacity-40")}>

@@ -14,7 +14,8 @@
   approved; 1 review round + verified fixes; double window query is Vantage's, in FEEDBACK.md).
 - Chunk 05 sharing: DONE 2026-11-28 (123 scenarios, 122 access cases; followers read-only +
   chatter; list assignee editing; "New · shared by"; colleagues only).
-- Current chunk: 06 tags, step 5 spec round 1 (analyst running).
+- Chunk 06 tags: built, PR #4 open (branch part-06-tags), checks green; UX review not run.
+- Current chunk: 07 my columns, branch part-07-columns (from part-06-tags: #4 not merged yet).
 
 ## Setup answers (2026-11-28)
 - **Source**: Odoo 20.0, in `refs/odoo-source/odoo` (moved from `odoo-source/`, from the user's IT person).
@@ -176,9 +177,24 @@ Records added or changed in the Odoo demo while studying features (and by our pr
   Discard used after each); list multi-edit on to-dos 138 + 211: Home (14) added to both, then
   removed from both (links back as before; both to-dos' write_uid 2 / write_date changed; no
   messages). The list's optional Tags column switched on and off again (as it was)
+- chunk 07 analyst round 1 (2026-11-29 02:40-02:45), through Odoo's UI as Mitchell: Inbox (5)
+  folded from the menu (view only, nothing written); project.task.type 41 "Analyst7: Waiting"
+  added, renamed "Analyst7: Waiting on others" with Fold by Default, dragged before Later,
+  then deleted (gone ✓); the add and the drag renumbered Mitchell's stages 5-11 (1..7 → 0..6),
+  put back to 1..7 with the Edit dialog's Sequence in debug mode ✓ (5-11 now write_uid 2,
+  write_date 2026-11-29; was OdooBot 2026-11-28). project.task 220 "Analyst7: card in a column
+  to delete" (quick add in 41; rel 221 moved 41 → 8 by the delete; message 5282 Task Created),
+  then deleted in Odoo (task, message and follower gone ✓). Tab 0 back on /odoo/to-do without debug
+- chunk 07 implementer (2026-11-29 ~03:11), by nodo-4 in its own browser tab as Mitchell: a
+  project.task.type "Impl7 Waiting" added (last), renamed "Impl7 On hold", Move left then Move
+  right (Cancelled 11 rewritten with its own sequence back, write_date now), then deleted (empty,
+  gone). Inbox folded and unfolded in the browser only (nothing written)
 - side rows: mail_message 5015-5025, mail_followers 556-560, mail_notification 268-271, mail_mail 259-262 (failed sends, no SMTP)
 
 ## Decisions
+- 2026-11-29, the user (chunk 07 Q-C2): one narrow exception to "never write project tasks":
+  `delete_column` may move **my own** `project_task_user_rel.stage_id` rows of my Project tasks
+  out of the deleted column, as Odoo does. Never the project_task row, never anyone else's rows.
 - **Standing workflow (the user, 2026-11-29)**: every part on its own branch (`part-NN-<name>`),
   committed as we go; a pull request when the part is done, or earlier near 50 changed files.
   Every PR shows the feature side by side, Odoo on the left and nodo-4 on the right, as the

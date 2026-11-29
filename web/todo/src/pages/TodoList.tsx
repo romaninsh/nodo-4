@@ -12,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { stageName } from "@/lib/columns";
 import { PRIORITY_LABELS, deadlineLabel, idList, initials, relativeDeadline, tagClass } from "@/lib/format";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { DeadlinePicker } from "@/components/form/DeadlineField";
@@ -428,7 +429,7 @@ export const TodoList = observer(({ uid, filters, searchRef, onError, onHelp, ne
               run={run}
               adding={addingIn === c.key}
               setAdding={(on) => setAddingIn(on ? c.key : undefined)}
-              stageName={(id) => lookups.stages.find((s) => s.id === data.stageOf.get(id))?.label ?? ""}
+              stageName={(id) => stageName(lookups.stages.find((s) => s.id === data.stageOf.get(id)))}
               colleagues={colleagues}
               meId={me}
               saveAssignees={saveAssignees}

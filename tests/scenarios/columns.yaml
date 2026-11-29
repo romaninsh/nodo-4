@@ -1,0 +1,297 @@
+# My columns (chunk 07): what add_column, save_column, move_column and delete_column write,
+# refuse or compute on project_task_type (personal stages) and project_task_user_rel.
+# Specs: agents/chunks/07-columns/notes/add-column.md, edit-column.md, reorder.md,
+# delete-column.md. Expected rows read from Odoo 20 on 2026-11-29 (stage 41
+# "Analyst7: Waiting" added, edited, dragged and deleted as Mitchell; to-do 220 moved by the
+# delete). Folding a column is a view state in Odoo (no write), so it has no scenario.
+# Ids of rows the actions create are assigned by the store: asserts find them by result.id.
+fixtures: columns
+vars:
+  inbox:     { record: personal_stage, id: 5 }
+  today:     { record: personal_stage, id: 6 }
+  week:      { record: personal_stage, id: 7 }
+  month:     { record: personal_stage, id: 8 }
+  later:     { record: personal_stage, id: 9 }
+  done:      { record: personal_stage, id: 10 }
+  cancelled: { record: personal_stage, id: 11 }
+  sams:      { record: personal_stage, id: 50 }
+  marcs_inbox: { record: personal_stage, id: 12 }
+  cable:     { record: todo, id: 68 }
+  mine:      { vista: todo_user, where: { user_id: 2 } }
+  marcs:     { vista: todo_user, where: { user_id: 5 } }
+  stages:    { vista: personal_stage, where: { user_id: 2 } }
+
+scenarios:
+
+  # ---------------------------------------------------------------- add a column
+  add-column:
+    session: { app: todo, uid: 2, name: "Mitchell Admin", lang: en_US }
+    clock: 2026-11-29T02:41:28Z
+    steps:
+      - step: Mitchell types "Waiting" in the column after his last one and presses Enter
+        do: { action: add_column, args: { label: "Waiting" } }
+        assert:
+          - result.id != ()
+          - 'table("personal_stage").get(result.id).name == #{ en_US: "Waiting" }'
+          - 'table("personal_stage").get(result.id).user_id == 2'
+          - 'table("personal_stage").get(result.id).active == true'
+          # last: one past my highest sequence (Odoo's board puts it last too)
+          - 'table("personal_stage").get(result.id).sequence == 8'
+          # Odoo's name_create leaves fold NULL (seen on stage 41)
+          - 'table("personal_stage").get(result.id).fold == ()'
+          - 'table("personal_stage").get(result.id).rating_status == "stage"'
+          - 'table("personal_stage").get(result.id).rating_status_period == "monthly"'
+          - 'table("personal_stage").get(result.id).rotting_threshold_days == 0'
+          - 'table("personal_stage").get(result.id).auto_validation_state == false'
+          - 'table("personal_stage").get(result.id).create_uid == 2'
+          - 'table("personal_stage").get(result.id).write_uid == 2'
+          # my other columns are not renumbered (ours; Odoo's browser renumbers them, same order)
+          - 'inbox.sequence == 1'
+          - 'cancelled.sequence == 7'
+          - 'inbox.write_uid == 1'
+          - 'stages.count() == 8'
+        what_if: [add-empty, add-trimmed]
+      - step: He adds "Waiting" again; Odoo allows two columns with one name
+        do: { action: add_column, args: { label: "Waiting" } }
+        assert:
+          - 'stages.count() == 9'
+          - 'table("personal_stage").get(result.id).sequence == 9'
+
+  add-empty:
+    steps:
+      - step: Mitchell presses Enter with only spaces in the name
+        do: { action: add_column, args: { label: "   " } }
+        fails: "Give the column a name"
+
+  add-trimmed:
+    steps:
+      - step: Mitchell adds "  Waiting  "; the name is trimmed
+        do: { action: add_column, args: { label: "  Waiting  " } }
+        assert:
+          - 'table("personal_stage").get(result.id).name == #{ en_US: "Waiting" }'
+
+  add-column-french:
+    session: { app: todo, uid: 5, name: "Marc Demo", lang: fr_FR }
+    clock: 2026-11-29T03:00:00Z
+    steps:
+      - step: Marc, reading in French, adds "En attente"; the name is stored in English and French
+        do: { action: add_column, args: { label: "En attente" } }
+        assert:
+          - 'table("personal_stage").get(result.id).name == #{ en_US: "En attente", fr_FR: "En attente" }'
+          - 'table("personal_stage").get(result.id).user_id == 5'
+          # after his Done (6), his highest
+          - 'table("personal_stage").get(result.id).sequence == 7'
+
+  # ---------------------------------------------------------------- rename in place, Edit dialog
+  # Q-C3: rename in place on the header (save_column with `label` only: `fold` untouched), and
+  # the Edit dialog (Name + Fold by default: save_column with both). Odoo has no unique rule on
+  # stage names, so a name another column has is accepted.
+  rename-in-place:
+    session: { app: todo, uid: 2, name: "Mitchell Admin", lang: en_US }
+    clock: 2026-11-29T02:42:10Z
+    steps:
+      - step: Mitchell double-clicks Done, types "Finished" and presses Enter
+        do: { record: $done, action: save_column, args: { label: "Finished" } }
+        assert:
+          - 'done.name == #{ en_US: "Finished" }'
+          # fold not sent, not changed
+          - 'done.fold == true'
+          - 'done.sequence == 6'
+          - 'done.write_uid == 2'
+      - step: He renames Later "Today", a name his Today column already has; Odoo allows it
+        do: { record: $later, action: save_column, args: { label: "Today" } }
+        assert:
+          - 'later.name == #{ en_US: "Today" }'
+          - 'today.name == #{ en_US: "Today" }'
+          - 'later.fold == ()'
+      - step: He clears the name on the header and presses Enter
+        do: { record: $later, action: save_column, args: { label: "" } }
+        fails: "Give the column a name"
+
+  edit-column:
+    session: { app: todo, uid: 2, name: "Mitchell Admin", lang: en_US }
+    clock: 2026-11-29T02:42:20Z
+    steps:
+      - step: Mitchell edits This Week, names it "Next week", ticks Fold by default and saves
+        do: { record: $week, action: save_column, args: { label: "Next week", fold: true } }
+        assert:
+          - 'week.name == #{ en_US: "Next week" }'
+          - 'week.fold == true'
+          - 'week.write_uid == 2'
+          - 'week.sequence == 3'
+          # the cards stay where they are; no to-do written
+          - 'mine.where("stage_id", 7).count() == 5'
+          - 'cable.write_uid == 2'
+          - 'cable.write_date == date("2026-11-28T00:45:07Z")'
+        what_if: [edit-empty]
+      - step: He edits Done and unticks Fold by default; Odoo writes false, not NULL
+        do: { record: $done, action: save_column, args: { label: "Done", fold: false } }
+        assert:
+          - 'done.fold == false'
+          - 'done.name == #{ en_US: "Done" }'
+
+  edit-empty:
+    steps:
+      - step: Mitchell clears the name and saves
+        do: { record: $week, action: save_column, args: { label: "  ", fold: false } }
+        fails: "Give the column a name"
+
+  edit-column-french:
+    session: { app: todo, uid: 5, name: "Marc Demo", lang: fr_FR }
+    clock: 2026-11-29T03:05:00Z
+    steps:
+      - step: Marc, in French, renames his Inbox "Boîte"; English stays
+        do: { record: $marcs_inbox, action: save_column, args: { label: "Boîte", fold: false } }
+        assert:
+          - 'table("personal_stage").get(12).name == #{ en_US: "Inbox", fr_FR: "Boîte" }'
+
+  # ---------------------------------------------------------------- reorder by drag
+  move-column:
+    session: { app: todo, uid: 2, name: "Mitchell Admin", lang: en_US }
+    clock: 2026-11-29T02:42:53Z
+    steps:
+      - step: Mitchell drags Later between Today and This Week
+        do: { record: $later, action: move_column, args: { after_id: 6 } }
+        assert:
+          # only the range that moved is renumbered, from its lowest sequence (Odoo's resequence)
+          - 'later.sequence == 3'
+          - 'week.sequence == 4'
+          - 'month.sequence == 5'
+          - 'inbox.sequence == 1'
+          - 'today.sequence == 2'
+          - 'done.sequence == 6'
+          - 'cancelled.sequence == 7'
+          - 'later.write_uid == 2'
+          - 'inbox.write_uid == 1'
+          # no card moves, no to-do written
+          - 'mine.where("stage_id", 9).count() == 0'
+          - 'cable.write_date == date("2026-11-28T00:45:07Z")'
+        what_if: [move-not-my-column]
+      - step: He drags Cancelled to the very front
+        do: { record: $cancelled, action: move_column, args: {} }
+        assert:
+          - 'cancelled.sequence == 1'
+          - 'inbox.sequence == 2'
+          - 'today.sequence == 3'
+          - 'later.sequence == 4'
+          - 'week.sequence == 5'
+          - 'month.sequence == 6'
+          - 'done.sequence == 7'
+
+  move-not-my-column:
+    steps:
+      - step: Mitchell drops a column after Marc's Today
+        do: { record: $later, action: move_column, args: { after_id: 13 } }
+        fails: "That column is not one of yours"
+
+  move-with-equal-sequences:
+    session: { app: todo, uid: 2, name: "Mitchell Admin", lang: en_US }
+    steps:
+      - step: All of Mitchell's columns share sequence 1; a drag renumbers them all, in order
+        before: |
+          for id in [5, 6, 7, 8, 9, 10, 11] { set("personal_stage", id, #{ sequence: 1 }); }
+        do: { record: $inbox, action: move_column, args: { after_id: 6 } }
+        assert:
+          - 'today.sequence == 1'
+          - 'inbox.sequence == 2'
+          - 'week.sequence == 3'
+          - 'cancelled.sequence == 7'
+
+  # ---------------------------------------------------------------- delete
+  delete-column:
+    session: { app: todo, uid: 2, name: "Mitchell Admin", lang: en_US }
+    clock: 2026-11-29T02:43:20Z
+    steps:
+      - step: Mitchell deletes This Week; its cards go to the column before it, Today
+        do: { record: $week, action: delete_column }
+        assert:
+          - 'table("personal_stage").get(7) == ()'
+          - 'stages.count() == 6'
+          # my rows, archived to-dos included
+          - 'mine.where("task_id", 68).first().stage_id == 6'
+          - 'mine.where("task_id", 73).first().stage_id == 6'
+          - 'mine.where("task_id", 77).first().stage_id == 6'
+          - 'mine.where("task_id", 92).first().stage_id == 6'
+          - 'mine.where("task_id", 68).first().write_uid == 2'
+          # Q-C2 answered A: my own row on a Project task moves too (scenario
+          # delete-moves-my-project-task-rows has the details)
+          - 'mine.where("task_id", 200).first().stage_id == 6'
+          # Marc's row on the shared to-do stays in his column
+          - 'marcs.where("task_id", 73).first().stage_id == 14'
+          # Odoo writes no to-do and no message (to-do 220: write_date unchanged)
+          - 'cable.write_date == date("2026-11-28T00:45:07Z")'
+          - 'table("message").where("res_id", 68).count() == 0'
+          # the other columns keep their sequences
+          - 'today.sequence == 2'
+          - 'month.sequence == 4'
+        what_if: [delete-first-column]
+      - step: He deletes the empty Cancelled; nothing else changes
+        do: { record: $cancelled, action: delete_column }
+        assert:
+          - 'table("personal_stage").get(11) == ()'
+          - 'stages.count() == 5'
+
+  # The lowest column has nothing before it: its cards go to the next one.
+  delete-first-column:
+    steps:
+      - step: Mitchell deletes Inbox; Call the plumber goes to Today
+        do: { record: $inbox, action: delete_column }
+        assert:
+          - 'table("personal_stage").get(5) == ()'
+          - 'mine.where("task_id", 137).first().stage_id == 6'
+
+  # Someone else's column: the personal_stage row rule hides it, so there is no record to act
+  # on; checked in tests/access/personal_stage.yaml (add "Marc can't delete Mitchell's Inbox").
+
+  # Q-C2 (the user, 2026-11-29): the one exception to "nodo-4 never writes project tasks".
+  # delete_column moves MY placement row of my Project task "Pour the foundations" (200) out of
+  # the deleted column, as Odoo does; the task row and Marc's placement row stay as they were.
+  delete-moves-my-project-task-rows:
+    session: { app: todo, uid: 2, name: "Mitchell Admin", lang: en_US }
+    clock: 2026-11-29T02:43:20Z
+    steps:
+      - step: Mitchell deletes This Week, where his Project task also sits
+        do: { record: $week, action: delete_column }
+        assert:
+          # my placement row: only stage_id and the audit stamps change
+          - 'table("todo_user").get(120).stage_id == 6'
+          - 'table("todo_user").get(120).task_id == 200'
+          - 'table("todo_user").get(120).user_id == 2'
+          - 'table("todo_user").get(120).write_uid == 2'
+          # the project task itself: untouched
+          - 'table("todo").get(200).write_uid == 1'
+          - 'table("todo").get(200).write_date == date("2026-11-27T10:00:00Z")'
+          - 'table("todo").get(200).sequence == 10'
+          - 'table("todo").get(200).priority == "3"'
+          - 'table("todo").get(200).active == true'
+          # Marc's placement row on the same task: untouched
+          - 'table("todo_user").get(121).stage_id == 14'
+          - 'table("todo_user").get(121).write_uid == 1'
+          - 'table("todo_user").get(121).write_date == date("2026-11-27T10:00:00Z")'
+          - 'table("message").where("res_id", 200).count() == 0'
+
+  # The other column actions never touch a Project task's rows (the exception is
+  # delete_column's alone; tests/scenarios/project_tasks.yaml keeps the guards for every
+  # board, form and list action).
+  column-actions-leave-project-tasks-alone:
+    session: { app: todo, uid: 2, name: "Mitchell Admin", lang: en_US }
+    clock: 2026-11-29T02:42:00Z
+    steps:
+      - step: Mitchell renames This Week "Soon" on its header
+        do: { record: $week, action: save_column, args: { label: "Soon" } }
+        assert:
+          - 'table("todo_user").get(120).stage_id == 7'
+          - 'table("todo_user").get(120).write_uid == 1'
+      - step: He drags it to the front
+        do: { record: $week, action: move_column, args: {} }
+        assert:
+          - 'table("todo_user").get(120).stage_id == 7'
+          - 'table("todo_user").get(120).write_uid == 1'
+          - 'table("todo").get(200).write_uid == 1'
+
+  delete-last-column:
+    session: { app: todo, uid: 8, name: "Sam Newman", lang: en_US }
+    steps:
+      - step: Sam deletes Inbox, his only column
+        do: { record: $sams, action: delete_column }
+        fails: "You need at least one column. Add another one first, for its to-dos to move to."

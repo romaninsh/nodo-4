@@ -1,0 +1,42 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# My columns (chunk 07): drop a column after another of mine (after_id; none = first), or
+# Move left / Move right from the column menu. Odoo's resequence (lib/board.rhai): only the
+# moved range is renumbered, from its lowest sequence; every column when the sequences aren't
+# strictly increasing. Writes column rows only: no card moves, no to-do, no message.
+# Spec: agents/chunks/07-columns/notes/reorder.md.
+# atomic: the renumbered columns land together.
+kind: script
+label: Move column
+table: personal_stage
+atomic: true
+params:
+  after_id: { type: int, required: false }
+body: |
+  import "board" as b;
+  let me = session.uid;
+  if me == () { fail("Sign in first"); }
+  if row.user_id != me { fail("You can only change your own columns"); }
+  let id = parse_int(`${row.id}`);
+  // My active columns as the board shows them: sequence, then id.
+  let cols = [];
+  for s in table("personal_stage").where("user_id", me).list() {
+    if s.active == false { continue; }
+    let c = #{ nid: parse_int(`${s.id}`), sequence: if s.sequence == () { 0 } else { s.sequence } };
+    let i = 0;
+    while i < cols.len() && (cols[i].sequence < c.sequence || (cols[i].sequence == c.sequence && cols[i].nid < c.nid)) { i += 1; }
+    cols.insert(i, c);
+  }
+  let after = args.after_id;
+  if after != () {
+    after = parse_int(`${after}`);
+    let found = false;
+    for c in cols { if c.nid == after { found = true; } }
+    if !found { fail("That column is not one of yours"); }
+    if after == id { return #{ moved: id, sequences: [] }; }
+  }
+  let moved = ();
+  for c in cols { if c.nid == id { moved = c; } }
+  if moved == () { fail("That column is not one of yours"); }
+  let out = b::resequence(cols, moved, after);
+  for p in out { table("personal_stage").patch(p.id, #{ sequence: p.sequence }); }
+  #{ moved: id, sequences: out }

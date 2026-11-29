@@ -5,4 +5,9 @@ body:
     name: personal_stages
     observe: personal_stage
     params:
-      columns: [label, user_id, sequence, fold]
+      columns: [name_local, label, user_id, sequence, fold]
+      # Chunk 07, my columns: the board's column actions, for checking from the desktop while
+      # viewing as a person.
+      row_actions: [save_column, move_column, delete_column]
+      toolbar:
+        - { use: add_column, label: Add column, icon: Plus }

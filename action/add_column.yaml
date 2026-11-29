@@ -1,0 +1,40 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# My columns (chunk 07): add a column after my last one, as Odoo's name_create on
+# project.task.type does: name {en_US} plus my language's key, me as owner, fold NULL, the
+# rating defaults. Ours numbers it max(sequence) + 1 and leaves my other columns alone (Odoo's
+# browser renumbers every column to the same order). Duplicate names are allowed, as in Odoo.
+# Spec: agents/chunks/07-columns/notes/add-column.md.
+kind: script
+label: Add column
+table: personal_stage
+params:
+  label: { type: string }
+body: |
+  import "tags" as tg;
+  import "odoo_mail" as m;
+  let me = session.uid;
+  if me == () { fail("Sign in first"); }
+  let label = if args.label == () { "" } else { `${args.label}` };
+  label.trim();
+  if label == "" { fail("Give the column a name"); }
+  let top = ();
+  for s in table("personal_stage").where("user_id", me).list() {
+    if s.active == false || s.sequence == () { continue; }
+    if top == () || s.sequence > top { top = s.sequence; }
+  }
+  let row = tg::new_tag(label, session.lang, ());
+  let id = table("personal_stage").insert(#{
+    name: row.name,
+    user_id: me,
+    active: true,
+    sequence: if top == () { 1 } else { top + 1 },
+    rating_status: "stage",
+    rating_status_period: "monthly",
+    rotting_threshold_days: 0,
+    auto_validation_state: false,
+    rating_request_deadline: m::seconds(now().add_days(30)),
+  });
+  // Changes nothing in Postgres (label is name.en_US); gives the scenario tests' store the
+  // English name, as lib/tags.rhai:create does.
+  table("personal_stage").patch(id, #{ label: label });
+  #{ id: id }
