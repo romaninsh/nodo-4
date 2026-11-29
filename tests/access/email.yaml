@@ -1,0 +1,89 @@
+# Chunk 09, email (Q-V2, Q-V6): nobody writes email rows or notifications directly; only
+# send_email (through Send again) changes them, and only on the author's own message
+# (tests/scenarios/email.yaml). Real rows: to-do 195 is Mitchell's alone; its message 5177
+# (by Mitchell) has Odoo's failed emails to Marc (notification 287, queued email 269) and
+# Monica (288, 270). To-do 213 is Mitchell's, Marc follows it only.
+app: todo
+cases:
+  - name: Mitchell reads the email notifications of his to-do's message
+    table: notification
+    as: users.admin
+    record: { id: 287 }
+    read: { visible: true }
+
+  - name: Marc can't read the email notifications of Mitchell's to-do
+    table: notification
+    as: users.demo
+    record: { id: 287 }
+    read: { visible: false }
+
+  # Marc can't see 287 at all (above), so only its owner tries.
+  - name: Nobody marks an email sent directly, the message's author included
+    table: notification
+    as: users.admin
+    record: { id: 287 }
+    patch: { notification_status: sent }
+    expect: refused
+
+  - name: Mitchell reads Odoo's queued email of his to-do's message
+    table: mail_mail
+    as: users.admin
+    record: { id: 269 }
+    read: { visible: true }
+
+  - name: Marc can't read Odoo's queued email on Mitchell's to-do
+    table: mail_mail
+    as: users.demo
+    record: { id: 269 }
+    read: { visible: false }
+
+  - name: Nobody queues an email in Odoo
+    table: mail_mail
+    as: users.*
+    insert: { mail_message_id: 5177, state: outgoing, auto_delete: true }
+    expect: refused
+
+  - name: Nobody removes Odoo's queued email directly
+    table: mail_mail
+    as: users.admin
+    record: { id: 269 }
+    delete: true
+    expect: refused
+
+  - name: Nobody changes Odoo's queued email directly
+    table: mail_mail
+    as: users.admin
+    record: { id: 269 }
+    patch: { state: outgoing }
+    expect: refused
+
+  - name: Nobody reads the email audit log over the API
+    table: action_log
+    as: users.*
+    list: { count: 0 }
+
+  - name: Mitchell is offered Send again on his own to-do
+    table: todo_detail
+    as: users.admin
+    record: { id: 195 }
+    action: send_again
+    expect: offered
+
+  # "offered" is per table, not per row: Marc can't open 195 at all, so it shows him no
+  # message to Send again; the body refuses him too (scenario send-again-not-mine).
+  - name: Marc can't open Mitchell's to-do, so no Send again there
+    table: todo_detail
+    as: users.demo
+    record: { id: 195 }
+    read: { visible: false }
+
+  - name: Marc, a follower only, is offered Send again on the to-do he follows (for his own messages)
+    table: todo_detail
+    as: users.demo
+    record: { id: 213 }
+    action: send_again
+    expect: offered
+
+# Not here: send_email, deliver_email and the provider table email_out aren't in api/todo.yaml
+# at all, so no client can call or write them; an access case on email_out would really send
+# (a REST write can't be rolled back).

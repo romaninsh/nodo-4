@@ -102,6 +102,7 @@ export function ChatterView({ data, actions, draft, onDraft, phone, demo, onActi
       bookmarked={data.bookmarks.includes(m.id)}
       unread={data.unread.includes(m.id)}
       read={data.read?.includes(m.id)}
+      email={data.emails?.[m.id]}
       colleagues={data.colleagues}
       actions={opts?.noActions ? undefined : actions}
       onReply={(who) => onDraft({ mode: "note", text: `@${who.name} ${draft.mode === "note" ? draft.text : ""}`, picked: [...draft.picked, { id: who.partner_id, partner_id: who.partner_id, name: who.name, login: "" }] })}

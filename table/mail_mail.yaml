@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# mail_mail: Odoo's outgoing-email queue. nodo-4 never queues email here (Q-V6: nodo-4 owns
+# sending, so one email never has two senders). Its only write: when send_email sends a
+# notification Odoo had queued and failed (its "Retry" email), it removes Odoo's row, as Odoo
+# itself removes a sent email with auto_delete; mail_mail_res_partner_rel goes with it (ON
+# DELETE CASCADE) and the notification's mail_mail_id is cleared.
+datasource: odoo
+table: mail_mail
+title: Queued email
+deny: { actions: [delete_all] }
+columns:
+  - { name: id, type: int, flags: [id] }
+  - { name: mail_message_id, type: int, label: Message, references: message }
+  - { name: state, type: string }
+  - { name: auto_delete, type: bool }
+  - { name: is_notification, type: bool }
+  - { name: failure_type, type: string }
+  - { name: failure_reason, type: string }
+invariants:
+  mail_message_id:
+    script: |
+      // The queued emails of messages I can read (the chatter's own rule), written by send_email only.
+      table.with_condition(sql::expr(
+        "mail_message_id::integer IN (SELECT m.id FROM mail_message m WHERE m.model = 'project.task' AND m.res_id IN (SELECT r.task_id FROM project_task_user_rel r WHERE r.user_id = {} UNION SELECT f.res_id FROM mail_followers f JOIN res_users fu ON fu.partner_id = f.partner_id JOIN project_task ft ON ft.id = f.res_id WHERE f.res_model = 'project.task' AND fu.id = {} AND ft.project_id IS NULL AND ft.parent_id IS NULL))",
+        [session.uid, session.uid]));
+      table.before_insert(|record| throw "nodo-4 never queues email in Odoo");
+      table.before_update(|record| throw "Queued emails are changed by Send again only");
+      table.before_delete(|id| throw "Queued emails are changed by Send again only");
+    exceptions:
+      # send_email checks that I wrote the message; send_again that it is on my to-do.
+      - { type: action, name: send_email, when: 'session.uid != ()' }

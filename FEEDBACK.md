@@ -128,3 +128,30 @@
   English name (a no-op on Postgres). Tag lookups compare the `name` maps in Rhai rather than
   query `label` / `name_local` (the per-reader `expr:` column `name_local` isn't computed in
   memory, as no `expr:` column is).
+
+## An insert into an insert-only REST table waits 180 s while the provider is down
+- **Wanted**: `table("email_out").insert(…)` (an `api: { read: false, insert: { idempotent: false } }`
+  table, `vantage-persistence-rest/references/analytics-recipes.md`) to throw at once when the email
+  API can't be reached, so `send_email` marks the notification failed with the reason (Q-V6).
+- **Tried**: the local Mailpit stopped (`docker stop`, so the port refuses at once: `curl` gives
+  up in 7 ms), then Send again in the web chatter (`send_again` → `send_email` → `deliver_email`).
+- **Happened**: the insert keeps retrying for 180 s, then throws `Runtime error: the write gave up
+  after 180s (table: "mailer_email_out-<hash>.b_todo_…")` (run `ms: 180135`); the button says
+  "Sending…" all that time. When Mailpit came back within the 180 s, the request was delivered
+  and the run finished `sent` (85 970 ms). The skill says transport errors are retried only with
+  `idempotent: true` (so this one should fail at once), no `breaker_open` came, and the
+  datasource has no timeout setting. The table also opened a poll "master" (`master cannot push; re-pulling it on a timer
+  table=email_out`), whose re-pull fails every minute with `REST table is insert-only`.
+- **Workaround**: `lib/email.rhai:reason` turns that error into "The email service couldn't be
+  reached (gave up after 180s)", which the notification keeps (Odoo's red envelope). A provider
+  that answers with an error status fails at once. Wanted: the documented no-retry, or a
+  timeout setting, for transport errors on a non-idempotent insert.
+
+## `log_event()` is missing in an action another action calls
+- **Wanted**: `send_email` logging each delivery attempt with `log_event(#{ … })` (application.yaml
+  `log_events:` is set), also when `send_again` calls it.
+- **Happened**: called directly it works; called with `actions.send_email(…)` from another
+  script the body fails with `Function not found: log_event (map)` (in `test_run`, and over the
+  API the nested run logs no attempt either).
+- **Workaround**: `send_email` wraps `log_event` in `try`, returns its entries as `attempts` with
+  `logged: false`, and the calling action (`send_again`) writes them with its own `log_event`.

@@ -49,6 +49,19 @@ const MESSAGES: ChatMessage[] = [
   msg({ id: "5175", message_type: "notification", subtype_id: 29, subtype_label: "Task Created", body: "<div><p>This new task is not part of any project.</p></div>", date: daysAgo(5, 9) }),
 ];
 
+// Chunk 09: emailed messages (the conversion's "Reception of …" mail and Send again).
+const EMAIL_MESSAGES: ChatMessage[] = [
+  msg({ id: "7003", body: "<p>Dear Joel Willis,</p><p>Thank you for your enquiry. We will get back to you shortly.</p>", date: today(12, 14) }),
+  msg({ id: "7002", author_id: 6, author_name: "Marc Demo", body: "<p>Sent to the supplier</p>", date: today(12, 13) }),
+  msg({ id: "7001", body: "<p>The quote is attached to the order.</p>", date: today(12, 12) }),
+  MESSAGES[MESSAGES.length - 1]!,
+];
+const EMAILS: ChatterData["emails"] = {
+  "7003": { status: "failed", recipients: [{ partner_id: "8", name: "Joel Willis", status: "failed", reason: "server responded 503: unavailable" }] },
+  "7002": { status: "failed", recipients: [{ partner_id: "10", name: "Acme Corporation", status: "failed", reason: "The mail server couldn't be reached" }] },
+  "7001": { status: "sent", recipients: [{ partner_id: "8", name: "Joel Willis", status: "sent" }] },
+};
+
 function base(): ChatterData {
   return {
     todoId: "195",
@@ -111,6 +124,16 @@ function Demo({ init, draft: d0, phone, demo, refuse }: { init?: Partial<Chatter
     removeFollower: (id) => act(() => set((d) => ({ followers: d.followers.filter((f) => f.id !== id) }))),
     setSubtypes: (id, ids) => act(() => set((d) => ({ followers: ids.length ? d.followers.map((f) => (f.id === id ? { ...f, subtypes: ids } : f)) : d.followers.filter((f) => f.id !== id) }))),
     deleteFile: (id) => act(() => set((d) => ({ files: d.files.filter((f) => f.id !== id), messages: d.messages.map((m) => ({ ...m, attachment_ids: m.attachment_ids.filter((x) => x !== id) })) }))),
+    sendAgain: async (id) => {
+      await wait();
+      if (refuse) return { ok: false, refused: true, text: refuse };
+      set((d) => {
+        const s = d.emails?.[id];
+        if (!s) return {};
+        return { emails: { ...d.emails, [id]: { status: "sent", recipients: s.recipients.map((r) => ({ ...r, status: "sent", reason: undefined })) } } };
+      });
+      return { ok: true, text: "Email sent" };
+    },
     loadMore: () => set(() => ({ more: false })),
     retry: () => set(() => ({ error: undefined })),
     search: (s) =>
@@ -199,6 +222,12 @@ export function ChatterGallery() {
       </Frames>
       <Frames title="Search finds nothing">
         {(phone) => <Demo phone={phone} init={{ search: { term: "roofer", filter: "notes", results: [], loading: false } }} />}
+      </Frames>
+      <Frames title="Emails: sent, and one that failed with Send again" note="The envelope beside the time: green sent, red not sent (click: each recipient and why). Under a failed message of mine: who didn't get it, the reason and Send again; Marc's failed message has no Send again (only its author resends, as Odoo).">
+        {(phone) => <Demo phone={phone} init={{ messages: EMAIL_MESSAGES, emails: EMAILS, more: false, pinned: [], files: [] }} />}
+      </Frames>
+      <Frames title="Send again refused" note="The server refused before sending (the message was deleted meanwhile): its words under the button. A send that fails again just updates the red line's reason.">
+        {(phone) => <Demo phone={phone} refuse="That message isn't on this to-do" init={{ messages: EMAIL_MESSAGES, emails: EMAILS, more: false, pinned: [], files: [] }} />}
       </Frames>
       <Frames title="Only Task Created" note="Every to-do has it, so the list is never fully empty.">
         {(phone) => <Demo phone={phone} init={{ messages: [MESSAGES[MESSAGES.length - 1]!], more: false, pinned: [], files: [] }} />}

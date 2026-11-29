@@ -213,6 +213,16 @@ Records added or changed in the Odoo demo while studying features (and by our pr
   225 "Analyst9: convert done to Internal" → AGR - S00035 (sale_line 71, order 35; rel 227, followers
   689-691, messages 5298-5301, notification 328, mail_mail 294); 226 "Analyst9: convert to R&D, no
   customer" (rel 228-229, followers 692-693, messages 5302-5305, notification 329, mail_mail 295)
+- chunk 09 implementer, email service (2026-11-29 05:15-05:24), by nodo-4's Send again in its own
+  isolated tab as Mitchell, all on the analyst's test to-do 195 "Analyst3: chatter test" (no
+  fresh email row could be made: nodo-4 writes no email notifications before the conversion, and
+  run_data_script had its "no project is open yet" glitch). Odoo's own failed emails taken over
+  and sent to Mailpit: message 5208 → Monica (notification 302 now `sent`, mail_mail 277
+  removed); 5179 → Marc (291: first failed with Mailpit stopped, "gave up after 180s", then
+  `sent`; mail_mail 273 removed); 5178 → Marc and Monica (289, 290 `sent`; mail_mail 271, 272
+  removed). Odoo now shows green envelopes on those three. Audit rows in data/sessions.db
+  `action_log`. Mailpit (container `nodo-mailpit`) holds the caught emails in memory only.
+  Secrets SECRET_MAILER_URL / SECRET_MAILER_TOKEN set in `.env` (local) by the user's secure card
 
 ## Decisions
 - **Scope: all of Odoo (the user, 2026-11-29, on chunk 09 Q-V1).** nodo-4 is no longer only the

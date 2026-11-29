@@ -4,8 +4,27 @@ The user (Q-V2, README Decisions "Email"): nodo-4 sends email itself through an 
 never SMTP or Odoo's mail queue. Dev and demo: Mailpit in a container; production: a
 third-party email API, swappable; any key through the secure card. Write the same chatter and
 mail rows Odoo writes, then send from an audited action; a failed send never undoes the action,
-it is logged and shown. **Every later email reuses this path.** Not started here: no container,
-no datasource yet (spec only).
+it is logged and shown. **Every later email reuses this path.**
+
+**Built (2026-11-29, PR "email service", before the conversion):** `scripts/mailpit.sh`
+(container `nodo-mailpit`), `datasource/mailer.yaml`, `table/email_out.yaml` (the provider's
+body), `action/deliver_email.yaml` (the one provider call, stubbed in tests),
+`action/send_email.yaml`, `action/send_again.yaml`, `lib/email.rhai` (layout, link slot),
+`table/action_log.yaml` + `application.yaml` `log_events:`, the web envelope and Send again.
+Differences from the design below, decided while building:
+- `send_email` takes `message_id` and an optional `record_name` (the heading's title); only the
+  message's author may send it. Recipients are its `email` notifications in `ready` or
+  `exception` (not the partner rel rows).
+- **An email Odoo queued and failed** (all 286 in the demo: `mail_mail` in `exception`): Send
+  again takes it over. Whatever the outcome, Odoo's `mail_mail` row is removed (its partner rel
+  goes by cascade) and the notification's `mail_mail_id` cleared, so Odoo's Retry never sends it
+  a second time. On success this is exactly Odoo's own end state (`auto_delete`); on failure
+  Odoo keeps showing the red envelope from the notification's failure_type and reason.
+- A recipient without an address fails with `failure_type 'mail_email_missing'` ("<name> has no
+  email address"); a provider error with `'unknown'` and the provider's words.
+- Each attempt is a `log_event` (event `email_sent` / `email_failed`, message, partner,
+  summary); when send_email is called by another action it can't log (FEEDBACK.md), so the
+  caller logs `result.attempts`.
 
 ## What Odoo writes (evidence: 224, 225, 226)
 

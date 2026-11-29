@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# res_company, read-only: the name and contact line in an email's footer (lib/email.rhai).
+datasource: odoo
+table: res_company
+title: Company
+allow: { actions: [] }
+columns:
+  - { name: id, type: int, flags: [id] }
+  - { name: name, type: string, flags: [title] }
+  - { name: email, type: string }

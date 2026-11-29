@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# "Send again" on a chatter message whose email failed (the user, Q-V6): resends it through
+# nodo-4's email service (send_email) and clears the failure when it works. Offered to the
+# message's author only, as Odoo offers its Retry, on a to-do they can open (assignee or
+# follower). Each run and each attempt is in the audit log (application.yaml log_events).
+# Returns send_email's #{ sent, failed, errors }; a failure again is an answer, not an error.
+kind: script
+label: Send again
+# On `todo_detail`, the record assignees and followers both read (as post_message).
+table: todo_detail
+params:
+  message_id: { type: int }
+body: |
+  let me = session.uid;
+  if me == () { fail("Sign in first"); }
+  let tid = parse_int(`${row.id}`);
+  let mp = table("person").get(me);
+  if mp == () { fail("You are not on this to-do"); }
+  if table("todo_user").where("task_id", tid).where("user_id", me).count() == 0 {
+    if table("follower").where("res_model", "project.task").where("res_id", tid).where("partner_id", mp.partner_id).count() == 0 { fail("You are not on this to-do"); }
+  }
+  let t = table("todo").get(tid);
+  if t == () { fail("You are not on this to-do"); }
+  if args.message_id == () { fail("Which message?"); }
+  let msg = table("message").get(args.message_id);
+  if msg == () || msg.model != "project.task" || parse_int(`${msg.res_id}`) != tid { fail("That message isn't on this to-do"); }
+  if msg.author_id == () || parse_int(`${msg.author_id}`) != mp.partner_id { fail("Only its author can send this email again"); }
+  let failed = table("notification").where("mail_message_id", parse_int(`${msg.id}`)).where("notification_type", "email").where("notification_status", "exception").count();
+  if failed == 0 { fail("This message has no failed email"); }
+  let res = actions.send_email(#{ message_id: parse_int(`${msg.id}`), record_name: t.name });
+  // Each attempt in the audit log, under this run (send_email can't log when called).
+  if res.logged != true { for a in res.attempts { log_event(a); } }
+  res

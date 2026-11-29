@@ -20,6 +20,14 @@ session:
   signed_out: [sign_in]
   desktop: '#{ uid: user_id, name: user }'
 user: { table: odoo_user, label: login }
+# The audit log of email (chunk 09, Q-V2/Q-V6): every send_email and send_again run, and each
+# delivery attempt they log with log_event(), into table/action_log.yaml (our SQLite file).
+# Other actions aren't logged here yet: the script drops their entries.
+log_events:
+  into: action_log
+  exclude: [password]
+  script: |
+    ["send_email", "send_again"].contains(log.action)
 # local: the same .env as before (access tests need a declared profile). prod: the live demo on
 # Cloud Run (nodo-vg); it has no env file there, so SECRET_ODOO_URL comes from the environment
 # (Secret Manager nodo-vg-pg-url). datasource/odoo.yaml and odoo_people.yaml both read it;

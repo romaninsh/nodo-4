@@ -9,11 +9,12 @@ import { ChatterView } from "./ChatterView";
 import { useActivityHub } from "../activities/ActivityHub";
 import { ChatterActivities } from "../activities/live";
 import { isMac } from "@/lib/activities";
+import { emailStates, sendAgainOutcome, type SendOutcome } from "@/lib/email";
 import type { ChatterActions, ChatterData, Draft, Follower, Subtype } from "./types";
 
 const PAGE = 30; // Odoo loads 30 messages at a time
 const NONE = [-1]; // an `in` list that matches nothing
-const DETAIL_ACTIONS = new Set(["post_message", "react", "toggle_bookmark", "mark_read", "mark_unread", "unfollow"]);
+const DETAIL_ACTIONS = new Set(["post_message", "react", "toggle_bookmark", "mark_read", "mark_unread", "unfollow", "send_again"]);
 
 // follower: I follow it but am not an assignee (chunk 05, Q-S1 A).
 type Props = { todoId: string; uid: number; draft: Draft; onDraft: (d: Draft) => void; phone: boolean; follower?: boolean };
@@ -86,6 +87,8 @@ const Core = observer(({ todoId, uid, draft, onDraft, phone, follower, search, o
   const bookmarkRows = useCollection(db.my_bookmarks.where({ mail_message_id: ids }));
   // My inbox notifications only (Odoo's needaction / canMarkAsUnread); email ones don't count.
   const noticeRows = useCollection(db.notices.where({ mail_message_id: ids, res_partner_id: Number(myPartner || -1), notification_type: "inbox" }));
+  // Chunk 09: the email notifications of the shown messages, for the envelope and Send again.
+  const emailRows = useCollection(db.notices.where({ mail_message_id: ids, notification_type: "email" }));
 
   const reactions: Record<string, Reaction[]> = {};
   for (const r of reactionRows.items) {
@@ -129,6 +132,7 @@ const Core = observer(({ todoId, uid, draft, onDraft, phone, follower, search, o
     pinned: pinned.items.map(toChat),
     search,
     follower,
+    emails: emailStates(emailRows.items),
   };
 
   // Odoo's Activity hotkey (Shift+A with the hotkey modifier: Alt, Control on a Mac) while the
@@ -170,6 +174,15 @@ const Core = observer(({ todoId, uid, draft, onDraft, phone, follower, search, o
     const out = await run.done;
     return out.ok ? undefined : (plainError(run.error?.message, "That didn't work"));
   }
+  // Send again (chunk 09, Q-V6): its answer is #{ sent, failed, errors }, not only ok / refused.
+  async function sendAgain(id: string): Promise<SendOutcome> {
+    const ref = db.todo_detail.ref(todoId);
+    const model = ref.value ?? (await ref.load());
+    if (!model) return { ok: false, refused: true, text: "This to-do isn't on your board any more" };
+    const run = (model.$run as unknown as Record<string, { start: (a: unknown) => { done: Promise<{ ok: boolean; value?: unknown }>; error?: { message?: string } } }>).send_again!.start({ message_id: Number(id) });
+    const out = await run.done;
+    return out.ok ? sendAgainOutcome(out.value) : { ok: false, refused: true, text: plainError(run.error?.message, "That didn't work") };
+  }
   const n = (id: string) => Number(id);
   const actions: ChatterActions = {
     post: (text, note, mentionIds) => call("post_message", { body: text, note, mention_ids: mentionIds.map(n) }),
@@ -186,6 +199,7 @@ const Core = observer(({ todoId, uid, draft, onDraft, phone, follower, search, o
     removeFollower: (id) => call("remove_follower", { follower_id: n(id) }),
     setSubtypes: (id, subtypeIds) => call("set_follower_subtypes", { follower_id: n(id), subtype_ids: subtypeIds }),
     deleteFile: (id) => call("delete_attachment", { attachment_id: n(id) }),
+    sendAgain,
     loadMore: () => {
       if (page.settled && data.more && rows.length >= count) setCount((c) => c + PAGE);
     },

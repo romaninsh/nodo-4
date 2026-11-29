@@ -1,0 +1,168 @@
+# nodo-4's email service (chunk 09, first PR): send_email and Send again.
+# Spec: agents/chunks/09-convert/notes/email.md; the user's Q-V2 (own HTTP email API) and Q-V6
+# (nodo-4 owns sending; Send again). The provider is the action deliver_email, stubbed here
+# ("answers 200" / "is down"); the real call to Mailpit is checked on the running app.
+#
+# Fixture `email` (hand-made from the chatter fixture's to-dos and people): to-do 195 (Mitchell,
+# Sam follows), message 5203 by Mitchell with an email to Marc that Odoo failed (notification
+# 910, Odoo's queued email 950) and one to Joel not sent yet (911, `ready`), plus Sam's inbox
+# notification 912; 5202 by Mitchell to a partner with no address (913, failed); 5200 by Marc
+# with a failed email (914); 5199 already sent (915); 5300 on Marc's to-do 95 (916, failed).
+fixtures: email
+vars:
+  todo195: { record: todo_detail, id: 195 }
+  to_marc: { record: notification, id: 910 }
+  to_joel: { record: notification, id: 911 }
+  inbox_sam: { record: notification, id: 912 }
+  odoo_queued: { record: mail_mail, id: 950 }
+
+scenarios:
+
+  send-success:
+    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-11-29T05:00:00Z
+    stub:
+      deliver_email: { ok: true }
+    steps:
+      - step: Mitchell's message is sent to its two email recipients
+        do: { action: send_email, args: { message_id: 5203, record_name: "Analyst3: chatter test" } }
+        assert:
+          - result.sent == 2
+          - result.failed == 0
+          - result.errors.len() == 0
+          # Odoo's end state after its own send: sent, no failure, no queued email left
+          - to_marc.notification_status == "sent"
+          - to_marc.failure_type == ()
+          - to_marc.failure_reason == ()
+          - to_marc.mail_mail_id == ()
+          - odoo_queued == ()
+          - to_joel.notification_status == "sent"
+          # an inbox notification isn't email: untouched
+          - inbox_sam.notification_status == "sent"
+          - inbox_sam.notification_type == "inbox"
+          # nodo-4 never queues email in Odoo
+          - 'table("mail_mail").count() == 0'
+        what_if: [provider-down, not-the-author, nothing-to-send]
+
+  # The provider is down: nothing is thrown, both notifications show the failure (red envelope).
+  provider-down:
+    steps:
+      - step: The email service answers with an error
+        stub:
+          deliver_email: { fails: "server responded 503: unavailable" }
+        assert:
+          - result.sent == 0
+          - result.failed == 2
+          - 'result.errors[0].reason == "server responded 503: unavailable"'
+          - to_marc.notification_status == "exception"
+          - to_marc.failure_type == "unknown"
+          - 'to_marc.failure_reason == "server responded 503: unavailable"'
+          - to_joel.notification_status == "exception"
+          - to_joel.failure_reason.contains("503")
+          # Odoo's queued email is gone all the same: Odoo's Retry has nothing to send twice
+          - odoo_queued == ()
+          - to_marc.mail_mail_id == ()
+      - step: The service is back and Mitchell presses Send again on the message
+        stub:
+          deliver_email: { ok: true }
+        do: { record: $todo195, action: send_again, args: { message_id: 5203 } }
+        assert:
+          - result.sent == 2
+          - result.failed == 0
+          - to_marc.notification_status == "sent"
+          - to_marc.failure_reason == ()
+          - to_joel.notification_status == "sent"
+          - to_joel.failure_type == ()
+
+  not-the-author:
+    steps:
+      - step: Mitchell tries to send Marc's message
+        do: { action: send_email, args: { message_id: 5200 } }
+        fails: "Only its author can send this email"
+
+  nothing-to-send:
+    steps:
+      - step: A message already sent is sent again by its caller
+        do: { action: send_email, args: { message_id: 5199 } }
+        assert:
+          - result.sent == 0
+          - result.failed == 0
+          - 'table("notification").get(915).notification_status == "sent"'
+
+  send-again:
+    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-11-29T05:00:00Z
+    stub:
+      deliver_email: { ok: true }
+    steps:
+      - step: Mitchell presses Send again on his message whose email to Marc failed
+        do: { record: $todo195, action: send_again, args: { message_id: 5203 } }
+        assert:
+          - result.sent == 2
+          - to_marc.notification_status == "sent"
+          - to_marc.mail_mail_id == ()
+          - odoo_queued == ()
+        what_if: [send-again-fails-again, send-again-no-address, send-again-not-mine, send-again-nothing-failed, send-again-other-todo]
+
+  send-again-fails-again:
+    steps:
+      - step: The email service still can't be reached
+        stub:
+          deliver_email: { fails: "Runtime error: the write gave up after 180s (table: \"mailer_email_out-08db8ccdd231fa95.b_todo\")" }
+        assert:
+          - result.sent == 0
+          - result.failed == 2
+          - to_marc.notification_status == "exception"
+          - 'to_marc.failure_reason == "The email service couldn''t be reached (gave up after 180s)"'
+
+  send-again-no-address:
+    steps:
+      - step: The recipient has no email address
+        do: { record: $todo195, action: send_again, args: { message_id: 5202 } }
+        assert:
+          - result.failed == 1
+          - result.errors[0].reason == "No Address Ltd has no email address"
+          - 'table("notification").get(913).notification_status == "exception"'
+          - 'table("notification").get(913).failure_type == "mail_email_missing"'
+
+  send-again-not-mine:
+    steps:
+      - step: Mitchell tries Send again on Marc's failed message
+        do: { record: $todo195, action: send_again, args: { message_id: 5200 } }
+        fails: "Only its author can send this email again"
+
+  send-again-nothing-failed:
+    steps:
+      - step: Mitchell tries Send again on a message whose email went
+        do: { record: $todo195, action: send_again, args: { message_id: 5199 } }
+        fails: "This message has no failed email"
+
+  send-again-other-todo:
+    steps:
+      - step: Mitchell names a message of another to-do
+        do: { record: $todo195, action: send_again, args: { message_id: 5300 } }
+        fails: "That message isn't on this to-do"
+
+  # Without a stub deliver_email runs for real and writes the in-memory email_out row: what
+  # nodo-4 hands the provider.
+  renders:
+    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-11-29T05:00:00Z
+    steps:
+      - step: The email for Joel, as handed to the provider
+        do: { action: send_email, args: { message_id: 5203, record_name: "Analyst3: chatter test" } }
+        assert:
+          - result.sent == 2
+          - result.attempts.len() == 2
+          - result.attempts[1].event == "email_sent"
+          - 'table("email_out").count() == 2'
+          - 'table("email_out").get("<111.1764331200.000000-openerp-195-project.task@nodo>:8").to_email == "joel.willis63@example.com"'
+          - 'table("email_out").get("<111.1764331200.000000-openerp-195-project.task@nodo>:8").to_name == "Joel Willis"'
+          - 'table("email_out").get("<111.1764331200.000000-openerp-195-project.task@nodo>:8").from_name == "Mitchell Admin"'
+          - 'table("email_out").get("<111.1764331200.000000-openerp-195-project.task@nodo>:8").message_id == "<111.1764331200.000000-openerp-195-project.task@nodo>"'
+          - 'table("email_out").get("<111.1764331200.000000-openerp-195-project.task@nodo>:8").subject == "Analyst3: chatter test"'
+          # Q-V8: the title without a link; the body and the company footer
+          - 'table("email_out").get("<111.1764331200.000000-openerp-195-project.task@nodo>:8").html.contains(">Analyst3: chatter test</div>")'
+          - '!table("email_out").get("<111.1764331200.000000-openerp-195-project.task@nodo>:8").html.contains("<a ")'
+          - 'table("email_out").get("<111.1764331200.000000-openerp-195-project.task@nodo>:8").html.contains("<p>Please call the roofer</p>")'
+          - 'table("email_out").get("<111.1764331200.000000-openerp-195-project.task@nodo>:8").text.contains("My Company (San Francisco)")'

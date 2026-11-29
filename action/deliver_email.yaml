@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Hands one email to the provider (table email_out → datasource mailer). Called by send_email
+# only, one email per call; never listed in an API. It throws with the provider's error when
+# the send fails, so send_email can record the failure. A separate action so scenario tests can
+# stub the provider ("answers 200" / "is down") without reaching outside.
+kind: script
+label: Deliver email
+params:
+  email: { type: object }
+body: |
+  if args.email == () { fail("Nothing to send"); }
+  let to = args.email.to_email;
+  if to == () || to == "" { fail("No email address"); }
+  table("email_out").insert(args.email);
+  #{ ok: true }

@@ -23,7 +23,8 @@ scenarios:
         assert:
           - plumber.project_id == 2
           - 'table("todo_user").get(106).stage_id == 6'
-        what_if: [nodo-converts]
+        # nodo-4's own conversion (what-if `nodo-converts`) joins with convert_to_task in the
+        # next pull request; naming it before it is written turns the strict CI run yellow.
 
       - step: A client still sends toggle_done for it
         do: { record: $plumber, action: toggle_done }

@@ -2,10 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>nodo-4 chunk 09: the first task screen (wireframe, not approved)</title>
+<title>nodo-4 chunk 09: the first task screen (wireframe, approved with the user's change)</title>
 <!-- Wireframe for agents/chunks/09-convert/notes/task-screen.md. Left: a sketch of Odoo's task
-     224 (shots/07-after-convert.png). Right: ours, as recommended in Q-V7 A (read and discuss:
-     fields read-only, the chatter working). -->
+     224 (shots/07-after-convert.png). Right: ours, as the user answered Q-V7 (2026-11-29): the
+     to-do fields (title, stars, assignees, tags, deadline, description) editable with Save /
+     Discard; stage, state, customer, project and sales item read-only until the Project area;
+     the chatter working, with "Send again" on a message whose email failed (Q-V6). -->
 <style>
   body { font-family: sans-serif; font-size: 14px; margin: 0; background: #f4f4f4; }
   h2 { margin: 28px 12px 4px; font-size: 16px; }
@@ -48,8 +50,11 @@
 <body>
 
 <h2>1. Odoo's task 224 (left) and nodo-4's task screen (right), right after converting</h2>
-<p class="anno">Same record, Mitchell Admin. Ours shows the fields a To-do user meets on a converted task, read-only
-(Q-V7 A, recommended), and the chunk 03 chatter, which works: Send message, Log note, follow. Hidden until the
+<p class="anno">Same record, Mitchell Admin. Ours (Q-V7, the user's answer): the fields a to-do already edits are
+editable here too, saved the way Odoo saves a task (its tracking messages) with the to-do form's Save / Discard:
+title, stars, assignees, tags, deadline, description. Stage, state, customer, project and sales item are shown
+read-only (grey, a lock) until the Project area. The chunk 03 chatter works: Send message, Log note, follow; a
+message whose email failed shows the red envelope, the reason and <b>Send again</b> (Q-V6). Hidden until the
 Project area: Milestone, Sales Order Item creation (+), Allocated Time, recurrence, properties, Timesheets,
 Sub-tasks, Blocked By, the ⋮ actions and the record pager.</p>
 <div class="row-of">
@@ -87,29 +92,34 @@ Sub-tasks, Blocked By, the ⋮ actions and the record pager.</p>
   </div>
 
   <div class="page">
-    <div class="top">← To-dos &nbsp;/&nbsp; <b>Analyst9: convert to Office Design</b><span class="sp"></span></div>
-    <div class="note">A project task. Read it and discuss it here; editing it comes with nodo-4's Project area.</div>
-    <div class="stages"><span class="cur">New · 1 min</span><span>In Progress</span><span>Done</span><span>…</span></div>
-    <div class="title">Analyst9: convert to Office Design<span class="sp">☆☆☆ <span class="badge">In Progress</span></span></div>
+    <div class="top">← To-dos &nbsp;/&nbsp; <b>Analyst9: convert to Office Design</b><span class="sp"><span class="btn primary">Save</span> <span class="btn">Discard</span></span></div>
+    <div class="note">A project task in Office Design. Title, stars, assignees, tags, deadline and description are yours to edit;
+      stage, customer, project and sales item come with nodo-4's Project area (🔒).</div>
+    <div class="stages"><span class="cur">New · 1 min</span><span>In Progress</span><span>Done</span><span>…</span> &nbsp;🔒</div>
+    <div class="title"><span style="border-bottom:1px solid #000">Analyst9: convert to Office Design ✎</span><span class="sp"><span title="click to set">★☆☆</span> <span class="badge">In Progress 🔒</span></span></div>
     <div class="grid">
       <div>
-        <div class="f"><span class="l">Project</span><span>Office Design</span></div>
-        <div class="f"><span class="l">Assignees</span><span><span class="av"></span>Marc Demo <span class="av"></span>Mitchell Admin</span></div>
-        <div class="f"><span class="l">Deadline</span><span class="ph">None</span></div>
+        <div class="f"><span class="l">Project</span><span style="color:#666">Office Design 🔒</span></div>
+        <div class="f"><span class="l">Assignees</span><span><span class="chip"><span class="av"></span>Marc Demo ×</span><span class="chip"><span class="av"></span>Mitchell Admin ×</span> <span class="ph">+ add</span></span></div>
+        <div class="f"><span class="l">Deadline</span><span style="border-bottom:1px solid #999">Dec 5, 2026 ▾</span></div>
       </div>
       <div>
-        <div class="f"><span class="l">Tags</span><span><span class="chip">Design</span><span class="chip">Home</span></span></div>
-        <div class="f"><span class="l">Customer</span><span>Joel Willis</span></div>
-        <div class="f"><span class="l">Sales Order Item</span><span class="ph">None</span></div>
+        <div class="f"><span class="l">Tags</span><span><span class="chip">Design ×</span><span class="chip">Home ×</span> <span class="ph">+ add</span></span></div>
+        <div class="f"><span class="l">Customer</span><span style="color:#666">Joel Willis 🔒</span></div>
+        <div class="f"><span class="l">Sales Order Item</span><span class="ph">None 🔒</span></div>
       </div>
     </div>
     <div class="tabs"><span class="on">Description</span></div>
-    <div class="desc">No description.</div>
+    <div class="desc" style="color:#000;border:1px solid #999;padding:8px">Add details about this task… (the to-do form's editor)</div>
+    <div class="anno" style="margin:4px 12px">Unsaved changes: Save (Ctrl+S) / Discard; leaving asks Save / Discard / Keep editing.</div>
     <div class="chat">
       <span class="btn primary">Send message</span> <span class="btn">Log note</span>
       <span style="float:right">Following ✓ &nbsp; 👤3</span>
-      <div class="msg"><div class="who">Mitchell Admin <span class="env ok">✉✓ sent</span> <span class="meta">4:14 AM</span></div>
-        <div class="sub">Reception of Analyst9: convert to Office Design · to Joel Willis</div>Dear Joel Willis, Thank you for contacting us…</div>
+      <div class="msg"><div class="who">Mitchell Admin <span class="env">✉✕ not sent</span> <span class="meta">4:14 AM</span></div>
+        <div class="sub">Reception of Analyst9: convert to Office Design · to Joel Willis</div>Dear Joel Willis, Thank you for contacting us…
+        <div style="border:1px solid #c99;background:#fdf0f0;padding:3px 6px;margin-top:4px;font-size:12px">✉✕ The email to <b>Joel Willis</b> wasn't sent: server responded 503: unavailable &nbsp;<span class="btn">↻ Send again</span></div></div>
+      <div class="msg"><div class="who">Mitchell Admin <span class="env ok">✉✓ sent</span> <span class="meta">4:20 AM</span></div>
+        <div class="sub">After Send again: the envelope turns green, the red line goes, a toast "Email sent".</div></div>
       <div class="msg"><div class="who">Mitchell Admin <span class="meta">4:14 AM</span></div>
         Project: → Office Design · Stage: → New · Customer: → Joel Willis</div>
       <div class="msg"><div class="who">Mitchell Admin <span class="meta">4:13 AM</span></div>Marc Demo was assigned</div>
@@ -120,15 +130,18 @@ Sub-tasks, Blocked By, the ⋮ actions and the record pager.</p>
 
 <h2>2. What each shows</h2>
 <table class="cmp">
-  <tr><th>part</th><th>Odoo</th><th>nodo-4 (Q-V7 A)</th></tr>
-  <tr><td>stage bar</td><td>the project's stages, click to move</td><td>same stages, the current one with its time; not clickable</td></tr>
-  <tr><td>title, stars, state</td><td>editable (autosave)</td><td>shown</td></tr>
-  <tr><td>Project, Assignees, Tags, Customer, Deadline</td><td>editable</td><td>shown</td></tr>
-  <tr><td>Sales Order Item</td><td>editable, "+" creates one</td><td>shown ("S00035 - Senior Architect … (Acme Corporation)" on 225)</td></tr>
+  <tr><th>part</th><th>Odoo</th><th>nodo-4 (Q-V7, the user's answer)</th></tr>
+  <tr><td>stage bar</td><td>the project's stages, click to move</td><td>same stages, the current one with its time; read-only</td></tr>
+  <tr><td>title, stars</td><td>editable (autosave)</td><td>editable, Save / Discard, Odoo's task tracking</td></tr>
+  <tr><td>state</td><td>editable</td><td>shown, read-only</td></tr>
+  <tr><td>Assignees, Tags, Deadline</td><td>editable</td><td>editable, Save / Discard</td></tr>
+  <tr><td>Project, Customer</td><td>editable</td><td>shown, read-only</td></tr>
+  <tr><td>Sales Order Item</td><td>editable, "+" creates one</td><td>shown read-only ("S00035 - Senior Architect … (Acme Corporation)" on 225)</td></tr>
   <tr><td>Milestone, Allocated Time, recurrence, properties</td><td>yes</td><td>not yet (Project area)</td></tr>
-  <tr><td>Description</td><td>editor</td><td>read-only view</td></tr>
+  <tr><td>Description</td><td>editor</td><td>the to-do form's editor, Save / Discard</td></tr>
   <tr><td>Timesheets, Sub-tasks, Blocked By</td><td>tabs</td><td>not yet</td></tr>
   <tr><td>chatter</td><td>messages, notes, activities, followers, files</td><td>ours (chunk 03): messages, notes, followers; activities shown; the email's envelope green/red with the reason</td></tr>
+  <tr><td>a failed email</td><td>red envelope; Retry resends through Odoo's mail server</td><td>red envelope, the reason under the message and <b>Send again</b> (its author only) through nodo-4's email service; Odoo's Retry finds nothing queued (Q-V6)</td></tr>
   <tr><td>who can open it</td><td colspan="2">the same people: managers all tasks; others when they can see the project, follow the task or are assigned; plain employees read only</td></tr>
 </table>
 
