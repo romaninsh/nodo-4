@@ -253,6 +253,33 @@
    "create_date": "2026-11-28T00:44:20Z",
    "write_date": "2026-11-28T00:44:20Z",
    "on_project": false
+  },
+  {
+   "id": 43,
+   "name": {
+    "en_US": "Marc's old tag"
+   },
+   "label": "Marc's old tag",
+   "color": 5,
+   "create_uid": 5,
+   "write_uid": 5,
+   "create_date": "2026-11-28T00:44:20Z",
+   "write_date": "2026-11-28T00:44:20Z",
+   "on_project": false
+  },
+  {
+   "id": 44,
+   "name": {
+    "en_US": "Errands",
+    "fr_FR": "Courses"
+   },
+   "label": "Errands",
+   "color": 2,
+   "create_uid": 5,
+   "write_uid": 5,
+   "create_date": "2026-11-28T00:44:20Z",
+   "write_date": "2026-11-28T00:44:20Z",
+   "on_project": false
   }
  ],
  "todo": [
@@ -298,6 +325,20 @@
    "create_date": "2026-11-28T08:18:05Z",
    "write_date": "2026-11-28T00:44:20Z",
    "project_id": 1
+  },
+  {
+   "id": 212,
+   "name": "Analyst5: multi-edit two",
+   "priority": "0",
+   "state": "01_in_progress",
+   "active": true,
+   "sequence": 11,
+   "display_in_project": true,
+   "has_template_ancestor": false,
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-11-28T18:05:00Z",
+   "write_date": "2026-11-28T18:10:26Z"
   }
  ],
  "todo_user": [
@@ -330,6 +371,18 @@
    "task_id": 300,
    "user_id": 2,
    "stage_id": 5
+  },
+  {
+   "id": 906,
+   "task_id": 212,
+   "user_id": 2,
+   "stage_id": 5
+  },
+  {
+   "id": 907,
+   "task_id": 212,
+   "user_id": 5,
+   "stage_id": 12
   }
  ],
  "todo_tag": [
@@ -347,6 +400,16 @@
    "id": "300:5",
    "project_task_id": 300,
    "project_tags_id": 5
+  },
+  {
+   "id": "212:40",
+   "project_task_id": 212,
+   "project_tags_id": 40
+  },
+  {
+   "id": "300:43",
+   "project_task_id": 300,
+   "project_tags_id": 43
   }
  ],
  "message": []

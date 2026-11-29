@@ -1,6 +1,8 @@
-# Tags (chunk 06): what set_tag_color, multi_edit (tags) and the tag-creating actions write,
-# refuse or compute on Odoo's project_tags and its link table.
-# Specs: agents/chunks/06-tags/notes/recolour.md, list-tags.md, translated-names.md.
+# Tags (chunk 06): what set_tag_color, rename_tag, delete_tag, multi_edit (tags) and the
+# tag-creating actions write, refuse or compute on Odoo's project_tags and its link table.
+# Specs: agents/chunks/06-tags/notes/recolour.md, my-tags.md, list-tags.md, search-more.md,
+# translated-names.md. Answers Q-T1..Q-T7 (2026-11-29) applied. The French-reader cases are in
+# tags_lang.yaml (they need session.fields.lang).
 # Expected rows read from Odoo 20 on 2026-11-29: tag 18 recoloured from to-do 138's form (only
 # project_tags.color / write_uid / write_date change; the to-do row and the chatter stay as
 # they were), and list multi-edit Add / Remove Home on to-dos 138 and 211 (link rows added or
@@ -15,6 +17,8 @@ vars:
   newtag:      { record: tag, id: 18 }
   marcs:       { record: tag, id: 40 }
   marcs_proj:  { record: tag, id: 41 }
+  marcs_old:   { record: tag, id: 43 }
+  multi_two:   { record: todo, id: 212 }
   keywords:    { record: todo, id: 138 }
   multi_one:   { record: todo, id: 211 }
   project_task: { record: todo, id: 300 }
@@ -38,7 +42,7 @@ scenarios:
           # the tag only: the to-do that showed the chip is not written, no message
           - keywords.write_uid == 5
           - messages.count() == 0
-          - links.count() == 3
+          - links.count() == 5
         what_if: [bad-colour, project-tag-by-manager]
       - step: Mitchell ticks Hide in Kanban (colour 0, the tag leaves every card)
         do: { record: $newtag, action: set_tag_color, args: { color: 0 } }
@@ -95,6 +99,107 @@ scenarios:
         do: { record: $marcs_proj, action: set_tag_color, args: { color: 9 } }
         fails: "used by a project"
 
+  # ---------------------------------------------------------------- My tags (Q-T6)
+  # Odoo's tags_own_write_rule for rename and delete; ours also refuses deleting a tag that
+  # project tasks use (never change project tasks) and a rename to a name in use (any case).
+  my-tags:
+    session: { app: todo, uid: 5, name: "Marc Demo" }
+    clock: 2026-11-29T04:00:00Z
+    steps:
+      - step: Marc renames his tag "Marc's list" to "Errands for home" and clicks Save
+        do: { record: $marcs, action: rename_tag, args: { label: "  Errands for home " } }
+        assert:
+          # his language (en_US) changes, French stays
+          - 'marcs.name == #{ en_US: "Errands for home", fr_FR: "Liste de Marc" }'
+          - marcs.write_uid == 5
+          # no to-do row written, no message
+          - multi_two.write_uid == 2
+          - messages.count() == 0
+        what_if: [rename-not-own, rename-on-project, rename-duplicate, rename-empty]
+      - step: Marc picks Teal for it on the My tags screen
+        do: { record: $marcs, action: set_tag_color, args: { color: 7 } }
+        assert:
+          - marcs.color == 7
+      - step: Marc deletes it after the confirmation "It is on 1 to-do"
+        do: { record: $marcs, action: delete_tag }
+        assert:
+          - marcs == ()
+          - links.where("project_tags_id", 40).count() == 0
+          # the to-do keeps everything else and is not written (as Odoo; Q-T8)
+          - multi_two != ()
+          - multi_two.write_uid == 2
+          - messages.count() == 0
+        what_if: [delete-used-by-project-task, delete-on-project, delete-not-own]
+
+  rename-not-own:
+    steps:
+      - step: Marc tries to rename Office, which OdooBot created
+        do: { record: $office, action: rename_tag, args: { label: "Desk" } }
+        fails: "You can only change tags you created"
+
+  rename-on-project:
+    steps:
+      - step: Marc tries to rename his tag that a project lists
+        do: { record: $marcs_proj, action: rename_tag, args: { label: "Anything" } }
+        fails: "used by a project"
+
+  rename-duplicate:
+    steps:
+      - step: Marc tries to rename his tag to "office", which exists as Office
+        do: { record: $marcs, action: rename_tag, args: { label: "office" } }
+        fails: "A tag named office already exists"
+
+  rename-empty:
+    steps:
+      - step: Marc clears the name and clicks Save
+        do: { record: $marcs, action: rename_tag, args: { label: "   " } }
+        fails: "Give the tag a name"
+
+  # Odoo would allow it (project_ids is empty) and strip the tag from the project task.
+  delete-used-by-project-task:
+    steps:
+      - step: Marc tries to delete his old tag, which a project task uses
+        do: { record: $marcs_old, action: delete_tag }
+        fails: "Used by 1 project task"
+
+  delete-on-project:
+    steps:
+      - step: Marc tries to delete his tag that a project lists
+        do: { record: $marcs_proj, action: delete_tag }
+        fails: "used by a project"
+
+  delete-not-own:
+    steps:
+      - step: Marc tries to delete Office
+        do: { record: $office, action: delete_tag }
+        fails: "You can only change tags you created"
+
+  # Project managers may act on any tag (tags_manager_rule), still never on project tasks.
+  manager-delete:
+    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-11-29T04:30:00Z
+    steps:
+      - step: Mitchell deletes Office from My tags (All tags)
+        do: { record: $office, action: delete_tag }
+        assert:
+          - office == ()
+          - links.where("project_tags_id", 11).count() == 0
+          - links.where("project_task_id", 138).count() == 1
+          - keywords.write_uid == 5
+          - project_task.write_uid == 1
+        what_if: [manager-delete-project-task-tag]
+      - step: Mitchell renames Marc's tag (a manager may)
+        do: { record: $marcs, action: rename_tag, args: { label: "Marc's errands" } }
+        assert:
+          - 'marcs.name == #{ en_US: "Marc''s errands", fr_FR: "Liste de Marc" }'
+          - marcs.write_uid == 2
+
+  manager-delete-project-task-tag:
+    steps:
+      - step: Mitchell tries to delete Internal, which project task 300 uses
+        do: { record: $internal, action: delete_tag }
+        fails: "Used by 1 project task"
+
   # ---------------------------------------------------------------- list multi-edit
   multi-edit-tags:
     session: { app: todo, uid: 2, name: "Mitchell Admin" }
@@ -140,11 +245,11 @@ scenarios:
       - step: Mitchell types a new tag in the cell, picks Create, then Update
         do: { action: multi_edit, args: { ids: [138, 211], field: tag_ids, new_tags: ["Analyst6 list tag"] } }
         assert:
-          - table("tag").where("label", "Analyst6 list tag").count() == 1
-          - 'table("tag").where("label", "Analyst6 list tag").first().name == #{ en_US: "Analyst6 list tag" }'
-          - table("tag").where("label", "Analyst6 list tag").first().color >= 1
-          - table("tag").where("label", "Analyst6 list tag").first().color <= 11
-          - table("tag").where("label", "Analyst6 list tag").first().create_uid == 2
+          - table("tag").count() == 10
+          - 'table("tag").list().filter(|t| t.name == #{ en_US: "Analyst6 list tag" }).len() == 1'
+          - 'table("tag").list().filter(|t| t.name == #{ en_US: "Analyst6 list tag" })[0].color >= 1'
+          - 'table("tag").list().filter(|t| t.name == #{ en_US: "Analyst6 list tag" })[0].color <= 11'
+          - 'table("tag").list().filter(|t| t.name == #{ en_US: "Analyst6 list tag" })[0].create_uid == 2'
           - links.where("project_task_id", 211).count() == 1
 
   # ---------------------------------------------------------------- created names
@@ -153,6 +258,8 @@ scenarios:
   # Red until the create paths write `name` themselves (notes/translated-names.md): today they
   # insert `label` (nested_path name.en_US), which the live database turns into
   # {"en_US": ...} but the in-memory store keeps as a plain `label` column (seen 2026-11-29).
+  # Asserts look tags up by `name`, not `label`: once `label` is the per-language expr (Q-T7)
+  # the in-memory store doesn't compute it.
   create-names:
     session: { app: todo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-11-29T03:00:00Z
@@ -160,22 +267,37 @@ scenarios:
       - step: 'Mitchell quick adds "Analyst6 stamps #Analyst6Quick" in Inbox'
         do: { action: quick_add, args: { name: "Analyst6 stamps #Analyst6Quick", stage_id: 5 } }
         assert:
-          - table("tag").where("label", "Analyst6Quick").count() == 1
-          - 'table("tag").where("label", "Analyst6Quick").first().name == #{ en_US: "Analyst6Quick" }'
-          - table("tag").where("label", "Analyst6Quick").first().create_uid == 2
+          - table("tag").count() == 10
+          - 'table("tag").list().filter(|t| t.name == #{ en_US: "Analyst6Quick" }).len() == 1'
+          - 'table("tag").list().filter(|t| t.name == #{ en_US: "Analyst6Quick" })[0].create_uid == 2'
         what_if: [quick-add-existing-other-case]
       - step: Mitchell creates a tag from the form's Tags field and saves
         do: { record: $multi_one, action: save_todo, args: { new_tags: ["  Analyst6Form  "] } }
         assert:
-          - 'table("tag").where("label", "Analyst6Form").first().name == #{ en_US: "Analyst6Form" }'
+          # trimmed
+          - 'table("tag").list().filter(|t| t.name == #{ en_US: "Analyst6Form" }).len() == 1'
           - links.where("project_task_id", 211).count() == 1
           # tags changed, so the to-do row is written (binding rule)
           - multi_one.write_uid == 2
+      - step: Mitchell creates a tag with a chosen colour from the form (Q-T4 B, the new chip's popover)
+        do: { record: $multi_one, action: save_todo, args: { new_tags: [{ name: "Analyst6Teal", color: 7 }] } }
+        assert:
+          - 'table("tag").list().filter(|t| t.name == #{ en_US: "Analyst6Teal" })[0].color == 7'
+          - links.where("project_task_id", 211).count() == 2
+        what_if: [chosen-colour-existing-name]
+
+  chosen-colour-existing-name:
+    steps:
+      - step: '"home" with a chosen colour reuses Home and leaves its colour alone'
+        do: { record: $multi_one, action: save_todo, args: { new_tags: [{ name: "home", color: 7 }] } }
+        assert:
+          - home.color == 1
+          - links.where("project_task_id", 211).where("project_tags_id", 14).count() == 1
 
   quick-add-existing-other-case:
     steps:
       - step: '"#home" links the existing Home instead of creating a tag'
         do: { action: quick_add, args: { name: "Analyst6 water plants #home", stage_id: 5 } }
         assert:
-          - table("tag").where("label", "home").count() == 0
+          - table("tag").count() == 9
           - links.where("project_tags_id", 14).count() == 1

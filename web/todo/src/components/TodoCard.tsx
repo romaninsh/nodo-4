@@ -19,12 +19,13 @@ import { deleteText, useConfirm } from "./Confirm";
 import { useToast } from "./Toast";
 import { useDuplicated } from "@/lib/duplicated";
 import { sharedLabel } from "@/lib/seen";
+import { cardTags, type TagOption } from "@/lib/tags";
 
 export type Activity = { state: string | null; icon: string | null; title: string | null };
 
 export type Lookups = {
   stages: readonly Stages[];
-  tagById: Map<string, { label: string | null; color: number | null }>;
+  tagById: Map<string, TagOption>;
   nameById: Map<string, string | null>;
   activityById: Map<string, Activity>;
   showClosed: boolean;
@@ -45,7 +46,39 @@ export function SharedMark({ name, className }: { name: string; className?: stri
 
 
 export const CLOSED = ["1_done", "1_canceled"];
-const MAX_TAGS = 8;
+
+// A card's tag chips (card-tags.md): colour-0 tags ("Hide on cards") left off; more than 8
+// show 7 and "+N", which shows them all on this card (until the board reloads). A chip click
+// opens the to-do, as the rest of the card; "+N" doesn't.
+export function CardTagChips({ tags }: { tags: { id: string; label: string | null; color: number | null }[] }) {
+  const [all, setAll] = useState(false);
+  const { shown, more } = cardTags(tags, all);
+  if (!shown.length) return null;
+  return (
+    <div className="mt-2 flex flex-wrap gap-1">
+      {shown.map((t) => (
+        <span key={t.id} className={cn("rounded-full px-2 py-0.5 text-xs", tagClass(t.color))}>
+          {t.label}
+        </span>
+      ))}
+      {more > 0 && (
+        <button
+          type="button"
+          title="Click to show more"
+          aria-label={`Show ${more} more tags`}
+          className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground hover:bg-accent"
+          onClick={(e) => {
+            e.stopPropagation();
+            setAll(true);
+          }}
+          onKeyDown={(e) => e.stopPropagation()}
+        >
+          +{more}
+        </button>
+      )}
+    </div>
+  );
+}
 
 type Result = Promise<{ ok: boolean; error?: { message: string } }>;
 
@@ -93,8 +126,9 @@ export const TodoCard = observer(({ todo, stageId, lookups, onDropAfter, focused
     const done = state === "1_done";
     const dim = CLOSED.includes(state ?? "");
     const priority = Number(todo.priority ?? "0");
+    // A-Z; a tag not loaded yet shows as "…" in grey.
     const tags = idList(todo.tag_ids)
-      .map((id) => ({ id, ...(lookups.tagById.get(id) ?? { label: "…", color: 0 }) }))
+      .map((id) => lookups.tagById.get(id) ?? { id, label: "…", color: -1 })
       .sort((a, b) => (a.label ?? "").localeCompare(b.label ?? ""));
     const assignees = idList(todo.assignee_ids)
       .map((id) => ({ id, name: lookups.nameById.get(id) ?? "" }))
@@ -238,18 +272,8 @@ export const TodoCard = observer(({ todo, stageId, lookups, onDropAfter, focused
               {deadline.text}
             </p>
           )}
-          {tags.length > 0 && (
-            <div className="mt-2 flex flex-wrap gap-1">
-              {tags.slice(0, MAX_TAGS).map((t) => (
-                <span key={t.id} className={cn("rounded-full px-2 py-0.5 text-xs", tagClass(t.color))}>
-                  {t.label}
-                </span>
-              ))}
-              {tags.length > MAX_TAGS && (
-                <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">+{tags.length - MAX_TAGS}</span>
-              )}
-            </div>
-          )}
+          <CardTagChips tags={tags} />
+
         </div>
         <div className="mt-2 flex items-center gap-1">
           <div className={cn("flex items-center", dim && "opacity-50")} onMouseLeave={() => setHover(0)}>

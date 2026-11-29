@@ -59,6 +59,22 @@ const TAG_COLORS: Record<number, string> = {
 };
 export const tagClass = (color: number | null) => TAG_COLORS[color ?? 0] ?? "bg-muted text-muted-foreground";
 
+// The same palette as solid dots (the colour popover, My tags); 0 is an empty dashed circle.
+const TAG_DOTS: Record<number, string> = {
+  1: "bg-red-400",
+  2: "bg-orange-400",
+  3: "bg-yellow-400",
+  4: "bg-sky-400",
+  5: "bg-purple-700",
+  6: "bg-amber-300",
+  7: "bg-teal-600",
+  8: "bg-blue-700",
+  9: "bg-pink-600",
+  10: "bg-green-500",
+  11: "bg-violet-500",
+};
+export const tagDot = (color: number | null) => TAG_DOTS[color ?? 0] ?? "border border-dashed border-muted-foreground bg-transparent";
+
 export function idList(v: unknown): string[] {
   if (v == null) return [];
   const arr = typeof v === "string" ? (JSON.parse(v) as unknown) : v;

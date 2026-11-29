@@ -9,6 +9,8 @@ import { deadlineGroup, toWhere, type Filters } from "@/lib/filters";
 import { idList } from "@/lib/format";
 import { matchesActFilter } from "@/lib/activities";
 import { useSeen } from "@/lib/seen";
+import type { TagOption } from "@/lib/tags";
+import { toTagOption } from "@/components/tags/useTagOptions";
 
 export type Column = {
   key: string;
@@ -49,7 +51,7 @@ export function useBoardData(
   // id); the list's column headers sort by one column instead.
   const todos = useCollection(db.todos.where(toWhere(filters)).sort(sort[0], sort[1]));
   const mine = useCollection(db.my_assignments.where({ user_id: uid }));
-  const tags = useCollection(db.tags.sort("label", "asc"));
+  const tags = useCollection(db.tags.sort("name_local", "asc"));
   const people = useCollection(db.people.sort("login", "asc"));
   const activities = useCollection(db.activities.sort("next_title", "asc"));
 
@@ -57,8 +59,8 @@ export function useBoardData(
   mine.items.forEach((a) => {
     if (a.task_id != null && a.stage_id != null) stageOf.set(String(a.task_id), String(a.stage_id));
   });
-  const tagById = new Map<string, { label: string | null; color: number | null }>();
-  tags.items.forEach((t) => tagById.set(t.id, { label: t.label, color: t.color }));
+  const tagById = new Map<string, TagOption>();
+  tags.items.forEach((t) => tagById.set(t.id, toTagOption(t)));
   const nameById = new Map<string, string | null>();
   const internal: Person[] = [];
   people.items.forEach((p) => {
@@ -172,5 +174,5 @@ export function useBoardData(
   // A fresh collection starts `idle` with no rows: "empty" means something only once loaded.
   const loading = !loadError && !(loaded(stages.loadState) && loaded(todos.loadState) && loaded(mine.loadState));
 
-  return { stages, todos, columns, lookups, people: internal, tagNames: tags.items.map((t) => t.label ?? ""), loading, loadError, stageOf, addFresh };
+  return { stages, todos, columns, lookups, people: internal, tags: [...tagById.values()], tagNames: tags.items.map((t) => t.name_local ?? t.label ?? ""), loading, loadError, stageOf, addFresh };
 }

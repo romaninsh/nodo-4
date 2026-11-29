@@ -25,12 +25,16 @@ describe("the form's save", () => {
   });
 
   it("turns values into save_todo's args", () => {
-    expect(toArgs({ user_ids: ["2", "5"], date_deadline: null, stage_id: "7", new_tags: ["Repairs"] })).toEqual({
+    expect(toArgs({ user_ids: ["2", "5"], date_deadline: null, stage_id: "7", new_tags: [{ name: "Repairs" }, { name: "Teal one", color: 7 }] })).toEqual({
       user_ids: [2, 5],
       date_deadline: "",
       stage_id: 7,
-      new_tags: ["Repairs"],
+      new_tags: ["Repairs", { name: "Teal one", color: 7 }],
     });
+  });
+
+  it("sees a colour picked on a new tag's chip as a change", () => {
+    expect(changed({ ...server, new_tags: [{ name: "Garden" }] }, { new_tags: [{ name: "Garden", color: 3 }] })).toEqual({ new_tags: [{ name: "Garden", color: 3 }] });
   });
 
   it("marks the field a refusal names", () => {

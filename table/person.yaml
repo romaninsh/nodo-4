@@ -17,6 +17,13 @@ columns:
   - { name: notification_type, type: string }
   # Has base.group_user_regular (the To-do group), as odoo_user's sign-in check: only such
   # colleagues can be @mentioned or added as followers (chunk 03, Q-C3).
+  # Has project.group_project_manager (Odoo's tags_manager_rule): may change any tag, also tags a
+  # project uses; others only tags they created that no project uses (chunk 06, recolour.md).
+  - name: is_tag_manager
+    type: bool
+    label: Project manager
+    expr: >-
+      sql::expr("EXISTS (WITH RECURSIVE g(gid) AS (SELECT gu.gid FROM res_groups_users_rel gu WHERE gu.uid = res_users.id UNION SELECT r.hid FROM g JOIN res_groups_implied_rel r ON r.gid = g.gid) SELECT 1 FROM g WHERE g.gid = (SELECT d.res_id FROM ir_model_data d WHERE d.module = 'project' AND d.name = 'group_project_manager' AND d.model = 'res.groups'))")
   - name: is_regular
     type: bool
     label: Has To-do

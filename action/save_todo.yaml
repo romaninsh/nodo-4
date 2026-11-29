@@ -30,6 +30,7 @@ body: |
   import "board" as b;
   import "odoo_mail" as m;
   import "html_history" as h;
+  import "tags" as tg;
 
   let me = session.uid;
   if me == () { fail("Sign in first"); }
@@ -134,26 +135,10 @@ body: |
     target = current_tags;
   }
   let create_tags = [];
-  if args.new_tags != () {
-    let seen = [];
-    for raw in args.new_tags {
-      let w = `${raw}`;
-      w.trim();
-      if w == "" { continue; }
-      let lw = w.to_lower();
-      if seen.contains(lw) { continue; }
-      seen.push(lw);
-      let hit = ();
-      for x in table("tag").where("label", "like", w).list() {
-        if hit == () && x.label != () && x.label.to_lower() == lw { hit = x; }
-      }
-      if hit == () {
-        create_tags.push(w);
-      } else {
-        let id = parse_int(`${hit.id}`);
-        if !target.contains(id) { target.push(id); }
-      }
-    }
+  let all_tags = table("tag").list();
+  for n in tg::clean_names(args.new_tags) {
+    let id = tg::find(all_tags, n.name, session.lang, ());
+    if id == () { create_tags.push(n); } else if !target.contains(id) { target.push(id); }
   }
   let link_add = [];
   for id in target { if !current_tags.contains(id) { link_add.push(id); } }
@@ -218,9 +203,8 @@ body: |
   }
 
   // 5. Tags: new ones created now (Q-F3), then the links matched.
-  for w in create_tags {
-    let id = table("tag").insert(#{ label: w, color: random_int(1, 11) });
-    link_add.push(id);
+  for n in create_tags {
+    link_add.push(tg::create(table("tag"), n.name, session.lang, if n.color == () { random_int(1, 11) } else { n.color }));
   }
   if link_remove.len() > 0 {
     for l in table("todo_tag").where("project_task_id", tid).list() {

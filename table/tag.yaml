@@ -1,17 +1,80 @@
 # yaml-language-server: $schema=./table-schema-1.json
-# project_tags: name is translated jsonb {"en_US": "..."}; color 0-11 (0 = none).
+# project_tags: name is translated jsonb {"en_US": "...", "fr_FR": "..."}; color 0-11 (0 = hidden
+# on cards). Shared with Odoo's Project app.
+# Spec: agents/chunks/06-tags/notes/translated-names.md, recolour.md, picker-order.md.
 datasource: odoo
 table: project_tags
 title: Tag
 columns:
   - { name: id, type: int, flags: [id, auto] }
+  # Every language Odoo stores. Created by lib/tags.rhai:new_tag; never written as a plain string.
   - { name: name, type: json, flags: [hidden] }
-  - { name: label, type: string, label: Name, flags: [title, searchable], nested_path: name.en_US }
+  # The English name (Odoo's fallback, on every tag): lookups by name and the create paths.
+  - { name: label, type: string, label: English name, flags: [searchable], nested_path: name.en_US }
+  # Q-T7: the name in the reader's language (session.lang, set at sign-in from res_partner.lang),
+  # falling back to English. Computed, never written. The desktop's own session has no lang: English.
+  - name: name_local
+    type: string
+    label: Name
+    flags: [title, searchable]
+    expr: >-
+      sql::coalesce(sql::json(sql::ident("name"), if session.lang == () || session.lang == "" { "en_US" } else { session.lang }), sql::json(sql::ident("name"), "en_US"))
   - { name: color, type: int }
-  - { name: create_uid, type: int }
+  - { name: create_uid, type: int, label: Created by }
   - { name: write_uid, type: int }
   - { name: create_date, type: timestamp }
   - { name: write_date, type: timestamp }
+  # A project uses the tag (Odoo's tags_own_write_rule: only project managers may change it then).
+  - name: on_project
+    type: bool
+    label: Used by a project
+    expr: >-
+      sql::expr("EXISTS (SELECT 1 FROM project_project_project_tags_rel pr WHERE pr.project_tags_id = project_tags.id)")
+  # The tag is on one of my active to-dos (Odoo's picker "use_user_history" group, picker-order.md).
+  - name: on_my_todos
+    type: bool
+    label: On my to-dos
+    expr: >-
+      if session.uid == () { sql::expr("false") } else { sql::expr("EXISTS (SELECT 1 FROM project_tags_project_task_rel rel JOIN project_task t ON t.id = rel.project_task_id JOIN project_task_user_rel u ON u.task_id = t.id WHERE rel.project_tags_id = project_tags.id AND u.user_id = {} AND t.active AND t.project_id IS NULL)", [session.uid]) }
+  # My tags (my-tags.md): "on N to-dos", how many are mine, and the project tasks that block a
+  # delete; who created it, for locked rows ("Created by <name>").
+  - name: todo_count
+    type: int
+    label: To-dos
+    expr: >-
+      sql::expr("(SELECT count(*) FROM project_tags_project_task_rel rel JOIN project_task t ON t.id = rel.project_task_id WHERE rel.project_tags_id = project_tags.id AND t.project_id IS NULL AND t.parent_id IS NULL)")
+  - name: my_todo_count
+    type: int
+    label: My to-dos
+    expr: >-
+      if session.uid == () { sql::expr("0") } else { sql::expr("(SELECT count(*) FROM project_tags_project_task_rel rel JOIN project_task t ON t.id = rel.project_task_id JOIN project_task_user_rel u ON u.task_id = t.id WHERE rel.project_tags_id = project_tags.id AND u.user_id = {} AND t.project_id IS NULL AND t.parent_id IS NULL)", [session.uid]) }
+  - name: project_task_count
+    type: int
+    label: Project tasks
+    expr: >-
+      sql::expr("(SELECT count(*) FROM project_tags_project_task_rel rel JOIN project_task t ON t.id = rel.project_task_id WHERE rel.project_tags_id = project_tags.id AND (t.project_id IS NOT NULL OR t.parent_id IS NOT NULL))")
+  - name: creator_name
+    type: string
+    label: Created by
+    expr: >-
+      sql::expr("(SELECT p.name FROM res_users u JOIN res_partner p ON p.id = u.partner_id WHERE u.id = project_tags.create_uid)")
+invariants:
+  id:
+    script: |
+      // Everyone reads every tag (Odoo's tags_user_rule). Writes go through the actions below,
+      // which check Odoo's tags_own_write_rule / tags_manager_rule themselves.
+      table.before_insert(|record| throw "Tags are changed through the to-do actions only");
+      table.before_update(|record| throw "Tags are changed through the to-do actions only");
+      table.before_delete(|id| throw "Tags are changed through the to-do actions only");
+    exceptions:
+      - { type: action, name: set_tag_color, when: 'session.uid != ()' }
+      - { type: action, name: rename_tag, when: 'session.uid != ()' }
+      - { type: action, name: delete_tag, when: 'session.uid != ()' }
+      # The create paths: a new tag from the quick add, the form, the list's multi-edit.
+      - { type: action, name: quick_add, when: 'session.uid != ()' }
+      - { type: action, name: create_todo, when: 'session.uid != ()' }
+      - { type: action, name: save_todo, when: 'session.uid != ()' }
+      - { type: action, name: multi_edit, when: 'session.uid != ()' }
 hook:
   normalise: |
     if session != () && session.uid != () {
@@ -21,3 +84,5 @@ hook:
     if op == "insert" { record.create_date = now(); }
     record.write_date = now();
     record
+  validate: |
+    if record.color != () && (record.color < 0 || record.color > 11) { throw "Pick one of the 12 colours"; }

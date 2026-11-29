@@ -69,6 +69,30 @@ scenario run of the create paths. Read with
     when missing.
 - Web: chips and pickers show `label` as served; nothing else changes.
 
+## As built (implementer, 2026-11-29)
+
+One difference from the design above, for the existing scenarios: `label` stays the English
+`nested_path: name.en_US` column (board.yaml and form.yaml look created tags up by
+`where("label", …)`, which the memory store can only answer when `label` is written), and the
+reader's name is a new column **`name_local`** (the faq expr over `session.lang`, falling back to
+`en_US`; title, searchable, sortable). The API's `tags` entity serves both; the web shows
+`name_local`. `todo_tag.tag_name` (and so `todo.tag_names`, the "Search Tags for" filter) reads
+`name_local` too.
+
+- `session.fields.lang`: a `lang` column in our own sessions file (`tests/schema.sql`;
+  `ingress.sh` adds it to an existing file); `sign_in` sets it from `res_partner.lang`, `en_US`
+  when empty. The desktop's own session has no `lang`: the expr reads English then. Not checked
+  against `res_lang.active` (only `en_US` is installed; the fallback covers a missing key).
+- `lib/tags.rhai`: `lang_of`, `shown(row, lang)`, `clean_names` (strings or `#{ name, color }`),
+  `find(rows, word, lang, except)` over `table("tag").list()` compared in Rhai, `new_tag`,
+  `create(tags, name, lang, color)` (insert `name`, then patch `label`: FEEDBACK.md "nested_path
+  in scenario tests"), `renamed`, `refusal` (Odoo's rule).
+- Vantage version: checked on `romaninsh/vantage-server:1.16.6` (CI and the live site) in a
+  throwaway Postgres: `nested_path` reads and patches keep other keys, the faq expr with
+  `session.lang`, sorting and `where` on it, and a related column (`table.ref("tag")
+  .field("name_local")`) in the reader's language all work there. `build:` /
+  `table.nested_column` also loads on 1.16.6 (not used). Nothing here needs a newer image.
+
 ## How it is checked
 
 - `tests/scenarios/tags.yaml`: `create-names` (`name == #{ en_US: … }`, trimmed),

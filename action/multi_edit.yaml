@@ -4,6 +4,8 @@
 # Assignees (chunk 05): `field: user_ids` with `add_user_ids` / `remove_user_ids`, a delta
 # applied to every ticked row (Odoo's LINK / UNLINK commands); each row gets what a form save
 # writes for assignees (save_todo steps 4 and 7).
+# Tags (chunk 06): `field: tag_ids` with `add_tag_ids` / `remove_tag_ids` / `new_tags`, the same
+# kind of delta; every ticked row is written, no message (agents/chunks/06-tags/notes/list-tags.md).
 # Spec: agents/chunks/01-board/notes/list-view.md, 05-sharing/notes/list-assignees-edit.md.
 # atomic: Odoo's single write over the ticked rows; every row changes, or none does.
 kind: script
@@ -16,13 +18,43 @@ params:
   # field user_ids only: user ids to add to / remove from every ticked row.
   add_user_ids: { type: array, required: false }
   remove_user_ids: { type: array, required: false }
+  # field tag_ids only (chunk 06): tag ids to add to / remove from every ticked row, and new tag
+  # names (an existing tag by case-insensitive name first, else created once and added).
+  add_tag_ids: { type: array, required: false }
+  remove_tag_ids: { type: array, required: false }
+  new_tags: { type: array, required: false }
 body: |
   import "board" as b;
   import "odoo_mail" as m;
+  import "tags" as tg;
   let me = session.uid;
   if me == () { fail("Sign in first"); }
-  if !["priority", "date_deadline", "name", "user_ids"].contains(args.field) { fail(`${args.field} can't be edited here`); }
+  if !["priority", "date_deadline", "name", "user_ids", "tag_ids"].contains(args.field) { fail(`${args.field} can't be edited here`); }
   let users_edit = args.field == "user_ids";
+  let tags_edit = args.field == "tag_ids";
+  // Tags (Odoo's LINK / UNLINK commands on every ticked row): a delta, never a replace.
+  let add_tags = [];
+  let remove_tags = [];
+  let create_tags = [];
+  if tags_edit {
+    if args.add_tag_ids != () {
+      for raw in args.add_tag_ids {
+        let id = parse_int(`${raw}`);
+        if add_tags.contains(id) { continue; }
+        if table("tag").get(id) == () { fail(`Tag ${id} doesn't exist`); }
+        add_tags.push(id);
+      }
+    }
+    if args.remove_tag_ids != () {
+      for raw in args.remove_tag_ids { let id = parse_int(`${raw}`); if !remove_tags.contains(id) { remove_tags.push(id); } }
+    }
+    let all_tags = table("tag").list();
+    for n in tg::clean_names(args.new_tags) {
+      let id = tg::find(all_tags, n.name, session.lang, ());
+      if id == () { create_tags.push(n); } else if !add_tags.contains(id) { add_tags.push(id); }
+    }
+    if add_tags.len() == 0 && remove_tags.len() == 0 && create_tags.len() == 0 { fail("Pick a tag to add or remove"); }
+  }
   let add_ids = [];
   let remove_ids = [];
   if users_edit {
@@ -73,6 +105,7 @@ body: |
       changes.push(#{ tid: tid, name: t.name, rels: rels, users: c });
       continue;
     }
+    if tags_edit { changes.push(#{ tid: tid }); continue; }
     let change = if args.field == "priority" {
       b::apply_priority(t, value)
     } else if args.field == "name" {
@@ -122,6 +155,23 @@ body: |
         table("notification").insert(m::inbox_notification(mid, p, author));
       }
       table("message").insert(m::tracking(c.tid, author, [u.line], (), (), at));
+    }
+    return #{ updated: changes.len() };
+  }
+
+  // 2b. Tags: new ones created once, then per row the missing links added and the removed ones
+  // deleted. Every ticked row is written (write_uid / write_date), as Odoo's one write over
+  // them all; tags aren't tracked, so no message.
+  if tags_edit {
+    for n in create_tags { add_tags.push(tg::create(table("tag"), n.name, session.lang, if n.color == () { random_int(1, 11) } else { n.color })); }
+    for c in changes {
+      let have = [];
+      for l in table("todo_tag").where("project_task_id", c.tid).list() {
+        let tag = parse_int(`${l.project_tags_id}`);
+        if remove_tags.contains(tag) && !add_tags.contains(tag) { table("todo_tag").delete(l.id); } else { have.push(tag); }
+      }
+      for tag in add_tags { if !have.contains(tag) { table("todo_tag").insert(#{ project_task_id: c.tid, project_tags_id: tag }); } }
+      table("todo").patch(c.tid, #{ write_uid: me });
     }
     return #{ updated: changes.len() };
   }

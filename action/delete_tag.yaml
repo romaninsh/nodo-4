@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# My tags (ours, Q-T6): delete a tag after the confirmation "It is on N to-dos". Odoo's rule
+# (project managers any tag; others only tags they created that no project lists); refused for
+# everyone while a project task uses it (nodo-4 never changes project tasks). The to-dos lose
+# the link and are not written, as Odoo's cascade (Q-T8 open). A manager may delete a tag a
+# project lists, as Odoo: Postgres' cascade removes it from the project (Q-T10 open).
+# Spec: agents/chunks/06-tags/notes/my-tags.md.
+# atomic: the links and the tag go together, or neither does.
+kind: script
+label: Delete
+table: tag
+atomic: true
+params: {}
+body: |
+  import "tags" as tg;
+  let me = session.uid;
+  if me == () { fail("Sign in first"); }
+  let person = table("person").get(me);
+  let no = tg::refusal(row, me, person != () && person.is_tag_manager == true);
+  if no != () { fail(no); }
+  let id = parse_int(`${row.id}`);
+  // Counted from the links (this action lifts the to-do row rule to see project tasks).
+  let links = table("todo_tag").where("project_tags_id", id).list();
+  let tasks = 0;
+  for l in links {
+    let t = table("todo").get(l.project_task_id);
+    if t != () && (t.project_id != () || t.parent_id != ()) { tasks += 1; }
+  }
+  if tasks > 0 {
+    fail(`Used by ${tasks} project ${if tasks == 1 { "task" } else { "tasks" }}. Delete it from Odoo's Project app.`);
+  }
+  for l in links { table("todo_tag").delete(l.id); }
+  table("tag").delete(id);
+  #{ deleted: id, todos: links.len() }

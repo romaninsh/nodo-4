@@ -14,6 +14,9 @@ session:
   fields:
     uid: {}
     name: {}
+    # The person's Odoo language (res_partner.lang, e.g. "fr_FR"), set at sign-in; translated
+    # names (table/tag.yaml name_local) read it and fall back to English when it is empty.
+    lang: {}
   signed_out: [sign_in]
   desktop: '#{ uid: user_id, name: user }'
 user: { table: odoo_user, label: login }

@@ -5,4 +5,5 @@ body:
     name: tags
     observe: tag
     params:
-      columns: [label, color]
+      columns: [name_local, label, color, creator_name, on_project, on_my_todos, todo_count, project_task_count]
+      row_actions: [set_tag_color, rename_tag, delete_tag]

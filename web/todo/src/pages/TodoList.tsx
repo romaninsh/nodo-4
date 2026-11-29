@@ -27,6 +27,8 @@ import { ActivityBadge } from "@/components/activities/live";
 import { AssigneeCell, assigneeDelta } from "@/components/AssigneeCell";
 import { SharedMark } from "@/components/TodoCard";
 import type { PersonOption } from "@/components/form/ChipFields";
+import { TagCell, tagDelta } from "@/components/TagCell";
+import type { NewTag, TagOption } from "@/lib/tags";
 
 type Optional = "assignees" | "activities" | "tags" | "stage";
 const OPTIONAL: { key: Optional; label: string }[] = [
@@ -157,7 +159,65 @@ export const TodoList = observer(({ uid, filters, searchRef, onError, onHelp, ne
     if (before.includes(me) && !ids.includes(me)) toast(`Removed you from "${todo.name ?? ""}"`);
     return undefined;
   }
-  const colleagues: PersonOption[] = data.people.map((p) => ({ id: p.id, name: p.name ?? p.login ?? p.id, login: p.login ?? "" }));
+  // The Tags cell (chunk 06, list-tags.md): one row is the form's save_todo; on a ticked row
+  // with others ticked, the change (Add / Remove, new tags) goes to every ticked row through
+  // multi_edit after Odoo's confirmation, all or none.
+  const tagName = (id: string) => lookups.tagById.get(id)?.label ?? `Tag ${id}`;
+  async function saveTags(todo: Todos, ids: string[], fresh: NewTag[]): Promise<string | undefined> {
+    const before = idList(todo.tag_ids);
+    const newArg = fresh.map((n) => (n.color ? { name: n.name, color: n.color } : n.name));
+    if (selected.size > 1 && selected.has(todo.id)) {
+      const { add, remove } = tagDelta(before, ids);
+      if (!add.length && !remove.length && !fresh.length) return undefined;
+      const chip = (label: string, color: number | null | undefined, key: string) => (
+        <span key={key} className={cn("mr-1 inline-block rounded-full px-2 py-0.5 text-xs", color ? tagClass(color) : "border border-dashed")}>
+          {label}
+        </span>
+      );
+      const ok = await confirm({
+        title: "Confirmation",
+        body: (
+          <>
+            <p>Are you sure you want to update {selected.size} records?</p>
+            <p className="mt-2">
+              Field: Tags
+              {(add.length > 0 || fresh.length > 0) && (
+                <>
+                  <br />
+                  Add: {add.map((id) => chip(tagName(id), lookups.tagById.get(id)?.color, id))}
+                  {fresh.map((n) => chip(`${n.name} (new)`, n.color, `new-${n.name}`))}
+                </>
+              )}
+              {remove.length > 0 && (
+                <>
+                  <br />
+                  Remove: {remove.map((id) => chip(tagName(id), lookups.tagById.get(id)?.color, id))}
+                </>
+              )}
+            </p>
+          </>
+        ),
+        confirm: "Update",
+        cancel: "Discard",
+      });
+      if (!ok) return undefined;
+      // The schema says these are arrays; the generated binding types them as string (FEEDBACK.md).
+      const asArg = (xs: unknown[]) => xs as unknown as string;
+      const r = db.run.multi_edit.start({
+        ids: asArg([...selected].map(Number)),
+        field: "tag_ids",
+        add_tag_ids: add.length ? asArg(add.map(Number)) : undefined,
+        remove_tag_ids: remove.length ? asArg(remove.map(Number)) : undefined,
+        new_tags: fresh.length ? asArg(newArg) : undefined,
+      });
+      const out = await r.done;
+      return out.ok ? undefined : plainError(r.error?.message, "Nothing was changed");
+    }
+    const r = todo.$run.save_todo.start({ tag_ids: ids.map(Number), ...(fresh.length ? { new_tags: newArg } : {}) } as never);
+    const out = await r.done;
+    return out.ok ? undefined : plainError(r.error?.message, "That didn't work");
+  }
+  const colleagues: PersonOption[] =data.people.map((p) => ({ id: p.id, name: p.name ?? p.login ?? p.id, login: p.login ?? "" }));
 
   async function bulk(kind: "duplicate" | "archive" | "unarchive" | "delete") {
     const rows = selectedTodos;
@@ -372,6 +432,8 @@ export const TodoList = observer(({ uid, filters, searchRef, onError, onHelp, ne
               colleagues={colleagues}
               meId={me}
               saveAssignees={saveAssignees}
+              tags={data.tags}
+              saveTags={saveTags}
             />
           ))}
         </table>
@@ -399,6 +461,8 @@ type GroupProps = {
   colleagues: PersonOption[];
   meId: string;
   saveAssignees: (todo: Todos, ids: string[]) => Promise<string | undefined>;
+  tags: TagOption[];
+  saveTags: (todo: Todos, ids: string[], fresh: NewTag[]) => Promise<string | undefined>;
 };
 
 const Group = observer((p: GroupProps) => {
@@ -533,16 +597,7 @@ const Row = observer(({ todo, ...p }: GroupProps & { todo: Todos }) => {
       </td>
       {p.optional.includes("tags") && (
         <td className="px-2">
-          <div className="flex flex-wrap gap-1">
-            {idList(todo.tag_ids).map((id) => {
-              const tag = p.lookups.tagById.get(id);
-              return (
-                <span key={id} className={cn("rounded-full px-2 py-0.5 text-xs", tagClass(tag?.color ?? 0))}>
-                  {tag?.label}
-                </span>
-              );
-            })}
-          </div>
+          <TagCell ids={idList(todo.tag_ids)} tags={p.tags} onSave={(ids, fresh) => p.saveTags(todo, ids, fresh)} />
         </td>
       )}
       {p.optional.includes("stage") && <td className="px-2 text-muted-foreground">{p.stageName(todo.id)}</td>}

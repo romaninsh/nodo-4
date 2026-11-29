@@ -1,0 +1,66 @@
+# Tag names in each person's language (chunk 06, Q-T7, 2026-11-29). Kept apart from tags.yaml
+# because the sessions here carry `lang`, which application.yaml must declare first
+# (session.fields.lang); until then every step fails with "`lang` is not a declared session
+# field" (seen 2026-11-29), and tags.yaml is unaffected.
+# Spec: agents/chunks/06-tags/notes/translated-names.md, my-tags.md.
+# Odoo: create stores en_US and the writer's language; rename sets the writer's language (and
+# en_US when missing); reads and name matching use the reader's language, falling back to en_US.
+fixtures: tags
+vars:
+  marcs:    { record: tag, id: 40 }
+  errands:  { record: tag, id: 44 }
+  office:   { record: tag, id: 11 }
+  multi_two: { record: todo, id: 212 }
+  links:    { vista: todo_tag }
+
+scenarios:
+
+  french-reader:
+    session: { app: todo, uid: 5, name: "Marc Demo", lang: fr_FR }
+    clock: 2026-11-29T05:00:00Z
+    steps:
+      - step: Marc, reading in French, renames "Liste de Marc" to "Liste de courses"
+        do: { record: $marcs, action: rename_tag, args: { label: "Liste de courses" } }
+        assert:
+          # only his language changes; English stays
+          - 'marcs.name == #{ en_US: "Marc''s list", fr_FR: "Liste de courses" }'
+        what_if: [french-rename-without-english]
+      - step: 'Marc quick adds "Acheter du pain #courses": the tag whose French name is Courses is linked'
+        do: { action: quick_add, args: { name: "Acheter du pain #courses", stage_id: 12 } }
+        assert:
+          - table("tag").count() == 9
+          - links.where("project_tags_id", 44).count() == 1
+      - step: 'Marc quick adds "Appeler #Bricolage": a new tag named in English and French'
+        do: { action: quick_add, args: { name: "Appeler #Bricolage", stage_id: 12 } }
+        assert:
+          - table("tag").count() == 10
+          - 'table("tag").list().filter(|t| t.name.en_US == "Bricolage").len() == 1'
+          - 'table("tag").list().filter(|t| t.name.en_US == "Bricolage")[0].name == #{ en_US: "Bricolage", fr_FR: "Bricolage" }'
+      - step: Marc, in French, tries to rename his tag to "courses", the French name of Errands
+        do: { record: $marcs, action: rename_tag, args: { label: "courses" } }
+        fails: "A tag named courses already exists"
+
+  # A name Odoo stored without English (possible from imports) gets en_US on the first rename.
+  french-rename-without-english:
+    steps:
+      - step: Marc renames a tag that has only a French name
+        before: |
+          set(marcs, #{ name: #{ fr_FR: "Liste de Marc" } })
+        do: { record: $marcs, action: rename_tag, args: { label: "Liste de courses" } }
+        assert:
+          - 'marcs.name == #{ en_US: "Liste de courses", fr_FR: "Liste de courses" }'
+
+  english-reader:
+    session: { app: todo, uid: 2, name: "Mitchell Admin", lang: en_US }
+    clock: 2026-11-29T05:30:00Z
+    steps:
+      - step: 'Mitchell quick adds "Buy bread #errands": Errands is linked, no tag created'
+        do: { action: quick_add, args: { name: "Buy bread #errands", stage_id: 5 } }
+        assert:
+          - table("tag").count() == 9
+          - links.where("project_tags_id", 44).count() == 1
+      - step: 'Mitchell quick adds "Call #Courses": no English tag has that name, so one is created'
+        do: { action: quick_add, args: { name: "Call #Courses", stage_id: 5 } }
+        assert:
+          - table("tag").count() == 10
+          - 'errands.name == #{ en_US: "Errands", fr_FR: "Courses" }'

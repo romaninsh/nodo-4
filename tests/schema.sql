@@ -5,5 +5,6 @@ CREATE TABLE IF NOT EXISTS session (
   user_id    INTEGER NOT NULL,
   uid        INTEGER,
   name       TEXT,
+  lang       TEXT,
   expires_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '+14 days'))
 );

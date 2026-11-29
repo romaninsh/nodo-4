@@ -9,6 +9,7 @@ import { StageBar } from "@/components/form/StageBar";
 import { SaveChangesPrompt } from "@/components/form/SaveChangesPrompt";
 import { ChatterGallery } from "./ChatterGallery";
 import { ActivityGallery } from "./ActivityGallery";
+import { TagsGallery } from "./TagsGallery";
 import { AssigneeCell } from "@/components/AssigneeCell";
 import { SharedMark } from "@/components/TodoCard";
 
@@ -189,7 +190,7 @@ export function Gallery() {
         {(phone) => <Demo init={{ ...BASE, name: "Analyst: keywords (copy)" }} archived phone={phone} />}
       </Frames>
       <Frames title="A new tag, pending" note={'Typing "wind": matches, then Create "wind"; a created tag says "new" until the save.'}>
-        {(phone) => <Demo init={{ ...BASE, new_tags: ["Garden"] }} phone={phone} demo={{ tagText: "wind" }} />}
+        {(phone) => <Demo init={{ ...BASE, new_tags: [{ name: "Garden" }] }} phone={phone} demo={{ tagText: "wind" }} />}
       </Frames>
       <Frames title="Deadline: past (red), picker" note="Month grid with week numbers, time, eraser and Apply.">
         {(phone) => <Demo init={{ ...BASE, date_deadline: "2026-11-20T09:00:00Z" }} phone={phone} />}
@@ -203,7 +204,7 @@ export function Gallery() {
       <Frames title="Long text, many tags and assignees, empty description">
         {(phone) => (
           <Demo
-            init={{ ...BASE, name: longName, user_ids: ["5", "2", "8"], tag_ids: ["18", "11", "14", "15", "20"], new_tags: ["Printer"], description: "" }}
+            init={{ ...BASE, name: longName, user_ids: ["5", "2", "8"], tag_ids: ["18", "11", "14", "15", "20"], new_tags: [{ name: "Printer", color: 7 }], description: "" }}
             phone={phone}
           />
         )}
@@ -231,6 +232,7 @@ export function Gallery() {
       </section>
       <ChatterGallery />
       <ActivityGallery />
+      <TagsGallery />
     </div>
   );
 }

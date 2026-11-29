@@ -21,6 +21,7 @@ params:
 body: |
   import "board" as b;
   import "odoo_mail" as m;
+  import "tags" as tg;
 
   let me = session.uid;
   if me == () { fail("Sign in first"); }
@@ -68,24 +69,10 @@ body: |
     }
   }
   let create_tags = [];
-  if args.new_tags != () {
-    let names = [];
-    for raw in args.new_tags {
-      let w = `${raw}`;
-      w.trim();
-      if w == "" { continue; }
-      let lw = w.to_lower();
-      if names.contains(lw) { continue; }
-      names.push(lw);
-      let hit = ();
-      for x in table("tag").where("label", "like", w).list() {
-        if hit == () && x.label != () && x.label.to_lower() == lw { hit = x; }
-      }
-      if hit == () { create_tags.push(w); } else {
-        let id = parse_int(`${hit.id}`);
-        if !tag_ids.contains(id) { tag_ids.push(id); }
-      }
-    }
+  let all_tags = table("tag").list();
+  for n in tg::clean_names(args.new_tags) {
+    let id = tg::find(all_tags, n.name, session.lang, ());
+    if id == () { create_tags.push(n); } else if !tag_ids.contains(id) { tag_ids.push(id); }
   }
 
   // The to-do.
@@ -119,7 +106,7 @@ body: |
   }
 
   // Tags (new ones created now).
-  for w in create_tags { tag_ids.push(table("tag").insert(#{ label: w, color: random_int(1, 11) })); }
+  for n in create_tags { tag_ids.push(tg::create(table("tag"), n.name, session.lang, if n.color == () { random_int(1, 11) } else { n.color })); }
   for t in tag_ids { table("todo_tag").insert(#{ project_task_id: id, project_tags_id: t }); }
 
   // Followers: each co-assignee's partner, then mine (subtype 1, "Messages").

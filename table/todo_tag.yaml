@@ -8,7 +8,7 @@ columns:
   - { name: id, type: string, flags: [id], expr: 'sql::concat([sql::ident("project_task_id"), ":", sql::ident("project_tags_id")])' }
   - { name: project_task_id, type: int, label: To-do, references: todo }
   - { name: project_tags_id, type: int, label: Tag, references: tag }
-  - { name: tag_name, type: string, label: Tag name, expr: 'table.ref("tag").field("label")' }
+  - { name: tag_name, type: string, label: Tag name, expr: 'table.ref("tag").field("name_local")' }
 hook:
   # The same link table holds project tasks' tags: this key writes to-do rows only.
   validate: |
