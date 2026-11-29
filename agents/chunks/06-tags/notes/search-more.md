@@ -1,7 +1,8 @@
 # "Search more..." and "Create New" in the tag picker
 
-NEW SCREEN: needs a wireframe (`mockups/search-more.html`) before it is built, unless Q-T4 picks
-option B (no dialog).
+Decided 2026-11-29 (the user, Q-T4 = B): **no dialog**. The dropdown itself lists every
+matching tag as you type and scroll, with `Create "<text>"` at the bottom. No new screen, no
+wireframe. Odoo's dialog is described below only so the difference is on record.
 
 Studied 2026-11-29 from the earlier attempt's shot (`shots/odoo-tags-search-more.png`, to-do
 219) and `web/static/src/views/fields/relational_utils.js` (`Many2XAutocomplete`,
@@ -50,20 +51,22 @@ then discarded). Picking from the list writes nothing until the to-do is saved.
 - A searchable, sortable, paged list over `tags`: the API entity already serves it (filter on
   `label`, sort on `label`); nothing new on the server.
 
-## Our design (to settle with Q-T4)
+## Our design (Q-T4 = B)
 
-- **A (familiar)**: dialog `TagSearchDialog` in the web app: title "Search: Tags", search box,
-  list (checkbox, colour dot, name; "on your to-dos" first is NOT applied: Odoo's dialog is A-Z),
-  Select / Create New / Close. Create New = a small inline row in the dialog (Name, the 11
-  colour dots, Create) that adds a **pending** new tag with that colour to the form (created on
-  Save, as Q-F3). Needs `save_todo` / `create_todo` `new_tags` items to accept
-  `#{ name, color }` beside plain strings, and the same case-insensitive reuse as `Create "x"`.
-- **B (ours, recommended)**: no dialog. The dropdown shows the 8 and then "Show all tags (21)",
-  which expands it into a scrolling list of every tag (same order and divider as
-  `picker-order.md`). The colour of a pending new tag is chosen by clicking its "new" chip (the
-  same popover as `recolour.md`, applied on Save).
+- `TagField` dropdown: every tag matching the text (all of them with no text), in the order of
+  `picker-order.md` (divider "Other tags"), in a list about 8 rows high that scrolls; keyboard
+  ↑/↓ moves through all of it. `Create "<text>"` is the last option when no tag has that name
+  (ignoring case), then "Manage my tags…" (`my-tags.md`). Chosen tags hidden. Picking several
+  in a row keeps the dropdown open.
+- A **pending new tag's colour**: its "new" chip opens the same colour popover as
+  `recolour.md` (no "Hide on cards"); the colour is kept in the form and sent on Save.
+  `save_todo` and `create_todo` accept `new_tags` items as plain strings (random colour 1-11, as
+  now) or `#{ name, color }` (color 1..11, else "Pick one of the 12 colours"); an existing tag by
+  that name (case-insensitive, `translated-names.md`) is reused and its colour is **not**
+  changed. Without a pick, the colour stays random, as Odoo's `Create "x"`.
 
 ## How it is checked
 
-Display: on the web screen and in `/gallery` (21 tags, none, a long name). The pending colour
-on Save: a step in `tests/scenarios/tags.yaml` (`create-names`, named once Q-T4 is answered).
+Display: on the web screen and in `/gallery` (21 tags, none, 60 tags scrolling, a long name).
+The chosen colour on Save: `tests/scenarios/tags.yaml#create-names`, step "Mitchell creates a
+tag with a chosen colour from the form" (what-if `chosen-colour-existing-name`).

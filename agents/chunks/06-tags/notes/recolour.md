@@ -1,5 +1,10 @@
 # Recolour a tag: the colour popover, "Hide in Kanban", who may
 
+Decided 2026-11-29 (the user): Q-T1 a colour pick saves at once with an Undo toast, outside the
+form's Save; Q-T2 the popover shows only to people allowed to recolour that tag; Q-T5 "Hide in
+Kanban" is kept and labelled "Hide on cards". The same popover is used on the My tags screen
+(`my-tags.md`).
+
 Studied 2026-11-29 on to-do 138 (form, Mitchell): AnalystNewTag (tag 18) Blue → Green →
 Blue; the earlier attempt's to-do 219 with Analyst6Tag (tag 23, now colour 0) and
 `shots/odoo-colour-popover.png`, `shots/odoo-card-hidden-tag.png`. Code:
@@ -67,13 +72,14 @@ above), so only a project manager can cause that from To-do.
 - **Saved but shown as unsaved**: the form says "unsaved changes" after a colour pick that is
   already written, and Discard doesn't undo it. Ours: the recolour is its own immediate action
   (it changes the tag, not this to-do), with a toast "Office is now Green · Undo"; the form's
-  Save state is untouched (Q-T1; the binding "forms save explicitly" is about the to-do's own
-  fields).
+  Save state is untouched (Q-T1, decided; the binding "forms save explicitly" is about the
+  to-do's own fields).
 - **Offered, then refused**: Odoo shows the popover to people who may not recolour. Ours shows
   it only to those who may; for others the chip has no popover and its tooltip says "Created by
-  <name>; only they or a project manager can change its colour" (Q-T2).
-- **"Hide in Kanban" in a To-do** that has no Kanban wording elsewhere. Keep the feature
-  (familiar), label it "Hide on cards" (Q-T5).
+  <name>; only they or a project manager can change its colour" (or "Used by a project; only a
+  project manager can change its colour") (Q-T2, decided).
+- **"Hide in Kanban" in a To-do** that has no Kanban wording elsewhere. Kept (familiar),
+  labelled "Hide on cards" (Q-T5, decided).
 - **The colour to restore lives in the browser**: after a reload, unhiding gives Red. Ours the
   same (no new column; structure stays), but the web keeps it per tag for the session.
 
@@ -105,8 +111,8 @@ above), so only a project manager can cause that from To-do.
 - `api/todo.yaml` entity `people`: add `is_tag_manager`, so the web knows whether to offer the
   popover (`me.is_tag_manager || (tag.create_uid == me && !tag.on_project)`).
 - Web: `TagColorPopover` (11 dots with Odoo's names, ✓ on the current, "Hide on cards"
-  checkbox) on the form's chips (`TagField`) and the list's Tags cell in edit mode; never on
-  cards. Calls `tags.set_tag_color` at once; toast with Undo (calls it again with the old
+  checkbox) on the form's chips (`TagField`), the list's Tags cell in edit mode and the My tags
+  screen; never on cards. Not shown to people who may not recolour that tag (tooltip instead). Calls `tags.set_tag_color` at once; toast with Undo (calls it again with the old
   colour). Remembers the last non-zero colour per tag for unhide, else 1.
 
 ## How it is checked

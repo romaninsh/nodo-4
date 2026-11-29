@@ -1,60 +1,81 @@
-# Translated tag names (`project_tags.name` jsonb)
+# Translated tag names (`project_tags.name` jsonb), each person's language (Q-T7)
+
+Q-T7 (the user, 2026-11-29): show tag names in each person's language **now**, falling back to
+English, and keep every language Odoo stores when creating or renaming.
 
 Studied 2026-11-29: `project/models/project_tags.py` (`name = fields.Char(translate=True)`,
-`_name_uniq unique (name)`), the database, `table/tag.yaml`, and a scenario run of the create
-paths. Read with `.claude/skills/vantage-faq/references/translated-text.md`.
+`_name_uniq unique (name)`, `name_create` with `=ilike`), the database, `table/tag.yaml`, and a
+scenario run of the create paths. Read with
+`.claude/skills/vantage-faq/references/translated-text.md`.
 
 ## What the database shows
 
 - Every tag's `name` is `{"en_US": "<name>"}`; `res_lang` has only `en_US` active; Mitchell,
-  Marc and light all have `lang en_US`.
-- Tags nodo-4 created (20 "ImplTag") look the same as Odoo's (18 "AnalystNewTag"):
-  `{"en_US": "ImplTag"}`, so the live writes are right today.
-- The unique constraint is on the whole jsonb: `{"en_US": "Office"}` and `{"en_US": "office"}`
-  can both exist; both apps avoid it by reusing a tag by case-insensitive name first.
+  Marc and light have `res_partner.lang = en_US`. So today everyone sees the same names; the
+  work below makes a second language work the day it is installed.
+- Tags nodo-4 created (20 "ImplTag") look the same as Odoo's (18 "AnalystNewTag").
+- `UNIQUE (name)` is on the whole jsonb: `{"en_US": "Office"}` and `{"en_US": "office"}` can
+  both exist; every create path reuses by case-insensitive name first.
 
 ## What the original's code does
 
-- Create (`name_create`, the Create New form, quick add): the value is stored under `en_US`
-  and, when the user's language isn't `en_US`, under that language too.
-- Read: the user's language, falling back to `en_US`.
-- Write (rename, not offered in To-do: `rename-delete.md`): sets the user's language key, keeps
-  the others.
+- **Read**: the user's language (`res_partner.lang`, via the context), falling back to `en_US`.
+- **Search** (`ilike` in the picker, `=ilike` in `name_create` and quick add `#tag`): on the
+  value in the user's language with the same fallback (`COALESCE(name->>lang, name->>'en_US')`).
+- **Create** (`Create "x"`, quick add, Create New): `{"en_US": x}`, plus `{lang: x}` when the
+  user's language isn't `en_US`.
+- **Write** (rename): sets the user's language key; sets `en_US` too when it is missing; other
+  languages stay.
 
 ## What we have
 
-- `table/tag.yaml`: `name` (json, hidden) and `label` = `nested_path: name.en_US`. Inserts in
-  `quick_add`, `create_todo`, `save_todo` write `#{ label: w, color }`. Live: Postgres gets
-  `{"en_US": w}` ✓. In scenario tests the in-memory store keeps `label` as a plain column and
-  `name` stays empty (seen 2026-11-29: `tests/scenarios/tags.yaml#create-names` is red on
-  exactly that assert), so no test can prove the jsonb today.
-- Recolour (`recolour.md`) patches `color` only: other languages are untouched.
-- Readers always see `en_US`, never their own language.
+- `table/tag.yaml`: `name` (json, hidden) and `label` = `nested_path: name.en_US` (always
+  English). Inserts in `quick_add`, `create_todo`, `save_todo` write `#{ label: w, color }`.
+  Live: Postgres gets `{"en_US": w}`. In scenario tests the in-memory store keeps `label` as a
+  plain column and `name` stays empty (seen 2026-11-29: `tags.yaml#create-names` is red on that
+  assert).
+- Lookups by name use `where("label", "like", w)` (English only).
+- The session has no language (`application.yaml` `session.fields`: `uid`, `name`).
 
 ## Anti-patterns
 
-- None in Odoo. On our side: a name written as a plain string or as one key would drop the
-  others; never do that (vantage-faq "translated text").
+- None in Odoo. On our side: never write a name as a plain string or a single key (vantage-faq
+  "translated text").
 
 ## What Vantage already does
 
-- A JSON column and a per-reader `expr:` label reading `session.lang` (the faq recipe).
+- A JSON column and a per-reader `expr:` label reading `session.lang` (the faq recipe); each
+  person gets their own copy of the column.
 
 ## Our design
 
-- Now (en_US only installed): every create path builds the row with one helper,
-  `lib/tags.rhai:new_tag(name, color)` → `#{ name: #{ en_US: name }, label: name, color }`
-  (or without `label` if Vantage refuses both: the implementer checks that the live row is
-  still `{"en_US": name}` and that `where("label", …)` lookups still find it in memory, and
-  writes FEEDBACK.md if the nested path and the parent can't be set together). Used by
-  `quick_add`, `create_todo`, `save_todo`, `multi_edit` (`new_tags`) and any pending tag with a
-  colour (`search-more.md`).
-- Later, only if another language gets installed (Q-T7): `session.fields.lang` set at sign-in
-  from `res_partner.lang`; `label` becomes the faq's `coalesce(name->>session.lang,
-  name->>'en_US')` expr; `new_tag` adds the reader's key beside `en_US`. Not built now.
+- `application.yaml` `session.fields.lang: {}`. `action/sign_in.yaml` sets it from the person's
+  `res_partner.lang`, `"en_US"` when empty or not an active `res_lang`. The desktop session gets
+  `"en_US"`. `table/odoo_user.yaml` / `person.yaml`: add `partner.lang`.
+- `table/tag.yaml`: `label` becomes the faq expr `coalesce(name->>session.lang,
+  name->>'en_US')` (read-only, `title`, `searchable`); `name` stays the stored column. Sorting
+  and the picker's "contains" filter run on that expr, so each person sees and searches their
+  language.
+- `lib/tags.rhai` (new), used by every path that creates, finds or renames a tag
+  (`quick_add`, `create_todo`, `save_todo`, `multi_edit` `new_tags`, `rename_tag`, pending
+  coloured new tags):
+  - `shown(name, lang)` → `name[lang] ?? name.en_US`;
+  - `find(word, lang)` → the first tag (by shown name) whose shown name equals `word` ignoring
+    case, read from `table("tag").list()` and compared in Rhai (tags are few: 21), so the same
+    code works live and in scenario tests, where `label` isn't computed;
+  - `new_tag(word, color, lang)` → `#{ name: #{ en_US: word } + (#{ lang: word } when lang !=
+    "en_US"), color }`, the word trimmed; no `label` (an expr now);
+  - `renamed(name, label, lang)` → a copy of `name` with `[lang] = label`, and `en_US = label`
+    when missing.
+- Web: chips and pickers show `label` as served; nothing else changes.
 
 ## How it is checked
 
-`tests/scenarios/tags.yaml`, scenario `create-names` (quick add and form create write
-`name == #{ en_US: … }`, trimmed; what-if `quick-add-existing-other-case`) and `recolour-own`
-(Marc's tag keeps its `fr_FR` key). Live: read the new row with psql and open it in Odoo.
+- `tests/scenarios/tags.yaml`: `create-names` (`name == #{ en_US: … }`, trimmed),
+  `recolour-own` (a recolour keeps the `fr_FR` key), `my-tags` (an English rename keeps
+  `fr_FR`).
+- `tests/scenarios/tags_lang.yaml` (needs `session.fields.lang`, so it loads only once that is
+  declared; kept apart so tags.yaml runs meanwhile): a French reader renames (only `fr_FR`
+  changes), creates from quick add (`{en_US, fr_FR}`), and `#courses` finds the tag whose
+  French name is "Courses".
+- Live: read the new row with psql and open it in Odoo.

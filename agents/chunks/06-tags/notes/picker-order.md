@@ -1,5 +1,9 @@
 # Tag picker order: "recently used first"
 
+Decided 2026-11-29 (the user, Q-T3): Odoo's order, with a thin divider and "Other tags" before
+the second group. Q-T4 = B: no "Search more..." dialog; the dropdown scrolls through every tag
+(`search-more.md`). The dropdown ends with "Manage my tags…" (`my-tags.md`).
+
 Studied 2026-11-29 on to-do 138 (form, Tags field, Mitchell), in
 `project/models/project_tags.py:ProjectTags.name_search` and
 `project_todo/views/project_task_views.xml` (every To-do `tag_ids` field passes
@@ -61,9 +65,10 @@ Office, Priority, Social, Work (9; the dropdown shows the first 8).
   (both already have NOTIFY triggers, tests/notify.sql), or the client re-reads `tags` after a
   save that changed tags (implementer's choice; one query either way).
 - Web `TagField` (`components/form/ChipFields.tsx`) options: filter by text, drop chosen ones,
-  sort `on_my_todos` desc then label, first 8; divider + "Other tags" before the first tag with
-  `on_my_todos = false` (when both groups show); `Create "<text>"`; then "Search more..."
-  (`search-more.md`). The same picker in the list's Tags cell (`list-tags.md`).
+  sort `on_my_todos` desc then label; divider + "Other tags" before the first tag with
+  `on_my_todos = false` (when both groups show); every match in a scrolling list (about 8 rows
+  high, `search-more.md`); `Create "<text>"` at the bottom when the text matches no tag; then
+  "Manage my tags…". The same picker in the list's Tags cell (`list-tags.md`).
 
 ## How it is checked
 
