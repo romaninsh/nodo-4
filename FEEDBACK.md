@@ -155,3 +155,26 @@
   API the nested run logs no attempt either).
 - **Workaround**: `send_email` wraps `log_event` in `try`, returns its entries as `attempts` with
   `logged: false`, and the calling action (`send_again`) writes them with its own `log_event`.
+
+## Scenario tests keep one store per table key, even for two keys over one database table
+- **Wanted**: `convert_to_task` reads the to-do as `todo` and writes the converted row as `task`
+  (both `project_task`; a key per access rule), then `save_task` reads its assignees as
+  `task_user` where the conversion wrote them as `todo_user` (both `project_task_user_rel`).
+  On Postgres they are the same rows; a scenario should see that too.
+- **Happened** (`test_run`, server 1.16.6): each key is its own in-memory table, so the fixture
+  needs the to-do twice (`todo` 137 and `task` 137), a write through one key is invisible through
+  the other, and `expr:` columns that follow a write (the task's `project_privacy` after its
+  project changes) stay as the fixture left them.
+- **Workaround**: `tests/fixtures/convert.json` carries the row under both keys; the scenario asserts
+  on the key that was written and sets the other in a `before:` (`set("task_user", 106, …)`,
+  `set(plumber, #{ project_privacy: … })`), with a comment saying why.
+
+## One rule fragment repeated in every chatter table
+- **Wanted**: Odoo's "which project tasks may this user read" written once and used by `task`,
+  `todo_detail` and the chatter's tables (message, follower, notification, reaction, …).
+- **Happened**: datasource rule scripts can't `import` from `lib/` (`Module not found`), and a rule
+  can't refer to another table's rule, so the SQL (company, manager group, project privacy, team,
+  assignee, follower) is copied into each table's `with_condition`. Chunk 09 copied it into two
+  tables; the next PR copies it into seven more.
+- **Workaround**: copy, with one comment pointing at `table/task.yaml`; `lib/task_access.rhai`
+  says the same in Rhai for the action bodies (scenario tests can't run the SQL).

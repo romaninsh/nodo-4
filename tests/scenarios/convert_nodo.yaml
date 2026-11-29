@@ -1,0 +1,243 @@
+# Chunk 09: nodo-4's own "Convert to Task" (the user, Q-V1: convert exactly as Odoo does) and
+# the task screen's Save (Q-V7). Each root reproduces one of the analyst's reference
+# conversions in Odoo: Office Design with a customer (task 224), AGR - S00035 billable and done
+# (225), Research & Development adding Marc (226), plus Home Construction (the fallback sales
+# order item). The email provider is the action deliver_email, stubbed here; the real send to
+# Mailpit is checked on the running app.
+# Spec: agents/chunks/09-convert/notes/convert.md, email.md, sale-line.md, task-screen.md.
+#
+# Fixture `convert` (built from the board fixture and the demo's rows by read-only SELECTs):
+# Call the plumber 137 (Mitchell only, his row 106 in Today (6), follower 900, Task Created
+# 4002), the same row under `task` (the key the conversion writes); projects 1, 2, 5, 7
+# (template), 9 (company 1's internal project), 12, 13 with their first stage and template 28;
+# the project followers (1: Marc Messages, Mitchell none; 2: Mitchell Messages; 5: Marc
+# Messages; 13: Joel none, Mitchell Messages); subtypes 1-3, 29-49; partners with phones; Acme's
+# and Ready Mat's service lines; companies 1-3.
+fixtures: convert
+vars:
+  plumber: { record: task, id: 137 }
+  plumber_todo: { record: todo, id: 137 }
+  mitchell_row: { record: todo_user, id: 106 }
+
+scenarios:
+
+  # Office Design: billable, no company, customer Joel Willis, no sales item; task 224's rows.
+  nodo-converts-customer:
+    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-11-29T05:00:00Z
+    stub:
+      deliver_email: { ok: true }
+    steps:
+      - step: The dialog says what will happen in Office Design
+        do: { record: $plumber_todo, action: convert_to_task, args: { project_id: 1, preview: true } }
+        assert:
+          - result.stage == "New"
+          - result.customer == "Joel Willis"
+          - result.sale_line == ()
+          - result.email_to == "Joel Willis"
+          - 'result.text == "\"Call the plumber\" becomes a task in Office Design (stage New, customer Joel Willis) and leaves your To-do board. Joel Willis is emailed \"Reception of Call the plumber\"."'
+          - plumber.project_id == ()
+      - step: Mitchell converts Call the plumber into Office Design and adds the Design tag
+        do: { record: $plumber_todo, action: convert_to_task, args: { project_id: 1, tag_ids: [9] } }
+        assert:
+          - result.task_id == 137
+          - result.email == "sent"
+          - result.email_to == "Joel Willis"
+          - plumber.project_id == 1
+          - plumber.stage_id == 1
+          - plumber.company_id == ()
+          - plumber.partner_id == 8
+          - plumber.partner_phone == "(683)-556-5104"
+          - plumber.sale_line_id == ()
+          - plumber.sale_order_id == ()
+          - plumber.state == "01_in_progress"
+          - '`${plumber.date_last_stage_update}`.contains("2026-11-29")'
+          - 'plumber.duration_tracking.s == 1'
+          - 'plumber.duration_tracking.d == "2026-11-29 05:00:00"'
+          # whole minutes in "no stage" since the to-do was created (21 h)
+          - 'plumber.duration_tracking["0"] == 1260'
+          - plumber.access_token != ()
+          - plumber.access_token.len() == 36
+          - plumber.write_uid == 2
+          # assignee row and its column untouched; the tag linked
+          - mitchell_row.stage_id == 6
+          - 'table("todo_tag").where("project_task_id", 137).count() == 1'
+          # Joel follows (Messages, the email's recipient); Marc joins from the project's followers
+          # (Messages); Mitchell, a project follower without subtypes, keeps his Messages
+          - 'table("follower").where("res_model", "project.task").where("res_id", 137).count() == 3'
+          - 'table("follower_subtype").where("mail_followers_id", table("follower").where("res_model", "project.task").where("res_id", 137).where("partner_id", 8).first().id).count() == 1'
+          - 'table("follower_subtype").where("mail_followers_id", table("follower").where("res_model", "project.task").where("res_id", 137).where("partner_id", 6).first().id).count() == 1'
+          - 'table("follower_subtype").where("mail_followers_id", 900).count() == 1'
+          # one tracking message: Stage Changed, under Task Created, Project / Stage / Customer
+          - 'table("message").where("res_id", 137).where("subtype_id", 30).count() == 1'
+          - 'table("message").where("res_id", 137).where("subtype_id", 30).first().body == "<div>None → <b>Office Design</b> <i>(Project)</i><br>None → <b>New</b> <i>(Stage)</i><br>None → <b>Joel Willis</b> <i>(Customer)</i>\n</div>"'
+          - 'table("message").where("res_id", 137).where("subtype_id", 30).first().parent_id == 4002'
+          - 'table("message").where("res_id", 137).where("subtype_id", 30).first().record_company_id == 1'
+          - 'table("message").where("res_id", 137).where("subtype_id", 30).first().message_type == "tracking"'
+          # the Reception message, as Odoo renders template 28 for Mitchell
+          - 'table("message").where("res_id", 137).where("message_type", "auto_comment").first().subject == "Reception of Call the plumber"'
+          - 'table("message").where("res_id", 137).where("message_type", "auto_comment").first().body == "<div>\n    Dear Joel Willis,<br><br>\n    Thank you for contacting us. We appreciate your interest in our products/services.<br>\n    Our team is currently reviewing your inquiry and will respond to your email as soon as possible.<br>\n    If you have any further questions or concerns in the meantime, please do not hesitate to let us know. We are here to help.<br><br>\n    Thank you for your patience.<br>\n    Best regards,\n        <br>\n        <div data-o-mail-quote=\"1\">--<br data-o-mail-quote=\"1\"><div data-o-mail-quote=\"1\">Mitchell Admin</div></div>\n</div>\n        "'
+          - 'table("message").where("res_id", 137).where("message_type", "auto_comment").first().subtype_id == 2'
+          - 'table("message").where("res_id", 137).where("message_type", "auto_comment").first().email_layout_xmlid == "mail.mail_notification_light"'
+          - 'table("message").where("res_id", 137).where("message_type", "auto_comment").first().email_add_signature == false'
+          - '`${table("message").where("res_id", 137).where("message_type", "auto_comment").first().parent_id}` == `${table("message").where("res_id", 137).where("subtype_id", 30).first().id}`'
+          - 'table("message_partner").where("res_partner_id", 8).count() == 1'
+          # sent by nodo-4: no queued email Odoo could send again
+          - 'table("notification").where("res_partner_id", 8).first().notification_status == "sent"'
+          - 'table("notification").where("res_partner_id", 8).first().notification_type == "email"'
+          - 'table("notification").where("res_partner_id", 8).first().mail_email_address == "joel.willis63@example.com"'
+          - 'table("notification").where("res_partner_id", 8).first().is_read == true'
+          - 'table("mail_mail").count() == 0'
+        what_if: [nodo-converts-email-fails, convert-refusals]
+
+  nodo-converts-email-fails:
+    steps:
+      - step: The email service answers with an error
+        stub:
+          deliver_email: { fails: "server responded 503: unavailable" }
+        assert:
+          - result.email == "failed"
+          - 'result.email_error == "server responded 503: unavailable"'
+          # the conversion stands; the message shows the failure (Odoo's red envelope)
+          - plumber.project_id == 1
+          - 'table("message").where("res_id", 137).where("subtype_id", 30).count() == 1'
+          - 'table("notification").where("res_partner_id", 8).first().notification_status == "exception"'
+          - 'table("notification").where("res_partner_id", 8).first().failure_type == "unknown"'
+          - 'table("notification").where("res_partner_id", 8).first().failure_reason.contains("503")'
+
+  convert-refusals:
+    steps:
+      - step: Without a project
+        do: { record: $plumber_todo, action: convert_to_task, args: { tag_ids: [9] } }
+        fails: "Choose a project"
+      - step: Into a template project
+        do: { record: $plumber_todo, action: convert_to_task, args: { project_id: 7 } }
+        fails: "That project can't be picked"
+      - step: Into a company's internal timesheet project
+        do: { record: $plumber_todo, action: convert_to_task, args: { project_id: 9 } }
+        fails: "That project can't be picked"
+      - step: Monica (no Project access) tries, as a co-assignee
+        as: { app: todo, uid: 6, name: "Monica Light" }
+        before: |
+          set("todo_user", 990, #{ task_id: 137, user_id: 6, stage_id: 5 });
+        do: { record: $plumber_todo, action: convert_to_task, args: { project_id: 1 } }
+        fails: "Only Project users can convert to-dos"
+      - step: Marc tries Research & Development, a team-members-only project he isn't in
+        as: { app: todo, uid: 5, name: "Marc Demo" }
+        before: |
+          set("todo_user", 991, #{ task_id: 137, user_id: 5, stage_id: 12 });
+        do: { record: $plumber_todo, action: convert_to_task, args: { project_id: 2 } }
+        fails: "That project can't be picked"
+      - step: Marc tries After-Sales Services, followers-only with no team
+        as: { app: todo, uid: 5, name: "Marc Demo" }
+        before: |
+          set("todo_user", 991, #{ task_id: 137, user_id: 5, stage_id: 12 });
+        do: { record: $plumber_todo, action: convert_to_task, args: { project_id: 12 } }
+        fails: "That project can't be picked"
+      - step: Someone not on the to-do
+        as: { app: todo, uid: 5, name: "Marc Demo" }
+        do: { record: $plumber_todo, action: convert_to_task, args: { project_id: 1 } }
+        fails: "You are not on this to-do"
+      - step: Nothing changed
+        assert:
+          - plumber.project_id == ()
+          - 'table("message").where("res_id", 137).count() == 1'
+
+  # AGR - S00035: billable, company 1, customer Acme, sales item 71; the to-do is done (225).
+  nodo-converts-billable:
+    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-11-29T05:00:00Z
+    stub:
+      deliver_email: { ok: true }
+    steps:
+      - step: The dialog says Acme is billed on S00035
+        before: |
+          set(plumber_todo, #{ state: "1_done", priority: "2", date_last_stage_update: "2026-11-29T04:59:00Z" });
+          set(plumber, #{ state: "1_done", priority: "2", date_last_stage_update: "2026-11-29T04:59:00Z" });
+        do: { record: $plumber_todo, action: convert_to_task, args: { project_id: 13, preview: true } }
+        assert:
+          - result.customer == "Acme Corporation"
+          - result.sale_line == "S00035 - Senior Architect (Invoice on Timesheets) (Acme Corporation)"
+          - 'result.text.contains("(stage New, customer Acme Corporation, billed on S00035 - Senior Architect (Invoice on Timesheets) (Acme Corporation))")'
+      - step: Mitchell's done to-do is converted into AGR - S00035
+        do: { record: $plumber_todo, action: convert_to_task, args: { project_id: 13 } }
+        assert:
+          - result.email == "sent"
+          - plumber.company_id == 1
+          - plumber.partner_id == 10
+          - plumber.partner_phone == "(603)-996-3829"
+          - plumber.sale_line_id == 71
+          - plumber.sale_order_id == 35
+          # a done to-do stays done and keeps its stamp
+          - plumber.state == "1_done"
+          - '`${plumber.date_last_stage_update}`.contains("04:59")'
+          # Joel follows from the project with no subtypes; Acme as the email's recipient
+          - 'table("follower_subtype").where("mail_followers_id", table("follower").where("res_model", "project.task").where("res_id", 137).where("partner_id", 8).first().id).count() == 0'
+          - 'table("follower").where("res_model", "project.task").where("res_id", 137).where("partner_id", 10).count() == 1'
+          - 'table("message").where("res_id", 137).where("subtype_id", 30).first().body == "<div>None → <b>AGR - S00035 - Acme Corporation - Sales Order</b> <i>(Project)</i><br>None → <b>New</b> <i>(Stage)</i><br>None → <b>Acme Corporation</b> <i>(Customer)</i><br>None → <b>S00035 - Senior Architect (Invoice on Timesheets) (Acme Corporation)</b> <i>(Sales Order Item)</i>\n</div>"'
+          - 'table("message").where("res_id", 137).where("message_type", "auto_comment").first().body.contains("Dear Acme Corporation,")'
+          - 'table("notification").where("res_partner_id", 10).first().notification_status == "sent"'
+      # The task screen's Save on the converted task (Q-V7): Odoo's tracking note, as on a to-do.
+      - step: Mitchell renames the task, lowers the stars and adds Marc on the task screen
+        # The in-memory store keeps one store per table key: the assignee row the conversion
+        # wrote under `todo_user` is the same database row `task_user` reads.
+        before: |
+          set("task_user", 106, #{ task_id: 137, user_id: 2, stage_id: 6 });
+        do: { record: $plumber, action: save_task, args: { name: "Call the plumber (AGR)", priority: "1", user_ids: [2, 5] } }
+        assert:
+          - plumber.name == "Call the plumber (AGR)"
+          - plumber.priority == "1"
+          - 'table("task_user").where("task_id", 137).where("user_id", 5).first().stage_id == 12'
+          - 'table("follower").where("res_model", "project.task").where("res_id", 137).where("partner_id", 6).count() == 1'
+          - 'table("message").where("res_id", 137).where("message_type", "user_notification").count() == 1'
+          # one note: Title, Priority, Assignees in Odoo's order
+          - 'table("message").where("res_id", 137).where("message_type", "tracking").where("subtype_id", 2).first().body == "<div>Call the plumber → <b>Call the plumber (AGR)</b> <i>(Title)</i><br>High priority → <b>Medium priority</b> <i>(Priority)</i><br>Mitchell Admin → <b>Mitchell Admin, Marc Demo</b> <i>(Assignees)</i>\n</div>"'
+      - step: Monica, who reads AGR's tasks (portal project), can't change them
+        as: { app: todo, uid: 6, name: "Monica Light" }
+        # The task's project columns are SQL expressions, which the in-memory store doesn't compute.
+        before: |
+          set(plumber, #{ project_privacy: "portal", project_member_ids: [] });
+        do: { record: $plumber, action: save_task, args: { priority: "3" } }
+        fails: "Only Project users can change tasks"
+      - step: Nothing to save writes nothing
+        do: { record: $plumber, action: save_task, args: { priority: "1" } }
+        assert:
+          - plumber.priority == "1"
+
+  # Home Construction: billable, customer Acme, no item on the project → Acme's newest service
+  # line with hours left: 86 (S00038), predicted from Odoo's rule (checked in Odoo when built).
+  nodo-converts-fallback-line:
+    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-11-29T05:00:00Z
+    stub:
+      deliver_email: { ok: true }
+    steps:
+      - step: Mitchell converts Call the plumber into Home Construction
+        do: { record: $plumber_todo, action: convert_to_task, args: { project_id: 5 } }
+        assert:
+          - plumber.partner_id == 10
+          - plumber.sale_line_id == 86
+          - plumber.sale_order_id == 38
+          - plumber.company_id == ()
+
+  # Research & Development: not billable, no customer; Marc added in the dialog (226).
+  nodo-converts-assignee:
+    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-11-29T05:00:00Z
+    steps:
+      - step: Mitchell converts it into Research & Development and adds Marc
+        do: { record: $plumber_todo, action: convert_to_task, args: { project_id: 2, user_ids: [2, 5] } }
+        assert:
+          - result.email == "none"
+          - plumber.project_id == 2
+          - plumber.partner_id == ()
+          - plumber.sale_line_id == ()
+          - plumber.access_token == ()
+          - 'table("todo_user").where("task_id", 137).where("user_id", 5).first().stage_id == 12'
+          - 'table("follower").where("res_model", "project.task").where("res_id", 137).where("partner_id", 6).count() == 1'
+          - 'table("message").where("res_id", 137).where("message_type", "user_notification").count() == 1'
+          - 'table("message").where("res_id", 137).where("subtype_id", 30).first().body == "<div>Mitchell Admin → <b>Mitchell Admin, Marc Demo</b> <i>(Assignees)</i><br>None → <b>Research &amp; Development</b> <i>(Project)</i><br>None → <b>New</b> <i>(Stage)</i>\n</div>"'
+          # "Dear customer", no recipient, nothing to send
+          - 'table("message").where("res_id", 137).where("message_type", "auto_comment").first().body.contains("Dear customer,")'
+          - 'table("message_partner").count() == 1'
+          - 'table("notification").where("notification_type", "email").count() == 0'

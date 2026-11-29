@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# The assignees of a project task (project_task_user_rel with each assignee's personal stage),
+# written by save_task only (chunk 09). The to-do side stays on `todo_user`, whose guard
+# refuses project tasks.
+datasource: odoo
+table: project_task_user_rel
+title: Task assignee
+deny: { actions: [delete_all] }
+columns:
+  - { name: id, type: int, flags: [id, auto] }
+  - { name: task_id, type: int, label: Task, flags: [mandatory], references: task }
+  - { name: user_id, type: int, label: User, flags: [mandatory], references: person }
+  - { name: stage_id, type: int, label: Personal stage, references: personal_stage }
+  - { name: create_uid, type: int }
+  - { name: write_uid, type: int }
+  - { name: create_date, type: timestamp }
+  - { name: write_date, type: timestamp }
+invariants:
+  # Keyed on user_id: this table's own rule in place of the datasource's per-user one.
+  user_id:
+    script: |
+      table.before_insert(|record| throw "Tasks are changed through the task screen only");
+      table.before_update(|record| throw "Tasks are changed through the task screen only");
+      table.before_delete(|id| throw "Tasks are changed through the task screen only");
+    exceptions:
+      - { type: action, name: save_task, when: 'session.uid != ()' }
+hook:
+  normalise: |
+    // Odoo inserts the pair, then writes the stage: create_* stay NULL, write_* are stamped.
+    if session != () && session.uid != () { record.write_uid = session.uid; }
+    record.write_date = now();
+    record

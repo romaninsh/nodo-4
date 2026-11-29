@@ -27,7 +27,7 @@ log_events:
   into: action_log
   exclude: [password]
   script: |
-    ["send_email", "send_again"].contains(log.action)
+    ["send_email", "send_again", "convert_to_task"].contains(log.action)
 # local: the same .env as before (access tests need a declared profile). prod: the live demo on
 # Cloud Run (nodo-vg); it has no env file there, so SECRET_ODOO_URL comes from the environment
 # (Secret Manager nodo-vg-pg-url). datasource/odoo.yaml and odoo_people.yaml both read it;

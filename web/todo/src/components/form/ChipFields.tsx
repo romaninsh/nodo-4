@@ -307,11 +307,13 @@ export function tagOptions(
   pick: (id: string) => void,
   create: (name: string) => void,
   manage?: () => void,
+  firstHeading?: string,
 ): Option[] {
   const { list, firstOther } = pickerOrder(tags, text, chosen);
   const out: Option[] = list.map((x, i) => ({
     key: x.id,
-    heading: i === firstOther ? "Other tags" : undefined,
+    // Chunk 09: the conversion dialog names its first group ("In this project").
+    heading: i === firstOther ? "Other tags" : i === 0 && firstHeading && x.onMyTodos ? firstHeading : undefined,
     label: <span className={cn("rounded-full px-2 py-0.5 text-xs", tagClass(x.color))}>{x.label}</span>,
     pick: () => pick(x.id),
   }));
@@ -343,6 +345,8 @@ export function TagField({
   onChange,
   phone,
   defaultText,
+  firstHeading,
+  placeholder,
 }: {
   ids: string[];
   newTags: NewTag[];
@@ -351,6 +355,8 @@ export function TagField({
   onChange: (ids: string[], newTags: NewTag[]) => void;
   phone: boolean;
   defaultText?: string;
+  firstHeading?: string; // the first group's heading (tags flagged onMyTodos)
+  placeholder?: string;
 }) {
   const api = useTagsApi();
   const [text, setText] = useState(defaultText ?? "");
@@ -381,7 +387,7 @@ export function TagField({
         </Chip>
       ))}
       <Typeahead
-        placeholder="Tags"
+        placeholder={placeholder ?? "Tags"}
         text={text}
         setText={setText}
         defaultOpen={!!defaultText}
@@ -404,6 +410,7 @@ export function TagField({
               setText("");
             },
             api.openMyTags,
+            firstHeading,
           )
         }
       />

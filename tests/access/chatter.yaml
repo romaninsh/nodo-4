@@ -262,3 +262,90 @@ cases:
     as: users.demo
     record: { id: 72 }
     read: { visible: false }
+
+  # ---- Chunk 09: the task screen (table task, Odoo's task rules) and Convert to Task.
+  # Reference tasks: 224 Office Design (portal; Mitchell + Marc assigned), 225 AGR - S00035
+  # (portal, company 1; Mitchell), 226 Research & Development ("followers", Mitchell its only
+  # team member; Mitchell + Marc assigned), 60 an R&D task Marc neither follows nor is on.
+  - name: Mitchell, a project manager, opens every project task
+    table: task
+    as: users.admin
+    record: { id: 60 }
+    read: { visible: true }
+
+  - name: Marc opens a task he is assigned to
+    table: task
+    as: users.demo
+    record: { id: 224 }
+    read: { visible: true }
+
+  - name: Marc opens a task of a portal-visible project he isn't on
+    table: task
+    as: users.demo
+    record: { id: 225 }
+    read: { visible: true }
+
+  - name: Marc can't open a team-members-only project's task he isn't on
+    table: task
+    as: users.demo
+    record: { id: 60 }
+    read: { visible: false }
+
+  # Monica (an employee without Project) can't sign in to nodo-4 (no To-do group), so her
+  # read-only task access is covered by the scenario convert_nodo.yaml (save_task refused).
+  - name: A to-do is not a task
+    table: task
+    as: users.admin
+    record: { id: 67 }
+    read: { visible: false }
+
+  - name: Nobody writes a task directly (only save_task and convert_to_task)
+    table: task
+    as: users.admin
+    record: { id: 224 }
+    patch: { name: "Task probe" }
+    expect: refused
+
+  - name: Mitchell is offered Save on a task
+    table: task
+    as: users.admin
+    record: { id: 224 }
+    action: save_task
+    expect: offered
+
+  - name: Nobody writes a task's assignees directly
+    table: task_user
+    as: users.admin
+    insert: { task_id: 224, user_id: 6, stage_id: 5 }
+    expect: refused
+
+  - name: Mitchell is offered Convert to Task on his own to-do
+    table: todo
+    as: users.admin
+    record: { id: 67 }
+    action: convert_to_task
+    expect: offered
+
+  - name: The projects offered to Marc leave out team-members-only ones
+    table: project
+    as: users.demo
+    record: { id: 2 }
+    read: { visible: false }
+
+  - name: The projects offered to Mitchell include Research & Development
+    table: project
+    as: users.admin
+    record: { id: 2 }
+    read: { visible: true }
+
+  - name: Templates are never offered
+    table: project
+    as: users.admin
+    record: { id: 7 }
+    read: { visible: false }
+
+  - name: A converted task's chatter record opens for its reader (task screen)
+    table: todo_detail
+    as: users.demo
+    record: { id: 225 }
+    read: { visible: true }

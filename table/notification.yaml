@@ -34,6 +34,9 @@ invariants:
       table.before_update(|record| throw "Notifications are written by the board's actions only");
       table.before_delete(|id| throw "Notifications are written by the board's actions only");
     exceptions:
+      # Chunk 09: the conversion and the task screen's Save (each checks Odoo's rules in its body).
+      - { type: action, name: convert_to_task, when: 'session.uid != ()' }
+      - { type: action, name: save_task, when: 'session.uid != ()' }
       # The chatter (chunk 03): bodies check "I am an assignee" and that the row is this to-do's.
       - { type: action, name: post_message, when: 'session.uid != ()' }
       # Chunk 09: Send again checks "I am on this to-do" and "I wrote the message" (send_again.yaml).

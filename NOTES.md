@@ -130,3 +130,13 @@ Measured on 2026-11-29 signed in as Mitchell in an isolated tab, `/todo/195`, Ma
 |---|---|---|---|
 | chatter open (`/todo/195`) | +1 window on notification (the shown messages' email notifications, 6 rows, recipient name by subquery); a first one with the empty id list `(-1)` while the messages load, as the inbox notices already do | 2.6 ms | the envelope and Send again read nothing else |
 | `send_email` through Send again, one recipient | per recipient: notification and partner reads, one POST to the provider, a mail_mail delete when Odoo had queued it, one notification patch; message, person, company once | run 128 ms (2 recipients: 240 ms) | within budget. With the provider unreachable a send holds for 180 s before failing (FEEDBACK.md) |
+
+### Convert to task and the task screen (chunk 09, second PR)
+
+Measured on 2026-11-29 signed in as Mitchell in an isolated tab, query log on.
+
+| screen / action | queries | slowest | notes |
+|---|---|---|---|
+| task screen open (`/task/228`) | one `get` on task (stage bar, sales item label, project and customer names as expr columns), the chatter's own (chatter window, pinned, files, followers, subtypes, reactions, bookmarks, notices ×2), people and tags shared with the board; each once, none per row | 13.1 ms (the chatter window) | settled 0.5 s after navigation; no repeated query |
+| Convert to Task dialog | one `window` on project (Odoo's list and order by the row rule), one preview run per project picked (project, partner, sale lines, template reads; no writes) | preview run under 100 ms | the consequence line appears as the project is picked |
+| `convert_to_task` (Office Design, one recipient) | one atomic block: to-do, assignee and tag links, task patch, followers, 2 messages, partner rel, notification; then send_email (one POST to Mailpit) | not timed exactly: the task screen was showing within about 1 s of the click, email included | the browser lands on `/task/:id` when the run ends. Opening `/todo/:id` cold took up to ~10 s once in the test tab (the board and panel loading together on a fresh connection); not seen again, not caused by this chunk |

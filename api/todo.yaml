@@ -8,7 +8,7 @@ entities:
       columns: [name, priority, state, active, sequence, date_deadline, date_last_stage_update, tag_ids, tag_names, assignee_ids, board_rank]
       filter: [state, active, name, tag_names, date_deadline, date_last_stage_update, priority]
       default_sort: board_rank
-      row_actions: [toggle_done, move_card, set_priority, rename, set_deadline, archive, unarchive, duplicate, delete_todo, save_todo, description_version,
+      row_actions: [toggle_done, move_card, set_priority, rename, set_deadline, archive, unarchive, duplicate, delete_todo, save_todo, description_version, convert_to_task,
         edit_message, delete_message, pin_message, unpin_message,
         follow, add_followers, remove_follower, set_follower_subtypes, delete_attachment,
         schedule_activity, edit_activity, cancel_activity, restore_activity, mark_activity_done]
@@ -23,9 +23,28 @@ entities:
     # _mail_post_access = 'read'). Those six run on this record for everyone (assignees
     # too); every other action stays on `todos` (assignees only).
     params:
-      columns: [name, description, revisions, create_date, priority, state, active, date_deadline, tag_ids, tag_names, assignee_ids]
+      columns: [name, description, revisions, create_date, priority, state, active, date_deadline, tag_ids, tag_names, assignee_ids, project_id, project_name]
       # Chunk 09: send_again, on my own message whose email failed (the author, as Odoo's Retry).
+      # Chunk 09: the same record serves a project task's chatter for anyone Odoo's task rules let
+      # read it (the task screen), and a converted to-do's old link (project_id).
       row_actions: [post_message, react, toggle_bookmark, mark_read, mark_unread, unfollow, send_again]
+    api: { list: false }
+  # Chunk 09: the projects "Convert to Task" offers (Odoo's list and order, per person).
+  - name: projects
+    observe: project
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [label, rank, company_id, partner_id, partner_name, allow_billable, tag_ids]
+      default_sort: rank
+    api: { sortable: [rank, label] }
+  # Chunk 09: the first task screen (/task/:id), read by id as Odoo's task rules allow; its
+  # Save is save_task, its chatter runs on todo_detail.
+  - name: tasks
+    observe: task
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [name, priority, state, active, project_id, project_name, stage_id, stage_name, stage_bar, partner_id, partner_name, sale_line_id, sale_line_label, date_deadline, duration_tracking, description, tag_ids, tag_names, assignee_ids, can_edit, write_date]
+      row_actions: [save_task]
     api: { list: false }
   - name: my_assignments
     observe: todo_user
@@ -107,7 +126,8 @@ entities:
     observe: person
     deny: { actions: [insert, update, delete] }
     params:
-      columns: [login, partner_id, partner.name, active, share, is_regular, is_tag_manager]
+      # Chunk 09: is_project_user shows "Convert to Task" (Project users only, as Odoo).
+      columns: [login, partner_id, partner.name, active, share, is_regular, is_tag_manager, is_project_user]
       filter: [active, share, is_regular]
       default_sort: login
   # My inbox notifications on the chatter's messages ("Mark as Read"), and (chunk 09) the email
