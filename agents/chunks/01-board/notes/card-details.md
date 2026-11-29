@@ -28,8 +28,12 @@ Everything in the top block and the left half of the bottom row is at 50 % opaci
      normal text. No colour on an archived to-do;
    - tooltip: the date in the user's numeric format ("11/28/2026").
 3. **Tags** (`many2many_tags`, `color_field: color`): chips in tag-name order, each in the
-   tag's colour 1-11 (Odoo's 12-colour palette; 0 = no colour, a plain grey chip, still shown).
-   At most 8, then a "+N" chip. Clicking a chip opens its colour picker (chunk 06).
+   tag's colour 1-11 (Odoo's 12-colour palette). **Colour-0 tags ("Hide in Kanban") are left
+   off cards entirely** (`kanban_many2many_tags_field.js`); the form and the list still show
+   them as grey chips. Up to 8 chips; with more than 8, **7 chips and a grey "+N"** for the
+   rest, which shows them all when clicked. Clicking a tag chip on a card opens the to-do; the
+   colour picker exists only on the form and a list row being edited (corrected 2026-11-29,
+   chunk 06 `notes/card-tags.md`, `notes/recolour.md`).
 4. **Cover image** when `displayed_image_id` is set (chunk 10).
 5. Bottom row, left: **priority** as 3 stars (yellow when lit; see `move-and-priority.md`),
    then the **activity button** (`mail/static/src/core/web/activity_button.js:ActivityButton`):
@@ -82,7 +86,7 @@ green for 1 of 3.
   `api/todo.yaml` as entity `activities` (read only, narrowed to my to-dos by the same rule as
   `todos`). Cards without a row are "Other".
 - Web `Card`: the order above. `relativeDeadline()` in `lib/format` rewritten to the unit rules
-  above (and the bold/amber/red colours); tags sorted by label, max 8 + "+N"; avatars only when
+  above (and the bold/amber/red colours); tags sorted by label, colour 0 left out, all when 8 or fewer, else 7 + a clickable "+N"; avatars only when
   more than 1, max 2 (or 1 + "+N"); opacity for `1_done` and `1_canceled`.
 - Web `ColumnHeader`: name, "+", the four-segment bar from `activities`, count; local state
   `activeBar` per column filters the cards; folded strip "(N)".

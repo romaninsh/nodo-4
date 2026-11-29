@@ -59,6 +59,23 @@ const TAG_COLORS: Record<number, string> = {
 };
 export const tagClass = (color: number | null) => TAG_COLORS[color ?? 0] ?? "bg-muted text-muted-foreground";
 
+// The palette as solid dots (the colour popover, My tags), Odoo's own swatch colours read from
+// its colour list (Red … Violet); 0 is an empty dashed circle.
+const TAG_DOTS: Record<number, string> = {
+  1: "bg-[#ee2d2d]",
+  2: "bg-[#dc8534]",
+  3: "bg-[#e8bb1d]",
+  4: "bg-[#5794dd]",
+  5: "bg-[#9f628f]",
+  6: "bg-[#db8865]",
+  7: "bg-[#41a9a2]",
+  8: "bg-[#304be0]",
+  9: "bg-[#ee2f8a]",
+  10: "bg-[#61c36e]",
+  11: "bg-[#9872e6]",
+};
+export const tagDot = (color: number | null) => TAG_DOTS[color ?? 0] ?? "border border-dashed border-muted-foreground bg-transparent";
+
 export function idList(v: unknown): string[] {
   if (v == null) return [];
   const arr = typeof v === "string" ? (JSON.parse(v) as unknown) : v;

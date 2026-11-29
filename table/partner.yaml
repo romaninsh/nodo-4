@@ -9,4 +9,5 @@ columns:
   - { name: name, type: string, flags: [title, searchable] }
   - { name: email, type: string, flags: [searchable] }
   - { name: tz, type: string, label: Time zone }
+  - { name: lang, type: string, label: Language }
   - { name: active, type: bool }

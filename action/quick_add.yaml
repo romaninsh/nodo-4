@@ -19,6 +19,7 @@ body: |
   import "quick_add" as q;
   import "odoo_mail" as m;
   import "board" as b;
+  import "tags" as tg;
 
   let me = session.uid;
   if me == () { fail("Sign in first"); }
@@ -92,21 +93,12 @@ body: |
     table("todo_user").insert(#{ task_id: id, user_id: u.uid, stage_id: first_id });
   }
 
-  // 6. Tags: matched by exact case-insensitive name, else created (one per spelling group).
-  let seen = [];
-  for w in p.tag_words {
-    let lw = w.to_lower();
-    if seen.contains(lw) { continue; }
-    seen.push(lw);
-    let hit = ();
-    for t in table("tag").where("label", "like", w).list() {
-      if hit == () && t.label != () && t.label.to_lower() == lw { hit = t; }
-    }
-    let tag_id = if hit == () {
-      table("tag").insert(#{ label: w, color: random_int(1, 11) })
-    } else {
-      parse_int(`${hit.id}`)
-    };
+  // 6. Tags: matched by exact case-insensitive name, else created (one per spelling group),
+  // the name written as Odoo writes it (lib/tags.rhai).
+  let all_tags = table("tag").list();
+  for n in tg::clean_names(p.tag_words) {
+    let tag_id = tg::find(all_tags, n.name, session.lang, ());
+    if tag_id == () { tag_id = tg::create(table("tag"), n.name, session.lang, random_int(1, 11)); }
     table("todo_tag").insert(#{ project_task_id: id, project_tags_id: tag_id });
   }
 

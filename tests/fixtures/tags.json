@@ -1,0 +1,416 @@
+{
+ "partner": [
+  {
+   "id": 3,
+   "name": "Mitchell Admin",
+   "email": "admin@example.com",
+   "active": true
+  },
+  {
+   "id": 6,
+   "name": "Marc Demo",
+   "email": "mark.brown23@example.com",
+   "active": true
+  },
+  {
+   "id": 9,
+   "name": "Sam Newman",
+   "email": "sam@example.com",
+   "active": true
+  }
+ ],
+ "person": [
+  {
+   "id": 2,
+   "login": "admin",
+   "partner_id": 3,
+   "partner.name": "Mitchell Admin",
+   "partner.email": "admin@example.com",
+   "active": true,
+   "share": false,
+   "company_id": 1,
+   "notification_type": "email",
+   "is_regular": true,
+   "is_tag_manager": true
+  },
+  {
+   "id": 5,
+   "login": "demo",
+   "partner_id": 6,
+   "partner.name": "Marc Demo",
+   "partner.email": "mark.brown23@example.com",
+   "active": true,
+   "share": false,
+   "company_id": 1,
+   "notification_type": "email",
+   "is_regular": true,
+   "is_tag_manager": false
+  },
+  {
+   "id": 8,
+   "login": "sam",
+   "partner_id": 9,
+   "partner.name": "Sam Newman",
+   "partner.email": "sam@example.com",
+   "active": true,
+   "share": false,
+   "company_id": 1,
+   "notification_type": "inbox",
+   "is_regular": true,
+   "is_tag_manager": false
+  }
+ ],
+ "personal_stage": [
+  {
+   "id": 5,
+   "name": {
+    "en_US": "Inbox"
+   },
+   "label": "Inbox",
+   "sequence": 1,
+   "fold": false,
+   "user_id": 2,
+   "active": true
+  },
+  {
+   "id": 6,
+   "name": {
+    "en_US": "Today"
+   },
+   "label": "Today",
+   "sequence": 2,
+   "fold": false,
+   "user_id": 2,
+   "active": true
+  },
+  {
+   "id": 7,
+   "name": {
+    "en_US": "This Week"
+   },
+   "label": "This Week",
+   "sequence": 3,
+   "fold": false,
+   "user_id": 2,
+   "active": true
+  },
+  {
+   "id": 8,
+   "name": {
+    "en_US": "This Month"
+   },
+   "label": "This Month",
+   "sequence": 4,
+   "fold": false,
+   "user_id": 2,
+   "active": true
+  },
+  {
+   "id": 9,
+   "name": {
+    "en_US": "Later"
+   },
+   "label": "Later",
+   "sequence": 5,
+   "fold": false,
+   "user_id": 2,
+   "active": true
+  },
+  {
+   "id": 10,
+   "name": {
+    "en_US": "Done"
+   },
+   "label": "Done",
+   "sequence": 6,
+   "fold": true,
+   "user_id": 2,
+   "active": true
+  },
+  {
+   "id": 11,
+   "name": {
+    "en_US": "Cancelled"
+   },
+   "label": "Cancelled",
+   "sequence": 7,
+   "fold": true,
+   "user_id": 2,
+   "active": true
+  },
+  {
+   "id": 12,
+   "name": {
+    "en_US": "Inbox"
+   },
+   "label": "Inbox",
+   "sequence": 1,
+   "fold": false,
+   "user_id": 5,
+   "active": true
+  },
+  {
+   "id": 13,
+   "name": {
+    "en_US": "Today"
+   },
+   "label": "Today",
+   "sequence": 2,
+   "fold": false,
+   "user_id": 5,
+   "active": true
+  }
+ ],
+ "tag": [
+  {
+   "id": 5,
+   "name": {
+    "en_US": "Internal"
+   },
+   "label": "Internal",
+   "color": 2,
+   "create_uid": 1,
+   "write_uid": 1,
+   "create_date": "2026-11-28T00:44:20Z",
+   "write_date": "2026-11-28T00:44:20Z",
+   "on_project": true
+  },
+  {
+   "id": 11,
+   "name": {
+    "en_US": "Office"
+   },
+   "label": "Office",
+   "color": 4,
+   "create_uid": 1,
+   "write_uid": 1,
+   "create_date": "2026-11-28T00:44:20Z",
+   "write_date": "2026-11-28T00:44:20Z",
+   "on_project": false
+  },
+  {
+   "id": 14,
+   "name": {
+    "en_US": "Home"
+   },
+   "label": "Home",
+   "color": 1,
+   "create_uid": 1,
+   "write_uid": 1,
+   "create_date": "2026-11-28T00:44:20Z",
+   "write_date": "2026-11-28T00:44:20Z",
+   "on_project": false
+  },
+  {
+   "id": 18,
+   "name": {
+    "en_US": "AnalystNewTag"
+   },
+   "label": "AnalystNewTag",
+   "color": 8,
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-11-28T00:44:20Z",
+   "write_date": "2026-11-28T00:44:20Z",
+   "on_project": false
+  },
+  {
+   "id": 40,
+   "name": {
+    "en_US": "Marc's list",
+    "fr_FR": "Liste de Marc"
+   },
+   "label": "Marc's list",
+   "color": 3,
+   "create_uid": 5,
+   "write_uid": 5,
+   "create_date": "2026-11-28T00:44:20Z",
+   "write_date": "2026-11-28T00:44:20Z",
+   "on_project": false
+  },
+  {
+   "id": 41,
+   "name": {
+    "en_US": "Marc's project tag"
+   },
+   "label": "Marc's project tag",
+   "color": 6,
+   "create_uid": 5,
+   "write_uid": 5,
+   "create_date": "2026-11-28T00:44:20Z",
+   "write_date": "2026-11-28T00:44:20Z",
+   "on_project": true
+  },
+  {
+   "id": 42,
+   "name": {
+    "en_US": "Marc's hidden tag"
+   },
+   "label": "Marc's hidden tag",
+   "color": 0,
+   "create_uid": 5,
+   "write_uid": 5,
+   "create_date": "2026-11-28T00:44:20Z",
+   "write_date": "2026-11-28T00:44:20Z",
+   "on_project": false
+  },
+  {
+   "id": 43,
+   "name": {
+    "en_US": "Marc's old tag"
+   },
+   "label": "Marc's old tag",
+   "color": 5,
+   "create_uid": 5,
+   "write_uid": 5,
+   "create_date": "2026-11-28T00:44:20Z",
+   "write_date": "2026-11-28T00:44:20Z",
+   "on_project": false
+  },
+  {
+   "id": 44,
+   "name": {
+    "en_US": "Errands",
+    "fr_FR": "Courses"
+   },
+   "label": "Errands",
+   "color": 2,
+   "create_uid": 5,
+   "write_uid": 5,
+   "create_date": "2026-11-28T00:44:20Z",
+   "write_date": "2026-11-28T00:44:20Z",
+   "on_project": false
+  }
+ ],
+ "todo": [
+  {
+   "id": 138,
+   "name": "Analyst: keywords",
+   "priority": "0",
+   "state": "01_in_progress",
+   "active": true,
+   "sequence": 10,
+   "display_in_project": true,
+   "has_template_ancestor": false,
+   "create_uid": 2,
+   "write_uid": 5,
+   "create_date": "2026-11-28T08:18:05Z",
+   "write_date": "2026-11-28T10:10:13Z"
+  },
+  {
+   "id": 211,
+   "name": "Analyst5: multi-edit one",
+   "priority": "0",
+   "state": "01_in_progress",
+   "active": true,
+   "sequence": 10,
+   "display_in_project": true,
+   "has_template_ancestor": false,
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-11-28T08:18:05Z",
+   "write_date": "2026-11-28T18:10:26Z"
+  },
+  {
+   "id": 300,
+   "name": "Project task: office move",
+   "priority": "0",
+   "state": "01_in_progress",
+   "active": true,
+   "sequence": 10,
+   "display_in_project": true,
+   "has_template_ancestor": false,
+   "create_uid": 2,
+   "write_uid": 1,
+   "create_date": "2026-11-28T08:18:05Z",
+   "write_date": "2026-11-28T00:44:20Z",
+   "project_id": 1
+  },
+  {
+   "id": 212,
+   "name": "Analyst5: multi-edit two",
+   "priority": "0",
+   "state": "01_in_progress",
+   "active": true,
+   "sequence": 11,
+   "display_in_project": true,
+   "has_template_ancestor": false,
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-11-28T18:05:00Z",
+   "write_date": "2026-11-28T18:10:26Z"
+  }
+ ],
+ "todo_user": [
+  {
+   "id": 901,
+   "task_id": 138,
+   "user_id": 2,
+   "stage_id": 5
+  },
+  {
+   "id": 902,
+   "task_id": 138,
+   "user_id": 5,
+   "stage_id": 12
+  },
+  {
+   "id": 903,
+   "task_id": 211,
+   "user_id": 2,
+   "stage_id": 5
+  },
+  {
+   "id": 904,
+   "task_id": 211,
+   "user_id": 5,
+   "stage_id": 12
+  },
+  {
+   "id": 905,
+   "task_id": 300,
+   "user_id": 2,
+   "stage_id": 5
+  },
+  {
+   "id": 906,
+   "task_id": 212,
+   "user_id": 2,
+   "stage_id": 5
+  },
+  {
+   "id": 907,
+   "task_id": 212,
+   "user_id": 5,
+   "stage_id": 12
+  }
+ ],
+ "todo_tag": [
+  {
+   "id": "138:11",
+   "project_task_id": 138,
+   "project_tags_id": 11
+  },
+  {
+   "id": "138:18",
+   "project_task_id": 138,
+   "project_tags_id": 18
+  },
+  {
+   "id": "300:5",
+   "project_task_id": 300,
+   "project_tags_id": 5
+  },
+  {
+   "id": "212:40",
+   "project_task_id": 212,
+   "project_tags_id": 40
+  },
+  {
+   "id": "300:43",
+   "project_task_id": 300,
+   "project_tags_id": 43
+  }
+ ],
+ "message": []
+}

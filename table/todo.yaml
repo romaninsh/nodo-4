@@ -126,6 +126,9 @@ invariants:
       - { type: action, name: restore_activity, when: 'session.uid != ()' }
       - { type: action, name: mark_activity_done, when: 'session.uid != ()' }
       - { type: action, name: create_todo_from_anywhere, when: 'session.uid != ()' }
+      # Chunk 06: delete_tag reads every task that carries the tag (project tasks refuse the
+      # delete); it writes no to-do.
+      - { type: action, name: delete_tag, when: 'session.uid != ()' }
 postgres:
   # Only what can change a card without touching project_task itself: a tag's name (tag_names).
   # Odoo writes the task (write_date) whenever it changes its assignees or tags, and so do our

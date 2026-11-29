@@ -18,7 +18,10 @@ body: |
     fail("Your Odoo account doesn't include the To-do app. Ask your administrator.");
   }
   let uid = parse_int(id);
-  let token = session.create(id, #{ uid: uid, name: person.login });
+  // Odoo keeps the language on the partner (res_users inherits it); English when unset (Q-T7).
+  let partner = table("partner").get(person.partner_id);
+  let lang = if partner == () || partner.lang == () || partner.lang == "" { "en_US" } else { partner.lang };
+  let token = session.create(id, #{ uid: uid, name: person.login, lang: lang });
 
   // ensure_my_columns for the verified person (this run is still signed out, so the
   // action can't be called; the datasource rule excepts sign_in for this one write).

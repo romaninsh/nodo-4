@@ -111,3 +111,19 @@
   windows for each of three entities, 3-8 ms each. No warning appears in `list_logs`.
 - **Workaround**: none needed for correctness: the queries are small (under 8 ms). Noted in
   NOTES.md as a budget miss caused by Vantage.
+
+## `nested_path` in scenario tests: the memory store keeps the column as its own field
+- **Wanted**: one insert that creates a tag as Odoo does, `{"en_US": "Office"}` in the `name`
+  jsonb, and is found by `where("label", "Office")` (`label: nested_path: name.en_US`) both on
+  Postgres and in `test_run`.
+- **Tried** (1.16.15 desktop and the `romaninsh/vantage-server:1.16.6` image, the same result):
+  `insert(#{ name: #{ en_US: w } })`, `insert(#{ label: w })`, and both keys together.
+- **Happened**: on Postgres each of the first two writes and reads correctly (a `label` patch
+  keeps the other languages). In the scenario tests' memory store `label` is a separate
+  field: an insert of `name` leaves `label` empty, an insert of `label` leaves `name` empty,
+  and a `label` patch doesn't touch `name`. Both keys in one insert work in memory but Postgres
+  refuses them: `a write gives a contained record both whole and by dotted keys`.
+- **Workaround**: `lib/tags.rhai:create` inserts `name`, then patches `label` with the same
+  English name (a no-op on Postgres). Tag lookups compare the `name` maps in Rhai rather than
+  query `label` / `name_local` (the per-reader `expr:` column `name_local` isn't computed in
+  memory, as no `expr:` column is).

@@ -1,14 +1,20 @@
-import { createContext, useContext, useRef, useState, type ReactNode } from "react";
-import { X } from "lucide-react";
+import { Fragment, createContext, useContext, useRef, useState, type ReactNode } from "react";
+import { Settings2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/Toast";
+import { TagColorPopover } from "@/components/tags/TagColorPopover";
+import { useTagsApi } from "@/components/tags/TagsContext";
 import { cn } from "@/lib/utils";
 import { initials, tagClass } from "@/lib/format";
 import { noColleague } from "@/lib/chatter";
+import { canChange, lockReason, pickerOrder, restoreColor, type NewTag, type TagOption } from "@/lib/tags";
 
 export type PersonOption = { id: string; name: string; login: string };
-export type TagOption = { id: string; label: string; color: number | null };
+export type { NewTag, TagOption };
 
-type Option = { key: string; label: ReactNode; pick: () => void };
+// `heading`: a small divider label shown before the option ("Other tags"); `separated`: a
+// line above it ("Manage my tags…").
+type Option = { key: string; label: ReactNode; pick: () => void; heading?: string; separated?: boolean };
 
 // A text box that offers matches under it; ↑ ↓ Enter pick, Esc closes the list (and only
 // the list), Backspace on an empty box removes the last chip.
@@ -82,20 +88,27 @@ function Typeahead({
       {list.length > 0 && (
         <ul role="listbox" className="absolute top-9 right-0 left-0 z-50 max-h-64 min-w-48 overflow-auto rounded-md border bg-popover p-1 shadow-md">
           {list.map((o, i) => (
-            <li
-              key={o.key}
-              role="option"
-              aria-selected={i === active}
-              onMouseDown={(e) => {
-                e.preventDefault();
-                o.pick();
-                box.current?.focus();
-              }}
-              onMouseEnter={() => setActive(i)}
-              className={cn("cursor-pointer rounded-sm px-2 py-2 text-sm", i === active && "bg-accent")}
-            >
-              {o.label}
-            </li>
+            <Fragment key={o.key}>
+              {o.heading && (
+                <li role="presentation" className="mt-1 border-t px-2 pt-1.5 pb-0.5 text-xs text-muted-foreground">
+                  {o.heading}
+                </li>
+              )}
+              <li
+                role="option"
+                aria-selected={i === active}
+                ref={i === active ? (el) => el?.scrollIntoView?.({ block: "nearest" }) : undefined}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  o.pick();
+                  box.current?.focus();
+                }}
+                onMouseEnter={() => setActive(i)}
+                className={cn("cursor-pointer rounded-sm px-2 py-2 text-sm", i === active && "bg-accent", o.separated && "mt-1 border-t")}
+              >
+                {o.label}
+              </li>
+            </Fragment>
           ))}
         </ul>
       )}
@@ -261,8 +274,67 @@ export function AssigneeField({
   );
 }
 
+// A chosen tag's chip: its name opens the colour popover for people who may change the tag
+// (saved at once with Undo, Q-T1/Q-T2); for others the tooltip says who may.
+export function TagChip({ tag, onRemove, big }: { tag: TagOption; onRemove?: () => void; big?: boolean }) {
+  const api = useTagsApi();
+  const toast = useToast();
+  const may = canChange(tag, api.me, api.isManager);
+  const name = may ? (
+    <TagColorPopover color={tag.color} label={`Colour of ${tag.label}`} restoreTo={restoreColor(tag.id)} onPick={(c) => void api.recolour(tag, c).then((e) => e && toast(e))}>
+      <button type="button" className={cn("rounded-full px-1 hover:underline", big && "min-h-11")} title="Change the colour" aria-label={`${tag.label}: change the colour`}>
+        {tag.label}
+      </button>
+    </TagColorPopover>
+  ) : (
+    <span title={lockReason(tag, api.me, api.isManager)}>{tag.label}</span>
+  );
+  return (
+    <Chip removeLabel={`Remove ${tag.label}`} className={cn("border-transparent pl-1.5", tagClass(tag.color))} onRemove={onRemove}>
+      {name}
+    </Chip>
+  );
+}
+
+// The Tags dropdown's options (picker-order.md, search-more.md): every matching tag in a
+// scrolling list, tags on my to-dos first, "Other tags" before the rest; Create "<text>" when
+// no tag has that name; then "Manage my tags…" (Q-T9).
+export function tagOptions(
+  tags: TagOption[],
+  text: string,
+  chosen: string[],
+  pendingNames: string[],
+  pick: (id: string) => void,
+  create: (name: string) => void,
+  manage?: () => void,
+): Option[] {
+  const { list, firstOther } = pickerOrder(tags, text, chosen);
+  const out: Option[] = list.map((x, i) => ({
+    key: x.id,
+    heading: i === firstOther ? "Other tags" : undefined,
+    label: <span className={cn("rounded-full px-2 py-0.5 text-xs", tagClass(x.color))}>{x.label}</span>,
+    pick: () => pick(x.id),
+  }));
+  const name = text.trim();
+  const lower = name.toLowerCase();
+  const exists = tags.some((x) => x.label.toLowerCase() === lower) || pendingNames.some((x) => x.toLowerCase() === lower);
+  if (name && !exists) out.push({ key: "~create", label: <span className="text-muted-foreground">Create "{name}"</span>, pick: () => create(name) });
+  if (manage)
+    out.push({
+      key: "~manage",
+      separated: true,
+      label: (
+        <span className="flex items-center gap-2 text-muted-foreground">
+          <Settings2 className="size-3.5" /> Manage my tags…
+        </span>
+      ),
+      pick: manage,
+    });
+  return out;
+}
+
 // Tags: colour chips; matches by name, then Create "<text>" (created when the to-do saves:
-// the chip says "new" until then, Q-F3).
+// the chip says "new" until then, Q-F3; its colour can be picked on the chip, Q-T4 B).
 export function TagField({
   ids,
   newTags,
@@ -273,26 +345,39 @@ export function TagField({
   defaultText,
 }: {
   ids: string[];
-  newTags: string[];
+  newTags: NewTag[];
   tags: TagOption[];
   invalid?: boolean;
-  onChange: (ids: string[], newTags: string[]) => void;
+  onChange: (ids: string[], newTags: NewTag[]) => void;
   phone: boolean;
   defaultText?: string;
 }) {
+  const api = useTagsApi();
   const [text, setText] = useState(defaultText ?? "");
   const byId = new Map(tags.map((t) => [t.id, t]));
   const chosen = ids.map((id) => byId.get(id) ?? { id, label: "…", color: 0 }).sort((a, b) => a.label.localeCompare(b.label));
   return (
     <FieldRow label="Tags" phone={phone}>
       {chosen.map((t) => (
-        <Chip key={t.id} removeLabel={`Remove ${t.label}`} className={cn("border-transparent pl-2.5", tagClass(t.color))} onRemove={() => onChange(ids.filter((x) => x !== t.id), newTags)}>
-          {t.label}
-        </Chip>
+        <TagChip key={t.id} tag={t} big={phone} onRemove={() => onChange(ids.filter((x) => x !== t.id), newTags)} />
       ))}
       {newTags.map((n) => (
-        <Chip key={`new-${n}`} removeLabel={`Remove ${n}`} className="border-dashed pl-2.5" onRemove={() => onChange(ids, newTags.filter((x) => x !== n))}>
-          {n} <i className="text-xs text-muted-foreground">new</i>
+        <Chip
+          key={`new-${n.name}`}
+          removeLabel={`Remove ${n.name}`}
+          className={cn("pl-1.5", n.color ? cn("border-transparent", tagClass(n.color)) : "border-dashed")}
+          onRemove={() => onChange(ids, newTags.filter((x) => x.name !== n.name))}
+        >
+          <TagColorPopover
+            color={n.color ?? null}
+            hide={false}
+            label={`Colour of the new tag ${n.name}`}
+            onPick={(c) => onChange(ids, newTags.map((x) => (x.name === n.name ? { ...x, color: c } : x)))}
+          >
+            <button type="button" className={cn("rounded-full px-1 hover:underline", phone && "min-h-11")} title="Pick its colour" aria-label={`${n.name} (new): pick its colour`}>
+              {n.name} <i className="text-xs text-muted-foreground">new</i>
+            </button>
+          </TagColorPopover>
         </Chip>
       ))}
       <Typeahead
@@ -304,31 +389,23 @@ export function TagField({
           if (newTags.length) onChange(ids, newTags.slice(0, -1));
           else if (chosen.length) onChange(ids.filter((x) => x !== chosen.at(-1)!.id), newTags);
         }}
-        options={(t) => {
-          const hits: Option[] = tags
-            .filter((x) => !ids.includes(x.id) && matches(t, x.label))
-            .slice(0, 8)
-            .map((x) => ({
-              key: x.id,
-              label: <span className={cn("rounded-full px-2 py-0.5 text-xs", tagClass(x.color))}>{x.label}</span>,
-              pick: () => {
-                onChange([...ids, x.id], newTags);
-                setText("");
-              },
-            }));
-          const name = t.trim();
-          const exists = tags.some((x) => x.label.toLowerCase() === name.toLowerCase()) || newTags.some((x) => x.toLowerCase() === name.toLowerCase());
-          if (name && !exists)
-            hits.push({
-              key: "~create",
-              label: <span className="text-muted-foreground">Create "{name}"</span>,
-              pick: () => {
-                onChange(ids, [...newTags, name]);
-                setText("");
-              },
-            });
-          return hits;
-        }}
+        options={(t) =>
+          tagOptions(
+            tags,
+            t,
+            ids,
+            newTags.map((n) => n.name),
+            (id) => {
+              onChange([...ids, id], newTags);
+              setText("");
+            },
+            (name) => {
+              onChange(ids, [...newTags, { name }]);
+              setText("");
+            },
+            api.openMyTags,
+          )
+        }
       />
       {invalid && <span className="w-full text-sm text-destructive">Check the tags</span>}
     </FieldRow>

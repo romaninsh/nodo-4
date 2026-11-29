@@ -76,16 +76,23 @@ entities:
   - name: tags
     observe: tag
     deny: { actions: [insert, update, delete] }
+    # Chunk 06: name_local is the name in the reader's language (Q-T7), label the English one;
+    # create_uid and on_project decide who sees the colour popover, on_my_todos the picker's
+    # order (Odoo's "tags on my to-dos first"), the counts My tags' rows. Recolour, rename and
+    # delete are row actions (each checks Odoo's rule itself).
     params:
-      columns: [label, color]
-      default_sort: label
+      columns: [name_local, label, color, create_uid, creator_name, on_project, on_my_todos, todo_count, my_todo_count, project_task_count]
+      filter: [create_uid, name_local]
+      default_sort: name_local
+      row_actions: [set_tag_color, rename_tag, delete_tag]
+    api: { sortable: [name_local, label, on_my_todos] }
     # Not `instant`: the page opens one collection per table (sorted), shared by every
     # component; `instant` added a second, unsorted pipeline for the same rows.
   - name: people
     observe: person
     deny: { actions: [insert, update, delete] }
     params:
-      columns: [login, partner_id, partner.name, active, share, is_regular]
+      columns: [login, partner_id, partner.name, active, share, is_regular, is_tag_manager]
       filter: [active, share, is_regular]
       default_sort: login
   # My inbox notifications on the chatter's messages ("Mark as Read").

@@ -7,4 +7,5 @@ columns:
   - { name: user_id, type: int, references: odoo_user }
   - { name: uid, type: int }
   - { name: name, type: string, flags: [title] }
+  - { name: lang, type: string, label: Language }
   - { name: expires_at, type: string }

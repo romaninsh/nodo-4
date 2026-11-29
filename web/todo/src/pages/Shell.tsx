@@ -21,6 +21,7 @@ import { fromQuery, toQuery, type Filters } from "@/lib/filters";
 import { useDb } from "../db";
 import { auth } from "../auth";
 import { Board } from "./Board";
+import { TagsProvider } from "@/components/tags/TagsProvider";
 import { TodoList } from "./TodoList";
 
 export type PageProps = {
@@ -110,6 +111,7 @@ const ShellCore = observer(({ uid, view, onSignedOut, panel }: { uid: number; vi
 
   return (
     <DuplicatedContext.Provider value={onDuplicated}>
+    <TagsProvider uid={uid}>
     <div className="flex h-dvh flex-col">
       <header className="flex flex-wrap items-center gap-2 border-b bg-card px-3 py-2">
         {/* "New", top left as in Odoo: the quick add in the first column (N / Alt+C). */}
@@ -182,6 +184,7 @@ const ShellCore = observer(({ uid, view, onSignedOut, panel }: { uid: number; vi
         </Suspense>
       )}
     </div>
+    </TagsProvider>
     </DuplicatedContext.Provider>
   );
 });

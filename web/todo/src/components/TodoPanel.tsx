@@ -32,6 +32,7 @@ import { deleteText, useConfirm } from "./Confirm";
 import { useToast } from "./Toast";
 import { useDb } from "../db";
 import { markSeen } from "@/lib/seen";
+import { useTagOptions } from "@/components/tags/useTagOptions";
 
 
 type Props = {
@@ -71,7 +72,7 @@ export const TodoPanel = observer(({ id, uid, order, onOpenId, onClose, focus: f
   const mine = useCollection(db.my_assignments.where({ task_id: Number(rid ?? 0), user_id: uid }));
   const stages = useCollection(db.stages.sort("sequence", "asc"));
   const people = useCollection(db.people.sort("login", "asc"));
-  const tags = useCollection(db.tags.sort("label", "asc"));
+  const tags = useTagOptions();
 
   const t = rid ? todo.value : undefined;
   const d = rid ? detail.value : undefined;
@@ -519,7 +520,7 @@ export const TodoPanel = observer(({ id, uid, order, onOpenId, onClose, focus: f
             save={save}
             stages={stages.items.map((s) => ({ id: s.id, label: s.label ?? "", fold: !!s.fold }))}
             people={peopleOpts.length ? peopleOpts : allPeople}
-            tags={tags.items.map((x) => ({ id: x.id, label: x.label ?? "", color: x.color }))}
+            tags={tags.options}
             meId={me}
             confirmingSelf={confirmingSelf}
             dirty={dirty}

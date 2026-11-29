@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>nodo-4 wireframe: My tags (chunk 06, Q-T6)</title>
+<!-- Plain wireframe: layout, labels, states. No styling work, no app code.
+     Spec: agents/chunks/06-tags/notes/my-tags.md, recolour.md, translated-names.md. -->
+<style>
+  body { font-family: sans-serif; font-size: 14px; margin: 0; background: #f4f4f4; }
+  h2 { margin: 24px 12px 4px; font-size: 16px; }
+  .anno { font-size: 12px; color: #555; font-style: italic; margin: 2px 12px 8px; max-width: 980px; }
+  .row-of { display: flex; gap: 24px; align-items: flex-start; margin: 0 12px; flex-wrap: wrap; }
+  .dlg { width: 620px; border: 2px solid #000; background: #fff; }
+  .dlg .hd { display: flex; align-items: center; padding: 8px 12px; border-bottom: 1px solid #000; font-weight: bold; }
+  .dlg .hd .x { margin-left: auto; font-weight: normal; }
+  .bar { display: flex; gap: 8px; align-items: center; padding: 8px 12px; border-bottom: 1px solid #ccc; }
+  .seg { border: 1px solid #000; display: inline-flex; }
+  .seg span { padding: 2px 10px; } .seg .on { background: #bbb; font-weight: bold; }
+  .search { border: 1px solid #666; padding: 3px 8px; color: #999; flex: 1; }
+  .tr { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid #ddd; min-height: 26px; }
+  .dot { width: 16px; height: 16px; border-radius: 50%; border: 1px solid #000; display: inline-block; flex: none; }
+  .dot.empty { background: #fff; border-style: dashed; }
+  .nm { flex: 1; }
+  .use { font-size: 12px; color: #444; width: 120px; }
+  .act { font-size: 12px; display: flex; gap: 6px; }
+  .btn { border: 1px solid #000; padding: 2px 10px; display: inline-block; background: #fff; font-size: 13px; }
+  .btn.primary { background: #bbb; font-weight: bold; }
+  .btn.danger { border-color: #900; color: #900; }
+  .btn.off { color: #aaa; border-color: #aaa; }
+  .lock { font-size: 12px; color: #666; }
+  .inp { border: 1px solid #000; padding: 3px 6px; flex: 1; background: #fffbe6; }
+  .err { color: #900; font-size: 12px; margin: -4px 12px 6px 38px; }
+  .sec { padding: 4px 12px; background: #eee; font-size: 12px; font-weight: bold; border-bottom: 1px solid #ccc; }
+  .foot { padding: 8px 12px; font-size: 12px; color: #555; }
+  .pop { width: 230px; border: 2px solid #000; background: #fff; padding: 8px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 28px); gap: 8px; margin-bottom: 8px; }
+  .confirm { width: 420px; border: 2px solid #000; background: #fff; }
+  .confirm .bd { padding: 12px; }
+  .confirm .ft { padding: 8px 12px; border-top: 1px solid #ccc; display: flex; gap: 8px; justify-content: flex-end; }
+  .phone { width: 390px; border: 2px solid #000; background: #fff; }
+  .phone .hd { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid #000; font-weight: bold; }
+  .phone .tr { min-height: 40px; }
+  .menu { border: 1px solid #000; background: #fff; width: 170px; font-size: 14px; }
+  .menu div { padding: 8px 10px; border-bottom: 1px solid #eee; }
+  .dd { width: 300px; border: 1px solid #000; background: #fff; }
+  .dd div { padding: 5px 10px; }
+  .dd .div { font-size: 11px; color: #666; border-top: 1px solid #ccc; padding-top: 4px; }
+  .dd .mg { border-top: 1px solid #000; color: #333; }
+  .empty { padding: 40px 24px; text-align: center; color: #444; }
+  .toast { border: 1px solid #000; background: #333; color: #fff; padding: 6px 12px; display: inline-block; font-size: 13px; }
+  /* Odoo palette stand-ins (colour index → swatch) */
+  .c1 { background: #f06050; } .c2 { background: #f4a460; } .c3 { background: #f7cd1f; }
+  .c4 { background: #6cc1ed; } .c5 { background: #814968; } .c6 { background: #eb7e7f; }
+  .c7 { background: #2c8397; } .c8 { background: #475577; } .c9 { background: #d6145f; }
+  .c10 { background: #30c381; } .c11 { background: #9365b8; }
+</style>
+</head>
+<body>
+
+<h2>1. Where it opens: the bottom of every Tags dropdown (proposed, Q-T9)</h2>
+<p class="anno">Form panel, Tags field, nothing typed. Tags on my to-dos first, a divider "Other tags", then the rest, all in a scrolling list (Q-T3, Q-T4 B). The last entry "Manage my tags…" opens My tags as a dialog over the form; the form and its unsaved changes stay. Proposed over a header avatar menu, which nodo-4 doesn't have (the header has only Sign out).</p>
+<div class="row-of">
+  <div class="dd">
+    <div><span class="dot c8"></span> AnalystNewTag</div>
+    <div><span class="dot c8"></span> Finance</div>
+    <div><span class="dot c1"></span> Home</div>
+    <div><span class="dot c4"></span> Meeting</div>
+    <div><span class="dot c2"></span> Priority</div>
+    <div class="div">Other tags</div>
+    <div><span class="dot c7"></span> Analyst2Tag</div>
+    <div><span class="dot c9"></span> Architecture</div>
+    <div style="color:#999">… scrolls through all 21 …</div>
+    <div class="mg">⚙ Manage my tags…</div>
+  </div>
+</div>
+
+<h2>2. My tags, computer: Marc Demo (not a project manager), "Mine"</h2>
+<p class="anno">Dialog, 620 px. Title "My tags". Toggle Mine / All tags (default Mine), search box (name in my language). One row per tag I created, A-Z: colour dot (click = colour popover, saved at once), name, "on N to-dos", Rename, Delete. Rows I may not change show a lock and the reason instead of buttons.</p>
+<div class="row-of">
+  <div class="dlg">
+    <div class="hd">My tags <span class="x">✕</span></div>
+    <div class="bar"><span class="seg"><span class="on">Mine</span><span>All tags</span></span> <span class="search">Search tags</span></div>
+    <div class="tr"><span class="dot c2"></span><span class="nm">Errands</span><span class="use">on 4 to-dos</span><span class="act"><span class="btn">Rename</span><span class="btn danger">Delete</span></span></div>
+    <div class="tr"><span class="dot c3"></span><span class="nm">Marc's list</span><span class="use">on 1 to-do</span><span class="act"><span class="btn">Rename</span><span class="btn danger">Delete</span></span></div>
+    <div class="tr"><span class="dot empty"></span><span class="nm">Marc's hidden tag <span class="lock">(hidden on cards)</span></span><span class="use">on 0 to-dos</span><span class="act"><span class="btn">Rename</span><span class="btn danger">Delete</span></span></div>
+    <div class="tr"><span class="dot c5"></span><span class="nm">Marc's old tag</span><span class="use">on 0 to-dos</span><span class="act"><span class="btn">Rename</span><span class="btn off" title="Used by 1 project task">Delete</span></span></div>
+    <div class="err" style="margin-top:4px">Used by 1 project task: delete it in Odoo's Project app.</div>
+    <div class="tr"><span class="dot c6"></span><span class="nm">Marc's project tag</span><span class="use">on 0 to-dos</span><span class="lock">🔒 Used by a project; only a project manager can change it</span></div>
+    <div class="foot">You can change tags you created that no project uses. Changes show on every to-do that has the tag.</div>
+  </div>
+</div>
+
+<h2>3. Rename in place (forms save explicitly)</h2>
+<p class="anno">Rename turns the name into a field with Save / Discard (Enter saves, Esc discards). Save is disabled until the name changes. Closing the dialog with an unsaved rename asks "Save / Discard / Keep editing". The name is saved in my language; other languages Odoo stores stay (Q-T7). Errors under the row.</p>
+<div class="row-of">
+  <div class="dlg">
+    <div class="tr"><span class="dot c3"></span><span class="inp">Errands for home|</span><span class="act"><span class="btn primary">Save</span><span class="btn">Discard</span></span></div>
+    <div class="tr"><span class="dot c3"></span><span class="inp">office</span><span class="act"><span class="btn primary">Save</span><span class="btn">Discard</span></span></div>
+    <div class="err">A tag named office already exists.</div>
+    <div class="tr"><span class="dot c3"></span><span class="inp"> </span><span class="act"><span class="btn off">Save</span><span class="btn">Discard</span></span></div>
+    <div class="err">Give the tag a name.</div>
+  </div>
+</div>
+
+<h2>4. Colour popover (the same as on a chip, recolour.md)</h2>
+<p class="anno">Click the colour dot of a row I may change. 11 colours with Odoo's names as tooltips (Red, Orange, Yellow, Cyan, Purple, Almond, Teal, Blue, Raspberry, Green, Violet), ✓ on the current one, and "Hide on cards". Saved at once (Q-T1), with a toast and Undo.</p>
+<div class="row-of">
+  <div class="pop">
+    <div class="grid">
+      <span class="dot c1"></span><span class="dot c2"></span><span class="dot c3">✓</span>
+      <span class="dot c4"></span><span class="dot c5"></span><span class="dot c6"></span>
+      <span class="dot c7"></span><span class="dot c8"></span><span class="dot c9"></span>
+      <span class="dot c10"></span><span class="dot c11"></span>
+    </div>
+    <label>☐ Hide on cards</label>
+  </div>
+  <div><span class="toast">Marc's list is now Teal · <u>Undo</u></span></div>
+</div>
+
+<h2>5. Delete: a plain confirmation with the to-do count</h2>
+<p class="anno">Counts every to-do with the tag (anyone's) and how many are other people's. The to-dos keep everything else. Shown only when the delete is allowed; a tag a project task uses has no Delete (section 2).</p>
+<div class="row-of">
+  <div class="confirm">
+    <div class="bd"><b>Delete the tag "Errands"?</b><br><br>It is on 4 to-dos, 2 of them other people's. They keep everything else; only the tag goes. This can't be undone.</div>
+    <div class="ft"><span class="btn">Cancel</span><span class="btn danger">Delete</span></div>
+  </div>
+  <div class="confirm">
+    <div class="bd"><b>Delete the tag "Marc's hidden tag"?</b><br><br>No to-do uses it. This can't be undone.</div>
+    <div class="ft"><span class="btn">Cancel</span><span class="btn danger">Delete</span></div>
+  </div>
+</div>
+
+<h2>6. "All tags": read-only rows for tags I may not change (Marc)</h2>
+<p class="anno">Everyone can switch to All tags to see every tag. Mine are editable as in section 2; others show who created them. Search works on both.</p>
+<div class="row-of">
+  <div class="dlg">
+    <div class="hd">My tags <span class="x">✕</span></div>
+    <div class="bar"><span class="seg"><span>Mine</span><span class="on">All tags</span></span> <span class="search">Search tags</span></div>
+    <div class="tr"><span class="dot c7"></span><span class="nm">Analyst2Tag</span><span class="use">on 0 to-dos</span><span class="lock">🔒 Created by Mitchell Admin</span></div>
+    <div class="tr"><span class="dot c9"></span><span class="nm">Architecture</span><span class="use">on 0 to-dos</span><span class="lock">🔒 Used by a project</span></div>
+    <div class="tr"><span class="dot c8"></span><span class="nm">Bug</span><span class="use">on 0 to-dos</span><span class="lock">🔒 Created by OdooBot</span></div>
+    <div class="tr"><span class="dot c2"></span><span class="nm">Errands</span><span class="use">on 4 to-dos</span><span class="act"><span class="btn">Rename</span><span class="btn danger">Delete</span></span></div>
+    <div class="tr"><span class="dot c4"></span><span class="nm">Office</span><span class="use">on 10 to-dos</span><span class="lock">🔒 Created by OdooBot</span></div>
+    <div class="foot" style="color:#999">… A-Z, all 21 …</div>
+  </div>
+</div>
+
+<h2>7. Mitchell Admin (project manager), "All tags"</h2>
+<p class="anno">A project manager may change any tag (Odoo's tags_manager_rule): no locks, except that nodo-4 never deletes a tag project tasks use.</p>
+<div class="row-of">
+  <div class="dlg">
+    <div class="bar"><span class="seg"><span>Mine</span><span class="on">All tags</span></span> <span class="search">Search tags</span></div>
+    <div class="tr"><span class="dot c9"></span><span class="nm">Architecture</span><span class="use">on 0 to-dos</span><span class="act"><span class="btn">Rename</span><span class="btn danger">Delete</span></span></div>
+    <div class="tr"><span class="dot c8"></span><span class="nm">Bug</span><span class="use">on 0 to-dos</span><span class="act"><span class="btn">Rename</span><span class="btn off">Delete</span></span></div>
+    <div class="err" style="margin-top:4px">Used by 1 project task: delete it in Odoo's Project app.</div>
+    <div class="tr"><span class="dot c4"></span><span class="nm">Office</span><span class="use">on 10 to-dos</span><span class="act"><span class="btn">Rename</span><span class="btn danger">Delete</span></span></div>
+  </div>
+</div>
+<p class="anno">Architecture is on a project but on no project task, so a manager may delete it; it then leaves that project's Tags field too (cascade). Open point for the coordinator: also refuse deleting a tag a project lists? (the spec allows it for managers, as Odoo.)</p>
+
+<h2>8. Empty state (Mine, no tags yet)</h2>
+<div class="row-of">
+  <div class="dlg">
+    <div class="hd">My tags <span class="x">✕</span></div>
+    <div class="bar"><span class="seg"><span class="on">Mine</span><span>All tags</span></span> <span class="search">Search tags</span></div>
+    <div class="empty"><b>You haven't created any tags yet.</b><br><br>Type a new name in a to-do's Tags field, or #name in the quick add, to create one.</div>
+  </div>
+  <div class="dlg">
+    <div class="bar"><span class="seg"><span class="on">Mine</span><span>All tags</span></span> <span class="search">zzz</span></div>
+    <div class="empty">No tag matches "zzz".</div>
+  </div>
+</div>
+
+<h2>9. Phone (390 px): full screen, actions under ⋮</h2>
+<p class="anno">Opens full screen from the same "Manage my tags…" entry. Rows 40 px high. ⋮ opens Rename, Colour, Delete (only what I may do). Rename replaces the row by a full-width field with Save / Discard. Locked rows show the reason under the name.</p>
+<div class="row-of">
+  <div class="phone">
+    <div class="hd">← My tags</div>
+    <div class="bar"><span class="seg"><span class="on">Mine</span><span>All</span></span> <span class="search">Search</span></div>
+    <div class="tr"><span class="dot c2"></span><span class="nm">Errands<br><span class="lock">on 4 to-dos</span></span><span>⋮</span></div>
+    <div class="tr"><span class="dot c3"></span><span class="nm">Marc's list<br><span class="lock">on 1 to-do</span></span><span>⋮</span></div>
+    <div class="tr"><span class="dot c6"></span><span class="nm">Marc's project tag<br><span class="lock">🔒 Used by a project</span></span></div>
+  </div>
+  <div class="menu">
+    <div>Rename</div>
+    <div>Colour</div>
+    <div style="color:#900">Delete</div>
+  </div>
+  <div class="phone">
+    <div class="hd">← My tags</div>
+    <div class="tr" style="flex-direction:column; align-items:stretch"><span class="inp">Errands for home</span>
+      <span style="display:flex; gap:8px; margin-top:8px"><span class="btn primary" style="flex:1; text-align:center">Save</span><span class="btn" style="flex:1; text-align:center">Discard</span></span></div>
+    <div class="tr"><span class="dot c3"></span><span class="nm">Marc's list<br><span class="lock">on 1 to-do</span></span><span>⋮</span></div>
+  </div>
+</div>
+
+</body>
+</html>

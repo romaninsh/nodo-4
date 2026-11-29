@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# My tags (ours, Q-T6): rename a tag in place, Save. Odoo's rule (project managers any tag;
+# others only tags they created that no project lists). Sets the writer's language key of the
+# translated name (en_US too when missing), keeps every other language (Q-T7). Refuses an empty
+# name and a name another tag already has in the writer's language, ignoring case. Writes the
+# tag row only: no to-do, no project task, no message.
+# Spec: agents/chunks/06-tags/notes/my-tags.md, translated-names.md.
+kind: script
+label: Rename
+table: tag
+params:
+  label: { type: string }
+body: |
+  import "tags" as tg;
+  let me = session.uid;
+  if me == () { fail("Sign in first"); }
+  let label = if args.label == () { "" } else { `${args.label}` };
+  label.trim();
+  if label == "" { fail("Give the tag a name"); }
+  let person = table("person").get(me);
+  let no = tg::refusal(row, me, person != () && person.is_tag_manager == true);
+  if no != () { fail(no); }
+  let id = parse_int(`${row.id}`);
+  if tg::find(table("tag").list(), label, session.lang, id) != () { fail(`A tag named ${label} already exists`); }
+  let names = tg::renamed(table("tag").get(id).name, label, session.lang);
+  table("tag").patch(id, #{ name: names });
+  #{ id: id, name: names }

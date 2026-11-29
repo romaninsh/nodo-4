@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The colour popover on a tag chip (form, list row in edit): saved at once, not with the form
+# (Q-T1); the web's Undo calls it again with the old colour. Colour 0 is "Hide on cards" (Q-T5).
+# Who may (Odoo's tags_own_write_rule / tags_manager_rule, Q-T2): project managers any tag;
+# everyone else only tags they created that no project uses. Writes the tag row only: no to-do,
+# no project task, no message; `name` is untouched, so every language stays.
+# Spec: agents/chunks/06-tags/notes/recolour.md.
+kind: script
+label: Set colour
+table: tag
+params:
+  color: { type: int }
+body: |
+  import "tags" as tg;
+  let me = session.uid;
+  if me == () { fail("Sign in first"); }
+  let color = args.color;
+  if color < 0 || color > 11 { fail("Pick one of the 12 colours"); }
+  let person = table("person").get(me);
+  let no = tg::refusal(row, me, person != () && person.is_tag_manager == true);
+  if no == "You can only change tags you created" { no = "You can only change the colour of tags you created"; }
+  if no != () { fail(no); }
+  let id = parse_int(`${row.id}`);
+  table("tag").patch(id, #{ color: color });
+  #{ id: id, color: color }

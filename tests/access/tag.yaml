@@ -1,0 +1,62 @@
+# Tags (chunk 06): everyone signed in reads every tag (Odoo's tags_user_rule); nobody writes one
+# directly. Recolour, rename and delete are row actions that check Odoo's tags_own_write_rule /
+# tags_manager_rule in their bodies (tests/scenarios/tags.yaml). 11 Office (OdooBot's), 18
+# AnalystNewTag (Mitchell's), 5 Internal (on a project).
+app: todo
+table: tag
+cases:
+  - name: Marc reads a tag he didn't create
+    as: users.demo
+    record: { id: 11 }
+    read: { visible: true }
+
+  - name: Mitchell reads a project's tag
+    as: users.admin
+    record: { id: 5 }
+    read: { visible: true }
+
+  - name: Nobody recolours a tag directly, even their own
+    as: users.admin
+    record: { id: 18 }
+    patch: { color: 3 }
+    expect: refused
+
+  - name: Nobody renames a tag directly
+    as: users.demo
+    record: { id: 11 }
+    patch: { label: "Desk" }
+    expect: refused
+
+  - name: Nobody deletes a tag directly
+    as: users.admin
+    record: { id: 18 }
+    delete: true
+    expect: refused
+
+  - name: Nobody creates a tag directly
+    as: users.demo
+    insert: { label: "Access test tag", color: 2 }
+    expect: refused
+
+  - name: Mitchell is offered the colour popover on his tag
+    as: users.admin
+    record: { id: 18 }
+    action: set_tag_color
+    expect: offered
+
+  - name: Marc is offered rename on a tag (the body checks the rule)
+    as: users.demo
+    record: { id: 11 }
+    action: rename_tag
+    expect: offered
+
+  - name: Mitchell is offered delete on a tag (the body checks the rule and project tasks)
+    as: users.admin
+    record: { id: 18 }
+    action: delete_tag
+    expect: offered
+
+  # Live data: Marc has created no tag yet, so his "Mine" list in My tags is empty.
+  - name: Marc's My tags (Mine) is empty
+    as: users.demo
+    list: { where: { create_uid: 5 }, count: 0 }
