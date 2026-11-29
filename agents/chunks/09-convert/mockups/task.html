@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>nodo-4 chunk 09: the first task screen (wireframe, not approved)</title>
+<!-- Wireframe for agents/chunks/09-convert/notes/task-screen.md. Left: a sketch of Odoo's task
+     224 (shots/07-after-convert.png). Right: ours, as recommended in Q-V7 A (read and discuss:
+     fields read-only, the chatter working). -->
+<style>
+  body { font-family: sans-serif; font-size: 14px; margin: 0; background: #f4f4f4; }
+  h2 { margin: 28px 12px 4px; font-size: 16px; }
+  .anno { font-size: 12px; color: #555; font-style: italic; margin: 2px 12px 8px; max-width: 1300px; }
+  .row-of { display: flex; gap: 24px; align-items: flex-start; margin: 0 12px; flex-wrap: wrap; }
+  .page { width: 620px; border: 2px solid #000; background: #fff; }
+  .page.odoo { border-color: #777; }
+  .top { display: flex; gap: 8px; align-items: center; padding: 6px 12px; border-bottom: 1px solid #000; font-size: 12px; }
+  .top .sp { margin-left: auto; }
+  .stages { display: flex; justify-content: flex-end; padding: 6px 12px; gap: 0; font-size: 12px; }
+  .stages span { border: 1px solid #666; padding: 2px 10px; margin-left: -1px; }
+  .stages .cur { background: #ccc; font-weight: bold; }
+  .title { display: flex; align-items: center; padding: 6px 12px; font-size: 20px; }
+  .title .sp { margin-left: auto; font-size: 14px; }
+  .badge { border: 1px solid #000; border-radius: 10px; padding: 1px 8px; font-size: 12px; margin-left: 6px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 24px; padding: 6px 12px; }
+  .f { display: grid; grid-template-columns: 110px 1fr; font-size: 13px; padding: 3px 0; }
+  .f .l { color: #444; }
+  .f .ph { color: #aaa; }
+  .chip { display: inline-block; border: 1px solid #666; border-radius: 10px; padding: 0 8px; margin: 0 4px 2px 0; font-size: 12px; }
+  .av { display: inline-block; width: 16px; height: 16px; border-radius: 50%; background: #999; vertical-align: middle; margin-right: 3px; }
+  .tabs { display: flex; gap: 0; padding: 0 12px; margin-top: 8px; font-size: 13px; }
+  .tabs span { border: 1px solid #999; border-bottom: none; padding: 4px 10px; color: #555; }
+  .tabs .on { color: #000; font-weight: bold; }
+  .desc { border-top: 1px solid #999; margin: 0 12px; padding: 10px 0; min-height: 50px; color: #aaa; font-size: 13px; }
+  .note { background: #f3f3f3; border: 1px dashed #888; margin: 6px 12px; padding: 6px 8px; font-size: 12px; color: #444; }
+  .chat { border-top: 1px solid #000; padding: 8px 12px; font-size: 13px; }
+  .btn { border: 1px solid #000; padding: 2px 10px; display: inline-block; background: #fff; font-size: 12px; }
+  .btn.primary { background: #bbb; font-weight: bold; }
+  .msg { border-top: 1px solid #ddd; padding: 6px 0; }
+  .msg .who { font-weight: bold; font-size: 12px; }
+  .msg .meta { color: #777; font-size: 11px; }
+  .env { color: #900; }
+  .env.ok { color: #070; }
+  .sub { color: #777; font-size: 11px; font-style: italic; }
+  table.cmp { border-collapse: collapse; margin: 8px 12px; font-size: 12px; background: #fff; }
+  table.cmp td, table.cmp th { border: 1px solid #999; padding: 3px 8px; text-align: left; vertical-align: top; }
+</style>
+</head>
+<body>
+
+<h2>1. Odoo's task 224 (left) and nodo-4's task screen (right), right after converting</h2>
+<p class="anno">Same record, Mitchell Admin. Ours shows the fields a To-do user meets on a converted task, read-only
+(Q-V7 A, recommended), and the chunk 03 chatter, which works: Send message, Log note, follow. Hidden until the
+Project area: Milestone, Sales Order Item creation (+), Allocated Time, recurrence, properties, Timesheets,
+Sub-tasks, Blocked By, the ⋮ actions and the record pager.</p>
+<div class="row-of">
+
+  <div class="page odoo">
+    <div class="top">New &nbsp; … / Analyst9: convert to Office Design ⋮<span class="sp">1 / 1 ‹ ›</span></div>
+    <div class="stages"><span class="cur">New 1m</span><span>In Progress</span><span>Done</span><span>…</span></div>
+    <div class="title">Analyst9: convert to Office Design<span class="sp">☆☆☆ <span class="badge">In Progress</span></span></div>
+    <div class="grid">
+      <div>
+        <div class="f"><span class="l">Project</span><span>Office Design</span></div>
+        <div class="f"><span class="l">Milestone</span><span class="ph">e.g. Product Launch</span></div>
+        <div class="f"><span class="l">Assignees</span><span><span class="av"></span>Marc Demo <span class="av"></span>Mitchell Admin</span></div>
+      </div>
+      <div>
+        <div class="f"><span class="l">Tags</span><span><span class="chip">Design ×</span><span class="chip">Home ×</span></span></div>
+        <div class="f"><span class="l">Customer</span><span>Joel Willis</span></div>
+        <div class="f"><span class="l">Sales Order Item</span><span class="ph">Non-billable &nbsp; +</span></div>
+        <div class="f"><span class="l">Deadline</span><span class="ph">— &nbsp;↻</span></div>
+        <div class="f"><span class="l">Allocated Time</span><span>0h &nbsp; (0%)</span></div>
+      </div>
+    </div>
+    <div class="tabs"><span class="on">Description</span><span>Timesheets</span><span>Sub-tasks</span><span>Blocked By</span></div>
+    <div class="desc">Add details about this task…</div>
+    <div class="chat">
+      <span class="btn primary">Send message</span> <span class="btn">Log note</span> <span class="btn">Activity</span>
+      <span style="float:right">🔍 📎 👤3</span>
+      <div class="msg"><div class="who">Mitchell Admin <span class="env">✉✕</span> <span class="meta">4:14 AM</span></div>
+        <div class="sub">Subject: Reception of Analyst9: convert to Office Design</div>Dear Joel Willis, Thank you for contacting us…</div>
+      <div class="msg"><div class="who">Mitchell Admin <span class="meta">4:14 AM</span></div>
+        Office Design (Project) · New (Stage) · Joel Willis (Customer)</div>
+      <div class="msg"><div class="who">Mitchell Admin <span class="meta">4:13 AM</span></div>Dear Marc Demo, You have been assigned to …</div>
+      <div class="msg"><div class="who">Mitchell Admin <span class="meta">4:13 AM</span></div>This new task is not part of any project.</div>
+    </div>
+  </div>
+
+  <div class="page">
+    <div class="top">← To-dos &nbsp;/&nbsp; <b>Analyst9: convert to Office Design</b><span class="sp"></span></div>
+    <div class="note">A project task. Read it and discuss it here; editing it comes with nodo-4's Project area.</div>
+    <div class="stages"><span class="cur">New · 1 min</span><span>In Progress</span><span>Done</span><span>…</span></div>
+    <div class="title">Analyst9: convert to Office Design<span class="sp">☆☆☆ <span class="badge">In Progress</span></span></div>
+    <div class="grid">
+      <div>
+        <div class="f"><span class="l">Project</span><span>Office Design</span></div>
+        <div class="f"><span class="l">Assignees</span><span><span class="av"></span>Marc Demo <span class="av"></span>Mitchell Admin</span></div>
+        <div class="f"><span class="l">Deadline</span><span class="ph">None</span></div>
+      </div>
+      <div>
+        <div class="f"><span class="l">Tags</span><span><span class="chip">Design</span><span class="chip">Home</span></span></div>
+        <div class="f"><span class="l">Customer</span><span>Joel Willis</span></div>
+        <div class="f"><span class="l">Sales Order Item</span><span class="ph">None</span></div>
+      </div>
+    </div>
+    <div class="tabs"><span class="on">Description</span></div>
+    <div class="desc">No description.</div>
+    <div class="chat">
+      <span class="btn primary">Send message</span> <span class="btn">Log note</span>
+      <span style="float:right">Following ✓ &nbsp; 👤3</span>
+      <div class="msg"><div class="who">Mitchell Admin <span class="env ok">✉✓ sent</span> <span class="meta">4:14 AM</span></div>
+        <div class="sub">Reception of Analyst9: convert to Office Design · to Joel Willis</div>Dear Joel Willis, Thank you for contacting us…</div>
+      <div class="msg"><div class="who">Mitchell Admin <span class="meta">4:14 AM</span></div>
+        Project: → Office Design · Stage: → New · Customer: → Joel Willis</div>
+      <div class="msg"><div class="who">Mitchell Admin <span class="meta">4:13 AM</span></div>Marc Demo was assigned</div>
+      <div class="msg"><div class="who">Mitchell Admin <span class="meta">4:13 AM</span></div>Task created</div>
+    </div>
+  </div>
+</div>
+
+<h2>2. What each shows</h2>
+<table class="cmp">
+  <tr><th>part</th><th>Odoo</th><th>nodo-4 (Q-V7 A)</th></tr>
+  <tr><td>stage bar</td><td>the project's stages, click to move</td><td>same stages, the current one with its time; not clickable</td></tr>
+  <tr><td>title, stars, state</td><td>editable (autosave)</td><td>shown</td></tr>
+  <tr><td>Project, Assignees, Tags, Customer, Deadline</td><td>editable</td><td>shown</td></tr>
+  <tr><td>Sales Order Item</td><td>editable, "+" creates one</td><td>shown ("S00035 - Senior Architect … (Acme Corporation)" on 225)</td></tr>
+  <tr><td>Milestone, Allocated Time, recurrence, properties</td><td>yes</td><td>not yet (Project area)</td></tr>
+  <tr><td>Description</td><td>editor</td><td>read-only view</td></tr>
+  <tr><td>Timesheets, Sub-tasks, Blocked By</td><td>tabs</td><td>not yet</td></tr>
+  <tr><td>chatter</td><td>messages, notes, activities, followers, files</td><td>ours (chunk 03): messages, notes, followers; activities shown; the email's envelope green/red with the reason</td></tr>
+  <tr><td>who can open it</td><td colspan="2">the same people: managers all tasks; others when they can see the project, follow the task or are assigned; plain employees read only</td></tr>
+</table>
+
+<h2>3. A task you may not open, and a to-do's old link</h2>
+<p class="anno">/todo/224 after the conversion redirects here with "This to-do was converted into a task in Office Design."
+above the header. /task/:id of a task you can't see: "This task isn't available to you." with "Back to the board".</p>
+
+</body>
+</html>

@@ -1,4 +1,4 @@
-# nodo-4: rebuild of Odoo To-do
+# nodo-4: rebuild of Odoo (To-do first, then Project, CRM and the rest)
 
 ## Resume point
 - Chunk 01 board: DONE 2026-11-28. Git repo initialised on `main` (local, nothing pushed) with
@@ -14,9 +14,11 @@
   approved; 1 review round + verified fixes; double window query is Vantage's, in FEEDBACK.md).
 - Chunk 05 sharing: DONE 2026-11-28 (123 scenarios, 122 access cases; followers read-only +
   chatter; list assignee editing; "New · shared by"; colleagues only).
-- Chunk 06 tags: built, PR #4 open (branch part-06-tags), checks green; UX review not run.
-- Chunk 07 my columns: built, PR #5 open (branch part-07-columns, base part-06-tags), UX review not run.
-- Current chunk: 08 calendar, branch part-08-calendar (from part-07-columns: #4, #5 not merged).
+- Chunk 06 tags: merged (PR #4). Chunk 07 my columns: merged (PR #5). UX reviews not run.
+- Chunk 08 calendar: PR #6 open (branch part-08-calendar, base main), checks green.
+- Current chunk: 09 convert, branch part-09-convert (from part-08-calendar: #6 not merged).
+  Q-V1..V5 answered 2026-11-29 (see Decisions: scope is now all of Odoo; email via HTTP API).
+- Next areas after To-do: Project, then CRM (Decisions, "Scope: all of Odoo").
 - Known tool glitch (2026-11-29): `run_data_script` answers "no project is open yet" since 03:04
   while ui_tree and test_run work; read the DB with psql instead.
 
@@ -205,8 +207,37 @@ Records added or changed in the Odoo demo while studying features (and by our pr
   edited with OK (title, High, done: 5292), week-dragged to Dec 9 10:45, then deleted from the
   edit form: task, messages and follower gone ✓
 - side rows: mail_message 5015-5025, mail_followers 556-560, mail_notification 268-271, mail_mail 259-262 (failed sends, no SMTP)
+- chunk 09 analyst (2026-11-29 04:13-04:18), through Odoo's UI as Mitchell, left as project tasks for
+  the user to look at while answering Q-V1..V5: 224 "Analyst9: convert to Office Design" (rel 225-226,
+  tag rel 224/9, followers 686-688, messages 5294-5297, notifications 326-327, mail_mail 292-293);
+  225 "Analyst9: convert done to Internal" → AGR - S00035 (sale_line 71, order 35; rel 227, followers
+  689-691, messages 5298-5301, notification 328, mail_mail 294); 226 "Analyst9: convert to R&D, no
+  customer" (rel 228-229, followers 692-693, messages 5302-5305, notification 329, mail_mail 295)
 
 ## Decisions
+- **Scope: all of Odoo (the user, 2026-11-29, on chunk 09 Q-V1).** nodo-4 is no longer only the
+  To-do app: the goal is to migrate all of Odoo into Vantage, one app at a time. The rule
+  "nodo-4 never writes project tasks" is retired, not given an exception. nodo-4 may read and
+  write project tasks, projects and other apps' data, as long as **every write matches what Odoo
+  itself writes** (same rows, stamps, followers, chatter, side effects) and is covered by
+  scenario and access tests. Order: finish To-do (09 convert, 10 colour), then **Project**
+  (projects, tasks, stages, the task form), then CRM, then a **Customer portal** (customers sign in
+  with their Odoo portal login and see only their own tasks; Q-V8), then the rest. To-do's privacy stays: a
+  person sees only their own to-dos.
+- **Email (the user, 2026-11-29, Q-V2):** nodo-4 sends email itself, through an HTTP email API,
+  never SMTP or Odoo's mail queue. Dev and demo: a mail catcher with an HTTP API (Mailpit in a
+  container); the provider is swappable so production can use a third-party email API; any API
+  key goes in through the secure card (request_from_user), never in files. Write the same
+  chatter message and mail rows Odoo writes, then send from an audited action. A failed send
+  never undoes the action: it is logged and shown. Every later email uses this same path; the
+  earlier "no email / inbox only" decisions stay until revisited one at a time.
+- **Billing (Q-V3):** a conversion links the sales order line by Odoo's own rule (as computed for
+  task 225), billable projects offered too; empty when the rule finds none. Logic in lib/ for
+  reuse by Project and Sales. Scenarios for a billable and a non-billable project; check in Odoo.
+- **After creating something, always navigate to the newly created entity** (the user, Q-V5).
+  For a conversion that is the new task, so part 09 brings the first task screen.
+- Conversion (Q-V1): one atomic action writing exactly what Odoo's conversion wrote for task 224.
+  Q-V4 not asked yet: only existing projects for now (creating projects belongs to the Project area).
 - 2026-11-29, the user (chunk 07 Q-C2): one narrow exception to "never write project tasks":
   `delete_column` may move **my own** `project_task_user_rel.stage_id` rows of my Project tasks
   out of the deleted column, as Odoo does. Never the project_task row, never anyone else's rows.
@@ -241,9 +272,11 @@ Records added or changed in the Odoo demo while studying features (and by our pr
 - Binding for every chunk (2026-11-28): any action that changes a to-do's tags or assignees
   also writes the to-do row (`write_uid`, `write_date`), as Odoo does. `todo` listens only to
   `project_task` and `project_tags` for live updates, so a change that skips the row won't show live.
-- Binding for every chunk (2026-11-28): nodo-4 never writes Odoo project tasks. Hooks on todo,
-  todo_user and todo_tag refuse it, and tests/scenarios/project_tasks.yaml proves it. Every new
-  action that reads "the column" or "the cards" filters to to-dos (`project_id IS NULL`).
+- RETIRED 2026-11-29 (see "Scope: all of Odoo" below): "nodo-4 never writes Odoo project tasks".
+  The To-do actions still touch to-dos only: hooks on todo, todo_user and todo_tag refuse a
+  to-do action on a project task, tests/scenarios/project_tasks.yaml proves it, and every action
+  that reads "the column" or "the cards" filters to to-dos (`project_id IS NULL`). Project tasks
+  are written by Project actions (and the conversion), never by To-do's.
 - Standing rule (2026-11-28, the user): **anything to do with files is postponed for now**:
   adding (upload), opening, downloading, previews, zip, Document uploads on activities, and
   cover images from attachments. Those features are `postponed` with this reason (chunks 03,
