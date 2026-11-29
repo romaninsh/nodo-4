@@ -175,6 +175,11 @@
 - **Happened**: datasource rule scripts can't `import` from `lib/` (`Module not found`), and a rule
   can't refer to another table's rule, so the SQL (company, manager group, project privacy, team,
   assignee, follower) is copied into each table's `with_condition`. Chunk 09 copied it into two
-  tables; the next PR copies it into seven more.
+  tables, its follow-up into ten more (chatter_message, message, message_partner,
+  message_attachment, follower, follower_subtype, notification, reaction, bookmark, attachment):
+  twelve copies of a ~1.4 kB SQL string, each needing 7-8 `session.uid` parameters in order.
 - **Workaround**: copy, with one comment pointing at `table/task.yaml`; `lib/task_access.rhai`
-  says the same in Rhai for the action bodies (scenario tests can't run the SQL).
+  says the same in Rhai for the action bodies (scenario tests can't run the SQL). The chatter
+  tables' copy was written by a script from one string, so they are identical; a change to
+  Odoo's rule means editing all twelve. Wanted: a named condition fragment in the datasource
+  (or `import` in rule scripts), used by each table.

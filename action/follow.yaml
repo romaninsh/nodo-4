@@ -4,18 +4,22 @@
 # atomic: the follower and its subtype rows land together.
 kind: script
 label: Follow
-table: todo
+# Chunk 09: on `todo_detail`, the record to-dos and project tasks share. A to-do: its
+# assignees (chunk 03); a project task: anyone who can read it (Odoo's message_subscribe of
+# oneself needs read access only).
+table: todo_detail
 atomic: true
 body: |
   import "odoo_mail" as m;
+  import "task_access" as acc;
   let me = session.uid;
   if me == () { fail("Sign in first"); }
   let tid = parse_int(`${row.id}`);
-  if table("todo_user").where("task_id", tid).where("user_id", me).count() == 0 { fail("You are not on this to-do"); }
-  let t = table("todo").get(tid);
-  if t == () { fail("You are not on this to-do"); }
-  if t.project_id != () || t.parent_id != () { fail("Only to-dos can be changed here, not project tasks"); }
   let author = table("person").get(me);
+  let t = table("todo_detail").get(tid);
+  let on_it = table("todo_user").where("task_id", tid).where("user_id", me).count() > 0;
+  let following = author != () && table("follower").where("res_model", "project.task").where("res_id", tid).where("partner_id", author.partner_id).count() > 0;
+  if !acc::chatter_may(t, author, on_it, following, "read") { fail(acc::chatter_refusal(t, author, on_it, following)); }
   let have = table("follower").where("res_model", "project.task").where("res_id", tid).where("partner_id", author.partner_id).first();
   if have != () { return #{ id: have.id, followed: false }; }
   let fid = table("follower").insert(m::follower_row(tid, author.partner_id));

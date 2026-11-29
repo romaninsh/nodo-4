@@ -1,0 +1,201 @@
+# Chunk 09 follow-up: the chatter's follower and message actions on PROJECT TASKS, for anyone
+# Odoo's task rules let read the task, as Odoo's mail decides (lib/task_access.rhai):
+# following or unfollowing oneself, one's own notification preferences, pinning and editing or
+# deleting one's own message need read access; adding, removing or changing other followers
+# needs write access (a Project user or manager). A to-do keeps its own rule: its assignees.
+# Also save_task's assignee filter (the task's company) and templates (never readable).
+# Spec: agents/chunks/09-convert/notes/task-screen.md, "Chatter on project tasks".
+#
+# Fixture `task_chatter` (from the demo's reference conversions, read with psql 2026-11-29):
+# 227 Office Design (portal; Mitchell assigned; followers 694 Mitchell, 697 Marc, 698 Joel, plus
+# 702 Monica added for her case; messages 5307, 5310, 5319 and Marc's note 5400, added), 229
+# Research & Development (team: Mitchell; Mitchell and Marc assigned), 60 an R&D task Marc
+# isn't on (message 5401), 47 a project template, 501 a task of My US Company (company 2,
+# made up for the company check), 240 Mitchell's own to-do (message 5402). Rows are under
+# both `todo_detail` and `task`, and `todo_user` and `task_user` (FEEDBACK.md: scenario
+# tables are keyed separately).
+fixtures: task_chatter
+vars:
+  office:      { record: todo_detail, id: 227 }
+  office_task: { record: task, id: 227 }
+  rnd_other:   { record: todo_detail, id: 60 }
+  template:    { record: todo_detail, id: 47 }
+  template_task: { record: task, id: 47 }
+  us_task:     { record: task, id: 501 }
+  my_todo:     { record: todo_detail, id: 240 }
+  marcs_note:  { record: message, id: 5400 }
+  mitchells_note: { record: message, id: 5319 }
+  office_followers: { vista: follower, where: { res_model: "project.task", res_id: 227 } }
+  office_messages:  { vista: message, where: { model: "project.task", res_id: 227 } }
+
+scenarios:
+
+  # Marc follows 227 but isn't assigned: a Project user, so Odoo lets him write it.
+  marc-on-a-task-he-follows:
+    session: { app: todo, uid: 5, name: "Marc Demo" }
+    clock: 2026-11-29T11:00:00Z
+    steps:
+      - step: Marc unfollows Office Design's task
+        do: { record: $office, action: unfollow }
+        assert:
+          - 'office_followers.where("partner_id", 6).count() == 0'
+          - 'table("follower_subtype").where("mail_followers_id", 697).count() == 0'
+      - step: Marc follows it again
+        do: { record: $office, action: follow }
+        assert:
+          - 'office_followers.where("partner_id", 6).count() == 1'
+          # Odoo's default subtypes for project.task: Discussions only (as follower 697 had)
+          - 'table("follower_subtype").where("mail_followers_id", office_followers.where("partner_id", 6).first().id).count() == 1'
+          - 'table("follower_subtype").where("mail_followers_id", office_followers.where("partner_id", 6).first().id).first().mail_message_subtype_id == 1'
+          # following writes no message (Odoo doesn't)
+          - office_messages.count() == 4
+      - step: Marc adds Sam as a follower and notifies him
+        do: { record: $office, action: add_followers, args: { user_ids: [8], notify: true, message: "Please check the sizes" } }
+        assert:
+          - 'office_followers.where("partner_id", 9).count() == 1'
+          - 'office_messages.where("message_type", "user_notification").count() == 1'
+          - 'office_messages.where("message_type", "user_notification").first().subject == "You’ve been added as a follower of Impl9: convert to Office Design"'
+          - 'office_messages.where("message_type", "user_notification").first().author_id == 6'
+          - 'table("notification").where("res_partner_id", 9).count() == 1'
+      - step: Marc changes Joel's notification preferences
+        do: { record: $office, action: set_follower_subtypes, args: { follower_id: 698, subtype_ids: [1, 2] } }
+        assert:
+          - 'table("follower_subtype").where("mail_followers_id", 698).count() == 2'
+      - step: Marc removes Joel from the followers
+        do: { record: $office, action: remove_follower, args: { follower_id: 698 } }
+        assert:
+          - 'office_followers.where("partner_id", 8).count() == 0'
+          - 'table("follower_subtype").where("mail_followers_id", 698).count() == 0'
+      - step: Marc edits his own note
+        clock: +1m
+        do: { record: $office, action: edit_message, args: { message_id: $marcs_note, body: "Marc: checked the room sizes, all fine" } }
+        assert:
+          - 'marcs_note.body == "<p>Marc: checked the room sizes, all fine<span class=\"o-mail-Message-edited\" data-o-datetime=\"2026-11-29 11:01:00\"></span></p>"'
+          - marcs_note.write_uid == 5
+      - step: Marc pins Mitchell's note (any reader may pin, as Odoo's set_message_pin)
+        clock: +1m
+        do: { record: $office, action: pin_message, args: { message_id: $mitchells_note } }
+        assert:
+          - 'mitchells_note.pinned_at == date("2026-11-29T11:02:00Z")'
+          # a pin doesn't write the row's dates
+          - 'mitchells_note.write_date == date("2026-11-29T06:05:00Z")'
+      - step: Marc unpins it
+        do: { record: $office, action: unpin_message, args: { message_id: $mitchells_note } }
+        assert:
+          - mitchells_note.pinned_at == ()
+      - step: Marc deletes his own note
+        clock: +1m
+        do: { record: $office, action: delete_message, args: { message_id: $marcs_note } }
+        assert:
+          - 'marcs_note.body == "<span class=\"o-mail-Message-edited\" data-o-datetime=\"2026-11-29 11:03:00\"></span>"'
+          - marcs_note.subject == ()
+          - office_messages.count() == 5
+        what_if: [marc-edits-mitchells-note, marc-deletes-mitchells-note]
+
+  marc-edits-mitchells-note:
+    steps:
+      - step: Marc tries to edit Mitchell's note
+        do: { record: $office, action: edit_message, args: { message_id: $mitchells_note, body: "Changed" } }
+        fails: "You can only edit your own messages"
+
+  marc-deletes-mitchells-note:
+    steps:
+      - step: Marc tries to delete Mitchell's note
+        do: { record: $office, action: delete_message, args: { message_id: $mitchells_note } }
+        fails: "You can only delete your own messages"
+
+  # Monica reads Office Design's tasks (portal project) but isn't a Project user: read only.
+  # (She can't sign in to nodo-4 today, no To-do group; her rule is checked here.)
+  monica-reads-a-task:
+    session: { app: todo, uid: 6, name: "Monica Light" }
+    clock: 2026-11-29T11:00:00Z
+    steps:
+      - step: Monica changes her own notification preferences
+        do: { record: $office, action: set_follower_subtypes, args: { follower_id: 702, subtype_ids: [1, 2] } }
+        assert:
+          - 'table("follower_subtype").where("mail_followers_id", 702).count() == 2'
+      - step: Monica pins Mitchell's note
+        clock: +1m
+        do: { record: $office, action: pin_message, args: { message_id: $mitchells_note } }
+        assert:
+          - 'mitchells_note.pinned_at == date("2026-11-29T11:01:00Z")'
+      - step: Monica tries to remove Marc from the followers
+        do: { record: $office, action: remove_follower, args: { follower_id: 697 } }
+        fails: "Only Project users can change this task's followers"
+      - step: Monica tries to change Marc's preferences
+        do: { record: $office, action: set_follower_subtypes, args: { follower_id: 697, subtype_ids: [1, 2] } }
+        fails: "Only Project users can change this task's followers"
+      - step: Monica tries to add Sam
+        do: { record: $office, action: add_followers, args: { user_ids: [8] } }
+        fails: "Only Project users can change this task's followers"
+      - step: Monica unfollows it
+        do: { record: $office, action: unfollow }
+        assert:
+          - 'office_followers.where("partner_id", 7).count() == 0'
+      - step: Monica follows it again (read access is enough to follow oneself)
+        do: { record: $office, action: follow }
+        assert:
+          - 'office_followers.where("partner_id", 7).count() == 1'
+
+  # 60 is Research & Development's (team members only: Mitchell); Marc neither follows nor is on it.
+  task-marc-cant-read:
+    session: { app: todo, uid: 5, name: "Marc Demo" }
+    steps:
+      - step: Marc tries to follow it
+        do: { record: $rnd_other, action: follow }
+        fails: "You can't open this task"
+      - step: Marc tries to pin its message
+        do: { record: $rnd_other, action: pin_message, args: { message_id: 5401 } }
+        fails: "You can't open this task"
+      - step: Marc tries to post on it
+        do: { record: $rnd_other, action: post_message, args: { body: "Hello" } }
+        fails: "You can't open this task"
+
+  # To-do privacy is unchanged: Mitchell's own to-do stays his.
+  todo-stays-private:
+    session: { app: todo, uid: 5, name: "Marc Demo" }
+    steps:
+      - step: Marc tries to follow Mitchell's to-do
+        do: { record: $my_todo, action: follow }
+        fails: "You are not on this to-do"
+      - step: Marc tries to pin a message of Mitchell's to-do
+        do: { record: $my_todo, action: pin_message, args: { message_id: 5402 } }
+        fails: "You are not on this to-do"
+
+  # Templates are never read here, as the SQL rule on `task` (security review of PR #8).
+  template-task:
+    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    steps:
+      - step: Mitchell, a project manager, tries to save a template task
+        do: { record: $template_task, action: save_task, args: { priority: "1" } }
+        fails: "You can't open this task"
+      - step: Mitchell tries to follow a template task's chatter
+        do: { record: $template, action: follow }
+        fails: "You can't open this task"
+      - step: Mitchell tries to post on it
+        do: { record: $template, action: post_message, args: { body: "Hello" } }
+        fails: "You can't open this task"
+
+  # save_task's new assignees pass Odoo's Assignees filter: active internal users of the task's
+  # company (security review of PR #8). 501 is in company 2; Sam is in company 1 only.
+  save-task-assignee-company:
+    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-11-29T11:00:00Z
+    steps:
+      - step: Mitchell adds Marc, who works for every company
+        do: { record: $us_task, action: save_task, args: { user_ids: [2, 5] } }
+        assert:
+          - 'table("task_user").where("task_id", 501).where("user_id", 5).count() == 1'
+        what_if: [save-task-outside-company, save-task-portal-user]
+
+  save-task-outside-company:
+    steps:
+      - step: Mitchell tries to add Sam, who isn't in My US Company
+        do: { record: $us_task, action: save_task, args: { user_ids: [2, 8] } }
+        fails: "Sam Newman can't be assigned: not in this task's company"
+
+  save-task-portal-user:
+    steps:
+      - step: Mitchell tries to add Joel Willis, a portal user
+        do: { record: $us_task, action: save_task, args: { user_ids: [2, 7] } }
+        fails: "Joel Willis can't be assigned"

@@ -233,16 +233,18 @@ cases:
     delete: true
     expect: refused
 
-  - name: Marc can't read the followers of a project task he follows
+  # Chunk 09 follow-up: a project task's chatter is read by everyone Odoo's task rules let
+  # read the task (Marc follows Kitchen Assembly's task 13, portal), never on his board.
+  - name: Marc reads the followers of a project task he follows
     table: follower
     as: users.demo
     record: { id: 95 }
-    read: { visible: false }
+    read: { visible: true }
 
-  - name: Marc can't read the messages of a project task he follows
+  - name: Marc reads the messages of a project task he follows
     table: message
     as: users.demo
-    list: { count: 0, where: { res_id: 13 } }
+    list: { count: 2, where: { res_id: 13 } }
 
   - name: Marc, a follower only, sees no activity state for it (that's the board's)
     table: todo_activity
@@ -349,3 +351,99 @@ cases:
     as: users.demo
     record: { id: 225 }
     read: { visible: true }
+
+  # ---- Chunk 09 follow-up: the task chatter for readers who aren't assignees. 227 "Impl9:
+  # convert to Office Design" (portal; Mitchell assigned; Marc follows): messages 5307, 5310,
+  # 5311 (Reception email, notification 332 to Joel), 5319; followers 694, 697, 698.
+  - name: Marc, a follower who isn't assigned, reads the task's chatter
+    table: chatter_message
+    as: users.demo
+    record: { id: 5310 }
+    read: { visible: true }
+
+  - name: Marc reads the task's followers
+    table: follower
+    as: users.demo
+    record: { id: 694 }
+    read: { visible: true }
+
+  - name: Marc reads the followers' notification preferences
+    table: follower_subtype
+    as: users.demo
+    record: { id: "694:1" }
+    read: { visible: true }
+
+  - name: Marc sees the envelope of the task's email to the customer
+    table: notification
+    as: users.demo
+    record: { id: 332 }
+    read: { visible: true }
+
+  - name: Marc is offered Follow on the task's chatter
+    table: todo_detail
+    as: users.demo
+    record: { id: 227 }
+    action: follow
+    expect: offered
+
+  - name: Marc is offered Add Followers on the task's chatter
+    table: todo_detail
+    as: users.demo
+    record: { id: 227 }
+    action: add_followers
+    expect: offered
+
+  - name: Marc is offered Edit on the task's chatter
+    table: todo_detail
+    as: users.demo
+    record: { id: 227 }
+    action: edit_message
+    expect: offered
+
+  - name: Marc is offered Pin on the task's chatter
+    table: todo_detail
+    as: users.demo
+    record: { id: 227 }
+    action: pin_message
+    expect: offered
+
+  # 60: Research & Development (team members only: Mitchell); Marc neither follows nor is on it.
+  - name: Marc can't read the chatter of a task he can't open
+    table: chatter_message
+    as: users.demo
+    list: { count: 0, where: { res_id: 60 } }
+
+  - name: Marc can't read the followers of a task he can't open
+    table: follower
+    as: users.demo
+    list: { count: 0, where: { res_id: 60 } }
+
+  - name: Mitchell, a project manager, reads that task's chatter
+    table: chatter_message
+    as: users.admin
+    list: { count: 2, where: { res_id: 60 } }
+
+  # To-do privacy unchanged: Marc still can't read Mitchell's own to-do's chatter (67).
+  - name: Marc can't read the chatter of Mitchell's to-do
+    table: chatter_message
+    as: users.demo
+    list: { count: 0, where: { res_id: 67 } }
+
+  # Templates (security review of PR #8): never read here, not even by a manager. 46 and 47 are
+  # Office Design's template tasks.
+  - name: A template task doesn't open as a task
+    table: task
+    as: users.admin
+    record: { id: 47 }
+    read: { visible: false }
+
+  - name: A template task doesn't open for its chatter
+    table: todo_detail
+    as: users.admin
+    record: { id: 47 }
+    read: { visible: false }
+
+  - name: A template task's chatter isn't read
+    table: chatter_message
+    as: users.admin
+    list: { count: 0, where: { res_id: 47 } }

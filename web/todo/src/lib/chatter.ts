@@ -223,3 +223,32 @@ export function filterWhere(f: SearchFilter): Record<string, unknown> {
 }
 
 export const messageLink = (origin: string, todoId: string, messageId: string) => `${origin}/todo/${todoId}#message-${messageId}`;
+
+// What the chatter offers, by who I am on the record (the server checks each again).
+// A to-do's assignee: everything. A to-do's follower (chunk 05, Q-S1 A): post, react, bookmark,
+// read marks, Unfollow. A project task's reader (chunk 09, Odoo's mail): also Follow, own
+// preferences, edit / delete own messages, pin; other followers only with write access (a
+// Project user); files and activities on tasks come with the Project area.
+export type ChatterPerms = {
+  follow: boolean; // Follow myself (Unfollow is always offered when I follow)
+  ownPrefs: boolean; // my own notification preferences
+  manageFollowers: boolean; // add, remove and change others
+  editOwn: boolean; // edit and delete my own messages
+  pin: boolean;
+  files: boolean; // remove a file
+  activities: boolean; // schedule and change activities
+};
+export type ChatterRole = "assignee" | "follower" | "task-writer" | "task-reader";
+export function chatterPerms(role: ChatterRole): ChatterPerms {
+  const all = role === "assignee";
+  const task = role === "task-writer" || role === "task-reader";
+  return {
+    follow: all || task,
+    ownPrefs: all || task,
+    manageFollowers: all || role === "task-writer",
+    editOwn: all || task,
+    pin: all || task,
+    files: all,
+    activities: all,
+  };
+}

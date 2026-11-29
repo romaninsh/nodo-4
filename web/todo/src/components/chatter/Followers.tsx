@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
-import { noColleague, type Person } from "@/lib/chatter";
+import { noColleague, type ChatterPerms, type Person } from "@/lib/chatter";
 import { useToast } from "@/components/Toast";
 import { Avatar, Sheet } from "./bits";
 import type { Act, Follower, Subtype } from "./types";
@@ -21,7 +21,11 @@ type Props = {
   setSubtypes: (id: string, ids: number[]) => Act;
   phone: boolean;
   defaultOpen?: boolean; // gallery
-  limited?: boolean; // a follower who isn't an assignee: the list and Unfollow only (chunk 05, Q-S1)
+  // What I may do here (lib/chatter.ts chatterPerms); everything when absent. A to-do's
+  // follower: the list and Unfollow only (chunk 05, Q-S1); a project task's reader: Follow and
+  // my own preferences, others only as a Project user (chunk 09).
+  perms?: Pick<ChatterPerms, "follow" | "ownPrefs" | "manageFollowers">;
+  noun?: string; // "to-do" (default) or "task"
 };
 
 // The person icon with the follower count, and its menu: Follow / Unfollow (with my bell),
@@ -35,6 +39,10 @@ export function FollowerMenu(p: Props) {
   const mine = p.followers.find((f) => f.partner_id === p.me.partner_id);
   const others = p.followers.filter((f) => f !== mine);
   const run = async (job: Act) => setError(await job);
+  const canFollow = p.perms?.follow !== false;
+  const ownPrefs = p.perms?.ownPrefs !== false;
+  const manage = p.perms?.manageFollowers !== false;
+  const noun = p.noun ?? "to-do";
   // Follow and Unfollow both close the menu (they behaved differently before).
   const toggleFollow = async (job: Act) => {
     const err = await job;
@@ -50,31 +58,31 @@ export function FollowerMenu(p: Props) {
             <button type="button" className="font-semibold text-destructive" onClick={() => void toggleFollow(p.unfollow())}>
               Unfollow
             </button>
-            {!p.limited && (
+            {ownPrefs && (
               <Button variant="ghost" size="icon" className={p.phone ? "size-11" : "size-7"} aria-label="Edit Notification Preferences" title="Edit Notification Preferences" onClick={() => setEditing(mine)}>
                 <Bell className="size-4" />
               </Button>
             )}
           </>
-        ) : p.limited ? (
-          <span className="py-2 text-muted-foreground">You no longer follow this to-do.</span>
+        ) : !canFollow ? (
+          <span className="py-2 text-muted-foreground">You no longer follow this {noun}.</span>
         ) : (
           <button type="button" className="font-semibold text-green-700" onClick={() => void toggleFollow(p.follow())}>
             Follow
           </button>
         )}
       </div>
-      {!p.limited && (
+      {manage && (
         <button type="button" className={cn("border-b px-3 text-left", p.phone ? "min-h-12" : "py-2")} onClick={() => (setOpen(false), setAdding(true))}>
           Add Followers
         </button>
       )}
-      {others.length === 0 && <p className="px-3 py-2 text-muted-foreground">{p.followers.length ? "No one else follows this to-do." : "No one follows this to-do."}</p>}
+      {others.length === 0 && <p className="px-3 py-2 text-muted-foreground">{p.followers.length ? `No one else follows this ${noun}.` : `No one follows this ${noun}.`}</p>}
       {others.map((f) => (
         <div key={f.id} className={cn("flex items-center gap-2 border-b px-3", p.phone ? "min-h-12" : "py-1.5")}>
           <Avatar name={f.name} small />
           <span className="min-w-0 flex-1 truncate">{f.name}</span>
-          {!p.limited && (<>
+          {manage && (<>
           <Button variant="ghost" size="icon" className={p.phone ? "size-11" : "size-7"} aria-label={`Edit Notification Preferences of ${f.name}`} title="Edit Notification Preferences" onClick={() => setEditing(f)}>
             <Pencil className="size-3.5" />
           </Button>

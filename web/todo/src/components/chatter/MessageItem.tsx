@@ -7,7 +7,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { cn } from "@/lib/utils";
 import {
   MORE_EMOJI, QUICK_REACTIONS, bubbleOf, canEdit, editableText, fullDate, headerOf, highlight, isEmpty, mentionedIn, mentionsOf, messageLink, safeBody, sizeLabel, timeLabel,
-  type ChatFile, type ChatMessage, type Person, type Reaction,
+  type ChatFile, type ChatMessage, type ChatterPerms, type Person, type Reaction,
 } from "@/lib/chatter";
 import { useConfirm } from "@/components/Confirm";
 import { useToast } from "@/components/Toast";
@@ -36,7 +36,9 @@ export type ItemProps = {
   onJump?: () => void; // a search result: "Jump" to it in the full list
   editing?: boolean; // gallery: start in edit mode
   sheetOpen?: boolean; // gallery: the phone's action sheet open
-  limited?: boolean; // a follower who isn't an assignee: no Edit, Pin or Delete (chunk 05, Q-S1)
+  // Edit / Delete of my own and Pin: off for a to-do's follower (chunk 05, Q-S1), on for a
+  // project task's reader (chunk 09). Everything when absent.
+  perms?: Pick<ChatterPerms, "editOwn" | "pin">;
 };
 
 // One message of the list: avatar, author, time (full date on hover), the subtype header,
@@ -54,7 +56,7 @@ export function MessageItem(p: ItemProps) {
   const longPress = useLongPress(() => setSheet(true), { enabled: p.phone && !!p.actions && !removed });
   const bubble = bubbleOf(m, p.me.partner_id);
   const header = headerOf(m);
-  const mine = !p.limited && canEdit(m, p.me.partner_id);
+  const mine = p.perms?.editOwn !== false && canEdit(m, p.me.partner_id);
   const isNoteByOther = m.message_type === "comment" && m.subtype_id === 2 && String(m.author_id) !== p.me.partner_id;
   const a = p.actions;
 
@@ -106,7 +108,7 @@ export function MessageItem(p: ItemProps) {
     isNoteByOther && p.onReply && { key: "reply", icon: <Reply className="size-4" />, label: "Reply", on: reply },
     p.unread && { key: "read", icon: <Check className="size-4" />, label: "Mark as Read", on: () => run(a.markRead(m.id)) },
     p.read && { key: "unread", icon: <MailOpen className="size-4" />, label: "Mark as Unread", on: () => run(a.markUnread(m.id)) },
-    !p.limited && { key: "pin", icon: m.pinned_at ? <PinOff className="size-4" /> : <Pin className="size-4" />, label: m.pinned_at ? "Unpin" : "Pin", on: pin },
+    p.perms?.pin !== false && { key: "pin", icon: m.pinned_at ? <PinOff className="size-4" /> : <Pin className="size-4" />, label: m.pinned_at ? "Unpin" : "Pin", on: pin },
     { key: "bm", icon: p.bookmarked ? <BookmarkMinus className="size-4" /> : <Bookmark className="size-4" />, label: p.bookmarked ? "Remove from Bookmarks" : "Bookmark", on: () => run(a.bookmark(m.id)) },
     { key: "text", icon: <Copy className="size-4" />, label: "Copy Text", on: copyText },
     { key: "link", icon: <Link2 className="size-4" />, label: "Copy Message Link", on: copyLink },

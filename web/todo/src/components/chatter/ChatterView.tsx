@@ -4,7 +4,7 @@ import { Filter, Paperclip, Pin, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import { fullDate, isEmpty, withDays, type ChatMessage, type SearchFilter } from "@/lib/chatter";
+import { chatterPerms, fullDate, isEmpty, withDays, type ChatMessage, type SearchFilter } from "@/lib/chatter";
 import { useToast } from "@/components/Toast";
 import { Composer } from "./Composer";
 import { FilesBox } from "./FilesBox";
@@ -40,6 +40,7 @@ export function ChatterView({ data, actions, draft, onDraft, phone, demo, onActi
   const [panel, setPanel] = useState<"files" | "pinned" | null>(demo?.files ? "files" : demo?.pinned ? "pinned" : null);
   const [searchText, setSearchText] = useState(data.search?.term ?? "");
   const searching = !!data.search;
+  const perms = data.perms ?? chatterPerms(data.follower ? "follower" : "assignee");
   const end = useRef<HTMLDivElement>(null);
 
   // Older messages when the end of the list comes into view.
@@ -111,7 +112,7 @@ export function ChatterView({ data, actions, draft, onDraft, phone, demo, onActi
       onJump={opts?.jump ? () => (setJumpTo(m.id), actions.search(undefined)) : undefined}
       editing={demo?.editing === m.id}
       sheetOpen={demo?.sheet === m.id}
-      limited={data.follower}
+      perms={perms}
     />
   );
 
@@ -172,7 +173,7 @@ export function ChatterView({ data, actions, draft, onDraft, phone, demo, onActi
             {compact ? "Note" : "Log note"}
           </Button>
           {/* Chunk 04: opens Schedule Activity (Shift+A in Odoo). */}
-          {!data.follower && (
+          {perms.activities && (
             <Button size="sm" className={cn(btn, compact && "px-3")} variant="outline" disabled={!onActivity} onClick={onActivity} title="Schedule an activity" aria-label="Activity">
               Activity
             </Button>
@@ -202,7 +203,8 @@ export function ChatterView({ data, actions, draft, onDraft, phone, demo, onActi
             setSubtypes={actions.setSubtypes}
             phone={phone}
             defaultOpen={demo?.followers}
-            limited={data.follower}
+            perms={perms}
+            noun={data.noun}
           />
         </div>
       )}
@@ -221,7 +223,7 @@ export function ChatterView({ data, actions, draft, onDraft, phone, demo, onActi
         />
       )}
 
-      {!searching && panel === "files" && <FilesBox files={data.files} onDelete={data.follower ? undefined : actions.deleteFile} phone={phone} />}
+      {!searching && panel === "files" && <FilesBox files={data.files} onDelete={perms.files ? actions.deleteFile : undefined} phone={phone} />}
       {!searching && panel === "pinned" && (
         <section aria-label="Pinned Messages" className="my-2 rounded-md border p-2">
           <h3 className="mb-1 text-center text-sm font-semibold text-muted-foreground">Pinned Messages</h3>
@@ -235,7 +237,7 @@ export function ChatterView({ data, actions, draft, onDraft, phone, demo, onActi
                   <Button size="sm" variant="outline" className={cn(phone && "h-11")} onClick={() => document.getElementById(`message-${m.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" })}>
                     Jump
                   </Button>
-                  {!data.follower && (
+                  {perms.pin && (
                     <Button size="sm" variant="outline" className={cn(phone && "h-11")} onClick={() => void actions.pin(m.id, false).then((e) => e && toast(e))}>
                       Unpin
                     </Button>
