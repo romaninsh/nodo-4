@@ -14,7 +14,8 @@
   approved; 1 review round + verified fixes; double window query is Vantage's, in FEEDBACK.md).
 - Chunk 05 sharing: DONE 2026-11-28 (123 scenarios, 122 access cases; followers read-only +
   chatter; list assignee editing; "New · shared by"; colleagues only).
-- Current chunk: 06 tags, step 5 spec round 1 (analyst running).
+- Chunk 06 tags: built, PR #4 open (branch part-06-tags), checks green; UX review not run.
+- Current chunk: 07 my columns, branch part-07-columns (from part-06-tags: #4 not merged yet).
 
 ## Setup answers (2026-11-28)
 - **Source**: Odoo 20.0, in `refs/odoo-source/odoo` (moved from `odoo-source/`, from the user's IT person).

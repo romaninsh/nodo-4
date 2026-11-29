@@ -29,7 +29,8 @@ nodo-4: a copy of Odoo 20 To-do on the same Odoo database (complement). Rebuild 
   nodo.demo.vantage-ui.com). Dockerfile, `prod` profile, two-click demo sign-in, seed/ and the
   nightly reseed (seed.yaml), deploy on merge (deploy-nodo.yaml); checked locally, waiting for
   the merge and the first deploy
-- [ ] Chunk 06 tags
+- [ ] Chunk 06 tags: built, PR #4 (branch part-06-tags) waiting for the user's merge: recolour
+  with Undo, Hide on cards, picker order, list tag editing, My tags, names per language
 - [ ] Chunk 07 my columns
 - [ ] Chunk 08 calendar
 - [ ] Chunk 09 convert to a project task
