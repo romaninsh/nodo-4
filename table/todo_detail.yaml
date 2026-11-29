@@ -15,6 +15,21 @@ columns:
   - { name: project_id, type: int }
   - { name: parent_id, type: int }
   - { name: is_template, type: bool }
+  # Chunk 09: a project task's company and project privacy, for Odoo's task rules in the chatter
+  # actions (lib/task_access.rhai), and the project's name for a converted to-do's old link.
+  - { name: company_id, type: int }
+  - name: project_privacy
+    type: string
+    expr: >-
+      sql::expr("(SELECT pp.privacy_visibility FROM project_project pp WHERE pp.id = project_task.project_id)")
+  - name: project_member_ids
+    type: json
+    expr: >-
+      sql::expr("(SELECT coalesce(jsonb_agg(a.res_users_id ORDER BY a.res_users_id), '[]'::jsonb) FROM project_allowed_internal_users_rel a WHERE a.project_project_id = project_task.project_id)")
+  - name: project_name
+    type: string
+    expr: >-
+      sql::expr("(SELECT pp.name->>'en_US' FROM project_project pp WHERE pp.id = project_task.project_id)")
   # The oldest version's date in Version History.
   - { name: create_date, type: timestamp }
   # Chunk 05 (Q-S1): a follower who isn't an assignee reads the to-do here only (never in
@@ -50,11 +65,13 @@ postgres:
 invariants:
   id:
     script: |
+      // Chunk 09: or a project task Odoo's task rules let me read (table/task.yaml), for the
+      // task screen's chatter and a converted to-do's old link.
       // The same rule as `todo`: only to-dos (not project tasks) on which I am an assignee.
       // Chunk 05 (Q-S1): an assignee, or a follower of the to-do (read by its link; never on the board).
       table.with_condition(sql::expr(
-        "project_id IS NULL AND parent_id IS NULL AND is_template::boolean IS NOT TRUE AND id::integer IN (SELECT r.task_id FROM project_task_user_rel r WHERE r.user_id = {} UNION SELECT f.res_id FROM mail_followers f JOIN res_users fu ON fu.partner_id = f.partner_id JOIN project_task ft ON ft.id = f.res_id WHERE f.res_model = 'project.task' AND fu.id = {} AND ft.project_id IS NULL AND ft.parent_id IS NULL)",
-        [session.uid, session.uid]));
+        "(project_id IS NULL AND parent_id IS NULL AND is_template::boolean IS NOT TRUE AND id::integer IN (SELECT r.task_id FROM project_task_user_rel r WHERE r.user_id = {} UNION SELECT f.res_id FROM mail_followers f JOIN res_users fu ON fu.partner_id = f.partner_id JOIN project_task ft ON ft.id = f.res_id WHERE f.res_model = 'project.task' AND fu.id = {} AND ft.project_id IS NULL AND ft.parent_id IS NULL)) OR id::integer IN (SELECT t.id FROM project_task t WHERE t.project_id IS NOT NULL AND t.is_template IS NOT TRUE AND (t.company_id IS NULL OR t.company_id IN (SELECT cu.cid FROM res_company_users_rel cu WHERE cu.user_id = {})) AND (EXISTS (WITH RECURSIVE g(gid) AS (SELECT gu.gid FROM res_groups_users_rel gu WHERE gu.uid = {} UNION SELECT r3.hid FROM g JOIN res_groups_implied_rel r3 ON r3.gid = g.gid) SELECT 1 FROM g WHERE g.gid = (SELECT d.res_id FROM ir_model_data d WHERE d.module = 'project' AND d.name = 'group_project_manager' AND d.model = 'res.groups')) OR t.project_id IN (SELECT pp.id FROM project_project pp WHERE pp.privacy_visibility IN ('employees', 'portal')) OR t.project_id IN (SELECT a.project_project_id FROM project_allowed_internal_users_rel a WHERE a.res_users_id = {}) OR t.id IN (SELECT r2.task_id FROM project_task_user_rel r2 WHERE r2.user_id = {}) OR t.id IN (SELECT f2.res_id FROM mail_followers f2 JOIN res_users fu2 ON fu2.partner_id = f2.partner_id WHERE f2.res_model = 'project.task' AND fu2.id = {})))",
+        [session.uid, session.uid, session.uid, session.uid, session.uid, session.uid, session.uid]));
       table.before_insert(|record| throw "To-dos are changed through the board's actions only");
       table.before_update(|record| throw "To-dos are changed through the board's actions only");
       table.before_delete(|id| throw "To-dos are changed through the board's actions only");

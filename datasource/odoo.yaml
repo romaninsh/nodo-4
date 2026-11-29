@@ -30,6 +30,10 @@ invariants:
         throw `table ${table_name} has a user_id that means something else here; give it its own rule in table/${table_name}.yaml`;
       }
     exceptions:
+      # Chunk 09: the conversion and the task screen's Save write assignee rows and first
+      # columns of other people; each checks Odoo's rules in its body.
+      - { type: action, name: convert_to_task, when: 'session.uid != ()' }
+      - { type: action, name: save_task, when: 'session.uid != ()' }
       # The chatter (chunk 03): bodies check "I am an assignee" and that the row is this to-do's.
       - { type: action, name: post_message, when: 'session.uid != ()' }
       # Chunk 09: Send again checks "I am on this to-do" and "I wrote the message" (send_again.yaml).

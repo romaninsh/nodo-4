@@ -1,0 +1,1639 @@
+{
+ "partner": [
+  {
+   "id": 3,
+   "name": "Mitchell Admin",
+   "email": "admin@example.com",
+   "active": true
+  },
+  {
+   "id": 6,
+   "name": "Marc Demo",
+   "email": "mark.brown23@example.com",
+   "active": true
+  },
+  {
+   "id": 7,
+   "name": "Monica Light",
+   "email": "light@example.com",
+   "active": true
+  },
+  {
+   "id": 8,
+   "name": "Joel Willis",
+   "email": "joel.willis63@example.com",
+   "active": true
+  },
+  {
+   "id": 9,
+   "name": "Sam Newman",
+   "email": "sam@example.com",
+   "active": true
+  },
+  {
+   "id": 10,
+   "name": "Acme Corporation",
+   "email": "info@agrolait.com",
+   "active": true
+  }
+ ],
+ "person": [
+  {
+   "id": 2,
+   "login": "admin",
+   "partner_id": 3,
+   "partner.name": "Mitchell Admin",
+   "partner.email": "admin@example.com",
+   "active": true,
+   "share": false,
+   "company_id": 1,
+   "notification_type": "email",
+   "is_regular": true,
+   "signature": "<div>Mitchell Admin</div>",
+   "is_tag_manager": true,
+   "is_project_user": true,
+   "company_ids": [
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "id": 5,
+   "login": "demo",
+   "partner_id": 6,
+   "partner.name": "Marc Demo",
+   "partner.email": "mark.brown23@example.com",
+   "active": true,
+   "share": false,
+   "company_id": 1,
+   "notification_type": "email",
+   "is_regular": true,
+   "signature": "<div>Mr Demo</div>",
+   "is_tag_manager": false,
+   "is_project_user": true,
+   "company_ids": [
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "id": 6,
+   "login": "light",
+   "partner_id": 7,
+   "partner.name": "Monica Light",
+   "partner.email": "light@example.com",
+   "active": true,
+   "share": false,
+   "company_id": 1,
+   "notification_type": "email",
+   "is_regular": false,
+   "signature": "<div>Mrs Light</div>",
+   "is_tag_manager": false,
+   "is_project_user": false,
+   "company_ids": [
+    1
+   ]
+  },
+  {
+   "id": 7,
+   "login": "portal",
+   "partner_id": 8,
+   "partner.name": "Joel Willis",
+   "partner.email": "joel.willis63@example.com",
+   "active": true,
+   "share": true,
+   "company_id": 1,
+   "notification_type": "email",
+   "is_regular": false,
+   "is_tag_manager": false,
+   "is_project_user": false,
+   "company_ids": [
+    1
+   ]
+  },
+  {
+   "id": 8,
+   "login": "sam",
+   "partner_id": 9,
+   "partner.name": "Sam Newman",
+   "partner.email": "sam@example.com",
+   "active": true,
+   "share": false,
+   "company_id": 1,
+   "notification_type": "inbox",
+   "is_regular": true,
+   "is_tag_manager": false,
+   "is_project_user": false,
+   "company_ids": [
+    1
+   ]
+  }
+ ],
+ "personal_stage": [
+  {
+   "id": 5,
+   "name": {
+    "en_US": "Inbox"
+   },
+   "label": "Inbox",
+   "sequence": 1,
+   "user_id": 2,
+   "active": true
+  },
+  {
+   "id": 6,
+   "name": {
+    "en_US": "Today"
+   },
+   "label": "Today",
+   "sequence": 2,
+   "user_id": 2,
+   "active": true
+  },
+  {
+   "id": 7,
+   "name": {
+    "en_US": "This Week"
+   },
+   "label": "This Week",
+   "sequence": 3,
+   "user_id": 2,
+   "active": true
+  },
+  {
+   "id": 8,
+   "name": {
+    "en_US": "This Month"
+   },
+   "label": "This Month",
+   "sequence": 4,
+   "user_id": 2,
+   "active": true
+  },
+  {
+   "id": 9,
+   "name": {
+    "en_US": "Later"
+   },
+   "label": "Later",
+   "sequence": 5,
+   "user_id": 2,
+   "active": true
+  },
+  {
+   "id": 10,
+   "name": {
+    "en_US": "Done"
+   },
+   "label": "Done",
+   "sequence": 6,
+   "fold": true,
+   "user_id": 2,
+   "active": true
+  },
+  {
+   "id": 11,
+   "name": {
+    "en_US": "Cancelled"
+   },
+   "label": "Cancelled",
+   "sequence": 7,
+   "fold": true,
+   "user_id": 2,
+   "active": true
+  },
+  {
+   "id": 12,
+   "name": {
+    "en_US": "Inbox"
+   },
+   "label": "Inbox",
+   "sequence": 1,
+   "user_id": 5,
+   "active": true
+  },
+  {
+   "id": 13,
+   "name": {
+    "en_US": "Today"
+   },
+   "label": "Today",
+   "sequence": 2,
+   "user_id": 5,
+   "active": true
+  },
+  {
+   "id": 14,
+   "name": {
+    "en_US": "This Week"
+   },
+   "label": "This Week",
+   "sequence": 3,
+   "user_id": 5,
+   "active": true
+  },
+  {
+   "id": 15,
+   "name": {
+    "en_US": "This Month"
+   },
+   "label": "This Month",
+   "sequence": 4,
+   "user_id": 5,
+   "active": true
+  },
+  {
+   "id": 16,
+   "name": {
+    "en_US": "Later"
+   },
+   "label": "Later",
+   "sequence": 5,
+   "user_id": 5,
+   "active": true
+  },
+  {
+   "id": 17,
+   "name": {
+    "en_US": "Done"
+   },
+   "label": "Done",
+   "sequence": 6,
+   "fold": true,
+   "user_id": 5,
+   "active": true
+  },
+  {
+   "id": 18,
+   "name": {
+    "en_US": "Cancelled"
+   },
+   "label": "Cancelled",
+   "sequence": 7,
+   "fold": true,
+   "user_id": 5,
+   "active": true
+  }
+ ],
+ "tag": [
+  {
+   "id": 11,
+   "name": {
+    "en_US": "Office"
+   },
+   "label": "Office",
+   "color": 4
+  },
+  {
+   "id": 14,
+   "name": {
+    "en_US": "Home"
+   },
+   "label": "Home",
+   "color": 1
+  },
+  {
+   "id": 15,
+   "name": {
+    "en_US": "Work"
+   },
+   "label": "Work",
+   "color": 9
+  },
+  {
+   "id": 9,
+   "name": {
+    "en_US": "Design"
+   },
+   "label": "Design",
+   "color": 2
+  }
+ ],
+ "todo": [
+  {
+   "id": 68,
+   "name": "Change left screen cable",
+   "priority": "0",
+   "state": "01_in_progress",
+   "active": true,
+   "sequence": 10,
+   "display_in_project": true,
+   "has_template_ancestor": false,
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-11-28T00:45:07Z",
+   "write_date": "2026-11-28T00:45:07Z"
+  },
+  {
+   "id": 73,
+   "name": "Empty Trash Bins",
+   "priority": "0",
+   "state": "01_in_progress",
+   "active": true,
+   "sequence": 10,
+   "date_deadline": "2026-12-03T00:44:00Z",
+   "display_in_project": true,
+   "has_template_ancestor": false,
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-11-28T00:45:07Z",
+   "write_date": "2026-11-28T00:45:07Z"
+  },
+  {
+   "id": 77,
+   "name": "Fix the gate",
+   "priority": "3",
+   "state": "01_in_progress",
+   "active": true,
+   "sequence": 10,
+   "display_in_project": true,
+   "has_template_ancestor": false,
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-11-28T00:45:07Z",
+   "write_date": "2026-11-28T00:45:07Z"
+  },
+  {
+   "id": 90,
+   "name": "Plan the offsite",
+   "priority": "0",
+   "state": "1_canceled",
+   "active": true,
+   "sequence": 10,
+   "display_in_project": true,
+   "has_template_ancestor": false,
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-11-28T00:45:07Z",
+   "write_date": "2026-11-28T00:45:07Z"
+  },
+  {
+   "id": 95,
+   "name": "Marc's private errand",
+   "priority": "0",
+   "state": "01_in_progress",
+   "active": true,
+   "sequence": 10,
+   "display_in_project": true,
+   "has_template_ancestor": false,
+   "create_uid": 5,
+   "write_uid": 5,
+   "create_date": "2026-11-28T00:45:07Z",
+   "write_date": "2026-11-28T00:45:07Z"
+  },
+  {
+   "id": 137,
+   "name": "Call the plumber",
+   "priority": "0",
+   "state": "01_in_progress",
+   "active": true,
+   "sequence": 10,
+   "display_in_project": true,
+   "has_template_ancestor": false,
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-11-28T08:00:00Z",
+   "write_date": "2026-11-28T08:00:00Z",
+   "duration_tracking": {
+    "d": "2026-11-28 08:00:00",
+    "s": 0
+   },
+   "is_template": false
+  },
+  {
+   "id": 200,
+   "name": "Pour the foundations",
+   "project_id": 7,
+   "priority": "3",
+   "state": "01_in_progress",
+   "active": true,
+   "sequence": 10,
+   "display_in_project": true,
+   "has_template_ancestor": false,
+   "create_uid": 1,
+   "write_uid": 1,
+   "create_date": "2026-11-27T10:00:00Z",
+   "write_date": "2026-11-27T10:00:00Z"
+  }
+ ],
+ "todo_user": [
+  {
+   "id": 101,
+   "task_id": 68,
+   "user_id": 2,
+   "stage_id": 7
+  },
+  {
+   "id": 102,
+   "task_id": 73,
+   "user_id": 2,
+   "stage_id": 7
+  },
+  {
+   "id": 103,
+   "task_id": 73,
+   "user_id": 5,
+   "stage_id": 14
+  },
+  {
+   "id": 104,
+   "task_id": 77,
+   "user_id": 2,
+   "stage_id": 7
+  },
+  {
+   "id": 105,
+   "task_id": 90,
+   "user_id": 2,
+   "stage_id": 6
+  },
+  {
+   "id": 106,
+   "task_id": 137,
+   "user_id": 2,
+   "stage_id": 6
+  },
+  {
+   "id": 107,
+   "task_id": 95,
+   "user_id": 5,
+   "stage_id": 12
+  },
+  {
+   "id": 120,
+   "task_id": 200,
+   "user_id": 2,
+   "stage_id": 7,
+   "write_uid": 1,
+   "write_date": "2026-11-27T10:00:00Z"
+  }
+ ],
+ "todo_tag": [
+  {
+   "id": "73:15",
+   "project_task_id": 73,
+   "project_tags_id": 15
+  },
+  {
+   "id": "200:15",
+   "project_task_id": 200,
+   "project_tags_id": 15
+  }
+ ],
+ "message": [
+  {
+   "id": 4001,
+   "model": "project.task",
+   "res_id": 68,
+   "message_type": "notification",
+   "subtype_id": 29,
+   "author_id": 3,
+   "body": "<div><p>This new task is not part of any project.</p></div>",
+   "date": "2026-11-28T00:45:07Z"
+  },
+  {
+   "id": 4002,
+   "model": "project.task",
+   "res_id": 137,
+   "message_type": "notification",
+   "subtype_id": 29,
+   "author_id": 3,
+   "body": "<div><p>This new task is not part of any project.</p></div>",
+   "date": "2026-11-28T08:00:00Z"
+  }
+ ],
+ "task": [
+  {
+   "id": 137,
+   "name": "Call the plumber",
+   "priority": "0",
+   "state": "01_in_progress",
+   "active": true,
+   "sequence": 10,
+   "display_in_project": true,
+   "has_template_ancestor": false,
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-11-28T08:00:00Z",
+   "write_date": "2026-11-28T08:00:00Z",
+   "duration_tracking": {
+    "d": "2026-11-28 08:00:00",
+    "s": 0
+   },
+   "is_template": false
+  }
+ ],
+ "follower": [
+  {
+   "id": 900,
+   "res_model": "project.task",
+   "res_id": 137,
+   "partner_id": 3,
+   "partner.name": "Mitchell Admin"
+  }
+ ],
+ "follower_subtype": [
+  {
+   "id": "900:1",
+   "mail_followers_id": 900,
+   "mail_message_subtype_id": 1
+  }
+ ],
+ "project": [
+  {
+   "id": 1,
+   "name": {
+    "en_US": "Office Design"
+   },
+   "label": "Office Design",
+   "company_id": null,
+   "partner_id": 8,
+   "partner_name": "Joel Willis",
+   "partner_phone": "(683)-556-5104",
+   "partner_commercial_id": 8,
+   "allow_billable": true,
+   "sale_line_id": null,
+   "reinvoiced_sale_order_id": null,
+   "privacy_visibility": "portal",
+   "sequence": 10,
+   "active": true,
+   "is_template": null,
+   "is_internal": false,
+   "member_ids": [],
+   "first_stage_id": 1,
+   "first_stage_name": "New",
+   "first_stage_template_id": 28,
+   "follower_map": [
+    {
+     "subtypes": [
+      1
+     ],
+     "partner_id": 6,
+     "task_created": false
+    },
+    {
+     "subtypes": [],
+     "partner_id": 3,
+     "task_created": false
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "name": {
+    "en_US": "Research & Development"
+   },
+   "label": "Research & Development",
+   "company_id": null,
+   "partner_id": null,
+   "partner_name": null,
+   "partner_phone": null,
+   "partner_commercial_id": null,
+   "allow_billable": null,
+   "sale_line_id": null,
+   "reinvoiced_sale_order_id": null,
+   "privacy_visibility": "followers",
+   "sequence": 10,
+   "active": true,
+   "is_template": null,
+   "is_internal": false,
+   "member_ids": [
+    2
+   ],
+   "first_stage_id": 1,
+   "first_stage_name": "New",
+   "first_stage_template_id": 28,
+   "follower_map": [
+    {
+     "subtypes": [
+      1
+     ],
+     "partner_id": 3,
+     "task_created": false
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "name": {
+    "en_US": "Home Construction"
+   },
+   "label": "Home Construction",
+   "company_id": null,
+   "partner_id": 10,
+   "partner_name": "Acme Corporation",
+   "partner_phone": "(603)-996-3829",
+   "partner_commercial_id": 10,
+   "allow_billable": true,
+   "sale_line_id": null,
+   "reinvoiced_sale_order_id": null,
+   "privacy_visibility": "portal",
+   "sequence": 10,
+   "active": true,
+   "is_template": null,
+   "is_internal": false,
+   "member_ids": [],
+   "first_stage_id": 1,
+   "first_stage_name": "New",
+   "first_stage_template_id": 28,
+   "follower_map": [
+    {
+     "subtypes": [
+      1
+     ],
+     "partner_id": 6,
+     "task_created": false
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "name": {
+    "en_US": "Kitchen Assembly"
+   },
+   "label": "Kitchen Assembly",
+   "company_id": null,
+   "partner_id": null,
+   "partner_name": null,
+   "partner_phone": null,
+   "partner_commercial_id": null,
+   "allow_billable": null,
+   "sale_line_id": null,
+   "reinvoiced_sale_order_id": null,
+   "privacy_visibility": "portal",
+   "sequence": 10,
+   "active": true,
+   "is_template": true,
+   "is_internal": false,
+   "member_ids": [],
+   "first_stage_id": 1,
+   "first_stage_name": "New",
+   "first_stage_template_id": 28,
+   "follower_map": [
+    {
+     "subtypes": [
+      1
+     ],
+     "partner_id": 3,
+     "task_created": false
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "name": {
+    "en_US": "Internal"
+   },
+   "label": "Internal",
+   "company_id": 1,
+   "partner_id": null,
+   "partner_name": null,
+   "partner_phone": null,
+   "partner_commercial_id": null,
+   "allow_billable": null,
+   "sale_line_id": null,
+   "reinvoiced_sale_order_id": null,
+   "privacy_visibility": "portal",
+   "sequence": 10,
+   "active": true,
+   "is_template": null,
+   "is_internal": true,
+   "member_ids": [],
+   "first_stage_id": 19,
+   "first_stage_name": "Internal",
+   "first_stage_template_id": null,
+   "follower_map": []
+  },
+  {
+   "id": 12,
+   "name": {
+    "en_US": "After-Sales Services"
+   },
+   "label": "After-Sales Services",
+   "company_id": null,
+   "partner_id": null,
+   "partner_name": null,
+   "partner_phone": null,
+   "partner_commercial_id": null,
+   "allow_billable": true,
+   "sale_line_id": null,
+   "reinvoiced_sale_order_id": null,
+   "privacy_visibility": "followers",
+   "sequence": 10,
+   "active": true,
+   "is_template": null,
+   "is_internal": false,
+   "member_ids": [],
+   "first_stage_id": 1,
+   "first_stage_name": "New",
+   "first_stage_template_id": 28,
+   "follower_map": [
+    {
+     "subtypes": [],
+     "partner_id": 3,
+     "task_created": false
+    }
+   ]
+  },
+  {
+   "id": 13,
+   "name": {
+    "en_US": "AGR - S00035 - Acme Corporation - Sales Order"
+   },
+   "label": "AGR - S00035 - Acme Corporation - Sales Order",
+   "company_id": 1,
+   "partner_id": 10,
+   "partner_name": "Acme Corporation",
+   "partner_phone": "(603)-996-3829",
+   "partner_commercial_id": 10,
+   "allow_billable": true,
+   "sale_line_id": 71,
+   "reinvoiced_sale_order_id": 35,
+   "privacy_visibility": "portal",
+   "sequence": 10,
+   "active": true,
+   "is_template": null,
+   "is_internal": false,
+   "member_ids": [],
+   "first_stage_id": 1,
+   "first_stage_name": "New",
+   "first_stage_template_id": 28,
+   "follower_map": [
+    {
+     "subtypes": [],
+     "partner_id": 8,
+     "task_created": false
+    },
+    {
+     "subtypes": [
+      1
+     ],
+     "partner_id": 3,
+     "task_created": false
+    }
+   ]
+  }
+ ],
+ "subtype": [
+  {
+   "id": 1,
+   "label": "Messages",
+   "description": null,
+   "res_model": null,
+   "internal": null,
+   "default": true,
+   "hidden": null,
+   "sequence": 0
+  },
+  {
+   "id": 2,
+   "label": "Notes",
+   "description": null,
+   "res_model": null,
+   "internal": true,
+   "default": false,
+   "hidden": null,
+   "sequence": 90
+  },
+  {
+   "id": 3,
+   "label": "Activities",
+   "description": null,
+   "res_model": null,
+   "internal": true,
+   "default": false,
+   "hidden": null,
+   "sequence": 100
+  },
+  {
+   "id": 29,
+   "label": "Task Created",
+   "description": "Task Created",
+   "res_model": "project.task",
+   "internal": null,
+   "default": false,
+   "hidden": true,
+   "sequence": 1
+  },
+  {
+   "id": 30,
+   "label": "Stage Changed",
+   "description": "Stage changed",
+   "res_model": "project.task",
+   "internal": null,
+   "default": false,
+   "hidden": null,
+   "sequence": 1
+  },
+  {
+   "id": 31,
+   "label": "Task In Progress",
+   "description": "Task In Progress",
+   "res_model": "project.task",
+   "internal": null,
+   "default": false,
+   "hidden": null,
+   "sequence": 101
+  },
+  {
+   "id": 32,
+   "label": "Changes Requested",
+   "description": "Changes Requested",
+   "res_model": "project.task",
+   "internal": null,
+   "default": false,
+   "hidden": null,
+   "sequence": 102
+  },
+  {
+   "id": 33,
+   "label": "Task Approved",
+   "description": "Task approved",
+   "res_model": "project.task",
+   "internal": null,
+   "default": false,
+   "hidden": null,
+   "sequence": 103
+  },
+  {
+   "id": 34,
+   "label": "Task Cancelled",
+   "description": "Task cancelled",
+   "res_model": "project.task",
+   "internal": null,
+   "default": false,
+   "hidden": null,
+   "sequence": 104
+  },
+  {
+   "id": 35,
+   "label": "Task Done",
+   "description": "Task done",
+   "res_model": "project.task",
+   "internal": null,
+   "default": false,
+   "hidden": null,
+   "sequence": 105
+  },
+  {
+   "id": 36,
+   "label": "Task Waiting",
+   "description": "Task Waiting",
+   "res_model": "project.task",
+   "internal": null,
+   "default": false,
+   "hidden": false,
+   "sequence": 106
+  },
+  {
+   "id": 37,
+   "label": "Task Rating",
+   "description": null,
+   "res_model": "project.task",
+   "internal": null,
+   "default": false,
+   "hidden": true,
+   "sequence": 108
+  },
+  {
+   "id": 38,
+   "label": "Update Created",
+   "description": "Update Created",
+   "res_model": "project.update",
+   "internal": null,
+   "default": false,
+   "hidden": true,
+   "sequence": 1
+  },
+  {
+   "id": 39,
+   "label": "Project Stage Changed",
+   "description": null,
+   "res_model": "project.project",
+   "internal": null,
+   "default": false,
+   "hidden": true,
+   "sequence": 9
+  },
+  {
+   "id": 40,
+   "label": "Task Created",
+   "description": null,
+   "res_model": "project.project",
+   "internal": null,
+   "default": false,
+   "hidden": null,
+   "sequence": 10
+  },
+  {
+   "id": 41,
+   "label": "Task Stage Changed",
+   "description": null,
+   "res_model": "project.project",
+   "internal": null,
+   "default": false,
+   "hidden": null,
+   "sequence": 16
+  },
+  {
+   "id": 42,
+   "label": "Task Rating",
+   "description": null,
+   "res_model": "project.project",
+   "internal": null,
+   "default": false,
+   "hidden": true,
+   "sequence": 27
+  },
+  {
+   "id": 43,
+   "label": "Update Created",
+   "description": null,
+   "res_model": "project.project",
+   "internal": null,
+   "default": false,
+   "hidden": true,
+   "sequence": 19
+  },
+  {
+   "id": 44,
+   "label": "Task In Progress",
+   "description": null,
+   "res_model": "project.project",
+   "internal": null,
+   "default": false,
+   "hidden": null,
+   "sequence": 20
+  },
+  {
+   "id": 45,
+   "label": "Changes Requested",
+   "description": null,
+   "res_model": "project.project",
+   "internal": null,
+   "default": false,
+   "hidden": null,
+   "sequence": 21
+  },
+  {
+   "id": 46,
+   "label": "Task Approved",
+   "description": null,
+   "res_model": "project.project",
+   "internal": null,
+   "default": false,
+   "hidden": null,
+   "sequence": 22
+  },
+  {
+   "id": 47,
+   "label": "Task Canceled",
+   "description": null,
+   "res_model": "project.project",
+   "internal": null,
+   "default": false,
+   "hidden": null,
+   "sequence": 23
+  },
+  {
+   "id": 48,
+   "label": "Task Done",
+   "description": null,
+   "res_model": "project.project",
+   "internal": null,
+   "default": false,
+   "hidden": null,
+   "sequence": 24
+  },
+  {
+   "id": 49,
+   "label": "Task Waiting",
+   "description": null,
+   "res_model": "project.project",
+   "internal": null,
+   "default": false,
+   "hidden": false,
+   "sequence": 25
+  }
+ ],
+ "mail_template": [
+  {
+   "id": 28,
+   "name": {
+    "en_US": "Project: Request Acknowledgment"
+   },
+   "label": "Project: Request Acknowledgment",
+   "model": "project.task",
+   "subject": {
+    "en_US": "Reception of {{ object.name }}"
+   },
+   "body_html": {
+    "en_US": "<div>\n    Dear <t t-out=\"object.partner_id.name or 'customer'\">Brandon Freeman</t>,<br><br>\n    Thank you for contacting us. We appreciate your interest in our products/services.<br>\n    Our team is currently reviewing your inquiry and will respond to your email as soon as possible.<br>\n    If you have any further questions or concerns in the meantime, please do not hesitate to let us know. We are here to help.<br><br>\n    Thank you for your patience.<br>\n    Best regards,\n    <t t-if=\"user.signature\">\n        <br>\n        <div data-o-mail-quote=\"1\">--<br data-o-mail-quote=\"1\"><t t-out=\"user.signature or ''\">Mitchell Admin</t></div>\n    </t>\n</div>\n        "
+   },
+   "use_default_to": true,
+   "email_to": null,
+   "partner_to": null
+  }
+ ],
+ "sale_line": [
+  {
+   "id": 4,
+   "order_id": 2,
+   "order_name": "S00002",
+   "order_date": "2026-10-28T00:44:00",
+   "order_partner_id": 12,
+   "order_commercial_partner_id": 12,
+   "invoice_commercial_partner_id": 12,
+   "shipping_commercial_partner_id": 12,
+   "customer_name": "Ready Mat",
+   "sequence": 10,
+   "name": "",
+   "product_label": "Virtual Interior Design",
+   "is_service": true,
+   "is_expense": null,
+   "state": "draft",
+   "remaining_hours": 0,
+   "company_id": 1,
+   "display_type": null
+  },
+  {
+   "id": 5,
+   "order_id": 2,
+   "order_name": "S00002",
+   "order_date": "2026-10-28T00:44:00",
+   "order_partner_id": 12,
+   "order_commercial_partner_id": 12,
+   "invoice_commercial_partner_id": 12,
+   "shipping_commercial_partner_id": 12,
+   "customer_name": "Ready Mat",
+   "sequence": 10,
+   "name": "",
+   "product_label": "Virtual Home Staging",
+   "is_service": true,
+   "is_expense": null,
+   "state": "draft",
+   "remaining_hours": 0,
+   "company_id": 1,
+   "display_type": null
+  },
+  {
+   "id": 6,
+   "order_id": 3,
+   "order_name": "S00003",
+   "order_date": "2026-11-28T00:44:59",
+   "order_partner_id": 12,
+   "order_commercial_partner_id": 12,
+   "invoice_commercial_partner_id": 12,
+   "shipping_commercial_partner_id": 12,
+   "customer_name": "Ready Mat",
+   "sequence": 10,
+   "name": "",
+   "product_label": "Virtual Interior Design",
+   "is_service": true,
+   "is_expense": null,
+   "state": "draft",
+   "remaining_hours": 0,
+   "company_id": 1,
+   "display_type": null
+  },
+  {
+   "id": 63,
+   "order_id": 33,
+   "order_name": "S00033",
+   "order_date": "2026-11-28T00:45:08",
+   "order_partner_id": 10,
+   "order_commercial_partner_id": 10,
+   "invoice_commercial_partner_id": 10,
+   "shipping_commercial_partner_id": 10,
+   "customer_name": "Acme Corporation",
+   "sequence": 1,
+   "name": "",
+   "product_label": "Wiring Services",
+   "is_service": true,
+   "is_expense": null,
+   "state": "sale",
+   "remaining_hours": 5,
+   "company_id": 1,
+   "display_type": null
+  },
+  {
+   "id": 65,
+   "order_id": 34,
+   "order_name": "S00034",
+   "order_date": "2026-11-28T00:45:08",
+   "order_partner_id": 10,
+   "order_commercial_partner_id": 10,
+   "invoice_commercial_partner_id": 10,
+   "shipping_commercial_partner_id": 10,
+   "customer_name": "Acme Corporation",
+   "sequence": 2,
+   "name": "",
+   "product_label": "Painting",
+   "is_service": true,
+   "is_expense": null,
+   "state": "sale",
+   "remaining_hours": 7,
+   "company_id": 1,
+   "display_type": null
+  },
+  {
+   "id": 66,
+   "order_id": 34,
+   "order_name": "S00034",
+   "order_date": "2026-11-28T00:45:08",
+   "order_partner_id": 10,
+   "order_commercial_partner_id": 10,
+   "invoice_commercial_partner_id": 10,
+   "shipping_commercial_partner_id": 10,
+   "customer_name": "Acme Corporation",
+   "sequence": 2,
+   "name": "Professional furniture assembly service",
+   "product_label": "Furniture Assembly",
+   "is_service": true,
+   "is_expense": null,
+   "state": "sale",
+   "remaining_hours": 3,
+   "company_id": 1,
+   "display_type": null
+  },
+  {
+   "id": 67,
+   "order_id": 34,
+   "order_name": "S00034",
+   "order_date": "2026-11-28T00:45:08",
+   "order_partner_id": 10,
+   "order_commercial_partner_id": 10,
+   "invoice_commercial_partner_id": 10,
+   "shipping_commercial_partner_id": 10,
+   "customer_name": "Acme Corporation",
+   "sequence": 2,
+   "name": "",
+   "product_label": "Flooring Services",
+   "is_service": true,
+   "is_expense": null,
+   "state": "sale",
+   "remaining_hours": 2,
+   "company_id": 1,
+   "display_type": null
+  },
+  {
+   "id": 68,
+   "order_id": 34,
+   "order_name": "S00034",
+   "order_date": "2026-11-28T00:45:08",
+   "order_partner_id": 10,
+   "order_commercial_partner_id": 10,
+   "invoice_commercial_partner_id": 10,
+   "shipping_commercial_partner_id": 10,
+   "customer_name": "Acme Corporation",
+   "sequence": 2,
+   "name": "",
+   "product_label": "Plumbing Services",
+   "is_service": true,
+   "is_expense": null,
+   "state": "sale",
+   "remaining_hours": 2,
+   "company_id": 1,
+   "display_type": null
+  },
+  {
+   "id": 69,
+   "order_id": 3,
+   "order_name": "S00003",
+   "order_date": "2026-11-28T00:44:59",
+   "order_partner_id": 12,
+   "order_commercial_partner_id": 12,
+   "invoice_commercial_partner_id": 12,
+   "shipping_commercial_partner_id": 12,
+   "customer_name": "Ready Mat",
+   "sequence": 10,
+   "name": "",
+   "product_label": "Deposit",
+   "is_service": true,
+   "is_expense": null,
+   "state": "draft",
+   "remaining_hours": 0,
+   "company_id": 1,
+   "display_type": null
+  },
+  {
+   "id": 70,
+   "order_id": 35,
+   "order_name": "S00035",
+   "order_date": "2026-11-09T00:45:11.142941",
+   "order_partner_id": 10,
+   "order_commercial_partner_id": 10,
+   "invoice_commercial_partner_id": 10,
+   "shipping_commercial_partner_id": 10,
+   "customer_name": "Acme Corporation",
+   "sequence": 1,
+   "name": "",
+   "product_label": "Customer Care (Prepaid Hours)",
+   "is_service": true,
+   "is_expense": null,
+   "state": "sale",
+   "remaining_hours": -10,
+   "company_id": 1,
+   "display_type": null
+  },
+  {
+   "id": 71,
+   "order_id": 35,
+   "order_name": "S00035",
+   "order_date": "2026-11-09T00:45:11.142941",
+   "order_partner_id": 10,
+   "order_commercial_partner_id": 10,
+   "invoice_commercial_partner_id": 10,
+   "shipping_commercial_partner_id": 10,
+   "customer_name": "Acme Corporation",
+   "sequence": 2,
+   "name": "",
+   "product_label": "Senior Architect (Invoice on Timesheets)",
+   "is_service": true,
+   "is_expense": null,
+   "state": "sale",
+   "remaining_hours": 0,
+   "company_id": 1,
+   "display_type": null
+  },
+  {
+   "id": 72,
+   "order_id": 35,
+   "order_name": "S00035",
+   "order_date": "2026-11-09T00:45:11.142941",
+   "order_partner_id": 10,
+   "order_commercial_partner_id": 10,
+   "invoice_commercial_partner_id": 10,
+   "shipping_commercial_partner_id": 10,
+   "customer_name": "Acme Corporation",
+   "sequence": 3,
+   "name": "",
+   "product_label": "Kitchen Assembly (Milestones)",
+   "is_service": true,
+   "is_expense": null,
+   "state": "sale",
+   "remaining_hours": 0,
+   "company_id": 1,
+   "display_type": null
+  },
+  {
+   "id": 73,
+   "order_id": 35,
+   "order_name": "S00035",
+   "order_date": "2026-11-09T00:45:11.142941",
+   "order_partner_id": 10,
+   "order_commercial_partner_id": 10,
+   "invoice_commercial_partner_id": 10,
+   "shipping_commercial_partner_id": 10,
+   "customer_name": "Acme Corporation",
+   "sequence": 2,
+   "name": "",
+   "product_label": "Senior Architect (Invoice on Timesheets)",
+   "is_service": true,
+   "is_expense": null,
+   "state": "sale",
+   "remaining_hours": 0,
+   "company_id": 1,
+   "display_type": null
+  },
+  {
+   "id": 74,
+   "order_id": 35,
+   "order_name": "S00035",
+   "order_date": "2026-11-09T00:45:11.142941",
+   "order_partner_id": 10,
+   "order_commercial_partner_id": 10,
+   "invoice_commercial_partner_id": 10,
+   "shipping_commercial_partner_id": 10,
+   "customer_name": "Acme Corporation",
+   "sequence": 2,
+   "name": "",
+   "product_label": "Senior Architect (Invoice on Timesheets)",
+   "is_service": true,
+   "is_expense": null,
+   "state": "sale",
+   "remaining_hours": 0,
+   "company_id": 1,
+   "display_type": null
+  },
+  {
+   "id": 75,
+   "order_id": 35,
+   "order_name": "S00035",
+   "order_date": "2026-11-09T00:45:11.142941",
+   "order_partner_id": 10,
+   "order_commercial_partner_id": 10,
+   "invoice_commercial_partner_id": 10,
+   "shipping_commercial_partner_id": 10,
+   "customer_name": "Acme Corporation",
+   "sequence": 2,
+   "name": "",
+   "product_label": "Junior Architect (Invoice on Timesheets)",
+   "is_service": true,
+   "is_expense": null,
+   "state": "sale",
+   "remaining_hours": 0,
+   "company_id": 1,
+   "display_type": null
+  },
+  {
+   "id": 76,
+   "order_id": 35,
+   "order_name": "S00035",
+   "order_date": "2026-11-09T00:45:11.142941",
+   "order_partner_id": 10,
+   "order_commercial_partner_id": 10,
+   "invoice_commercial_partner_id": 10,
+   "shipping_commercial_partner_id": 10,
+   "customer_name": "Acme Corporation",
+   "sequence": 2,
+   "name": "",
+   "product_label": "Junior Architect (Invoice on Timesheets)",
+   "is_service": true,
+   "is_expense": null,
+   "state": "sale",
+   "remaining_hours": 0,
+   "company_id": 1,
+   "display_type": null
+  },
+  {
+   "id": 77,
+   "order_id": 35,
+   "order_name": "S00035",
+   "order_date": "2026-11-09T00:45:11.142941",
+   "order_partner_id": 10,
+   "order_commercial_partner_id": 10,
+   "invoice_commercial_partner_id": 10,
+   "shipping_commercial_partner_id": 10,
+   "customer_name": "Acme Corporation",
+   "sequence": 3,
+   "name": "",
+   "product_label": "Furniture Delivery (Manual)",
+   "is_service": true,
+   "is_expense": null,
+   "state": "sale",
+   "remaining_hours": 0,
+   "company_id": 1,
+   "display_type": null
+  },
+  {
+   "id": 78,
+   "order_id": 36,
+   "order_name": "S00036",
+   "order_date": "2026-10-26T00:45:11.1435",
+   "order_partner_id": 12,
+   "order_commercial_partner_id": 12,
+   "invoice_commercial_partner_id": 12,
+   "shipping_commercial_partner_id": 12,
+   "customer_name": "Ready Mat",
+   "sequence": 1,
+   "name": "",
+   "product_label": "Customer Care (Prepaid Hours)",
+   "is_service": true,
+   "is_expense": null,
+   "state": "sale",
+   "remaining_hours": 134,
+   "company_id": 1,
+   "display_type": null
+  },
+  {
+   "id": 79,
+   "order_id": 36,
+   "order_name": "S00036",
+   "order_date": "2026-10-26T00:45:11.1435",
+   "order_partner_id": 12,
+   "order_commercial_partner_id": 12,
+   "invoice_commercial_partner_id": 12,
+   "shipping_commercial_partner_id": 12,
+   "customer_name": "Ready Mat",
+   "sequence": 2,
+   "name": "",
+   "product_label": "Junior Architect (Invoice on Timesheets)",
+   "is_service": true,
+   "is_expense": null,
+   "state": "sale",
+   "remaining_hours": 0,
+   "company_id": 1,
+   "display_type": null
+  },
+  {
+   "id": 80,
+   "order_id": 36,
+   "order_name": "S00036",
+   "order_date": "2026-10-26T00:45:11.1435",
+   "order_partner_id": 12,
+   "order_commercial_partner_id": 12,
+   "invoice_commercial_partner_id": 12,
+   "shipping_commercial_partner_id": 12,
+   "customer_name": "Ready Mat",
+   "sequence": 3,
+   "name": "",
+   "product_label": "Furniture Delivery (Manual)",
+   "is_service": true,
+   "is_expense": null,
+   "state": "sale",
+   "remaining_hours": 0,
+   "company_id": 1,
+   "display_type": null
+  },
+  {
+   "id": 81,
+   "order_id": 36,
+   "order_name": "S00036",
+   "order_date": "2026-10-26T00:45:11.1435",
+   "order_partner_id": 12,
+   "order_commercial_partner_id": 12,
+   "invoice_commercial_partner_id": 12,
+   "shipping_commercial_partner_id": 12,
+   "customer_name": "Ready Mat",
+   "sequence": 4,
+   "name": "",
+   "product_label": "Kitchen Assembly (Milestones)",
+   "is_service": true,
+   "is_expense": null,
+   "state": "sale",
+   "remaining_hours": 0,
+   "company_id": 1,
+   "display_type": null
+  },
+  {
+   "id": 82,
+   "order_id": 37,
+   "order_name": "S00037",
+   "order_date": "2026-11-23T00:45:11.14387",
+   "order_partner_id": 10,
+   "order_commercial_partner_id": 10,
+   "invoice_commercial_partner_id": 10,
+   "shipping_commercial_partner_id": 10,
+   "customer_name": "Acme Corporation",
+   "sequence": 1,
+   "name": "",
+   "product_label": "Customer Care (Prepaid Hours)",
+   "is_service": true,
+   "is_expense": null,
+   "state": "sale",
+   "remaining_hours": 5,
+   "company_id": 1,
+   "display_type": null
+  },
+  {
+   "id": 83,
+   "order_id": 37,
+   "order_name": "S00037",
+   "order_date": "2026-11-23T00:45:11.14387",
+   "order_partner_id": 10,
+   "order_commercial_partner_id": 10,
+   "invoice_commercial_partner_id": 10,
+   "shipping_commercial_partner_id": 10,
+   "customer_name": "Acme Corporation",
+   "sequence": 2,
+   "name": "",
+   "product_label": "Senior Architect (Invoice on Timesheets)",
+   "is_service": true,
+   "is_expense": null,
+   "state": "sale",
+   "remaining_hours": 0,
+   "company_id": 1,
+   "display_type": null
+  },
+  {
+   "id": 84,
+   "order_id": 37,
+   "order_name": "S00037",
+   "order_date": "2026-11-23T00:45:11.14387",
+   "order_partner_id": 10,
+   "order_commercial_partner_id": 10,
+   "invoice_commercial_partner_id": 10,
+   "shipping_commercial_partner_id": 10,
+   "customer_name": "Acme Corporation",
+   "sequence": 3,
+   "name": "",
+   "product_label": "Furniture Delivery (Manual)",
+   "is_service": true,
+   "is_expense": null,
+   "state": "sale",
+   "remaining_hours": 0,
+   "company_id": 1,
+   "display_type": null
+  },
+  {
+   "id": 85,
+   "order_id": 36,
+   "order_name": "S00036",
+   "order_date": "2026-10-26T00:45:11.1435",
+   "order_partner_id": 12,
+   "order_commercial_partner_id": 12,
+   "invoice_commercial_partner_id": 12,
+   "shipping_commercial_partner_id": 12,
+   "customer_name": "Ready Mat",
+   "sequence": 4,
+   "name": "",
+   "product_label": "Kitchen Assembly (Milestones)",
+   "is_service": true,
+   "is_expense": null,
+   "state": "sale",
+   "remaining_hours": 0,
+   "company_id": 1,
+   "display_type": null
+  },
+  {
+   "id": 86,
+   "order_id": 38,
+   "order_name": "S00038",
+   "order_date": "2026-11-28T00:45:11",
+   "order_partner_id": 10,
+   "order_commercial_partner_id": 10,
+   "invoice_commercial_partner_id": 10,
+   "shipping_commercial_partner_id": 10,
+   "customer_name": "Acme Corporation",
+   "sequence": 1,
+   "name": "",
+   "product_label": "Elevator Installation",
+   "is_service": true,
+   "is_expense": null,
+   "state": "sale",
+   "remaining_hours": 15,
+   "company_id": 1,
+   "display_type": null
+  },
+  {
+   "id": 87,
+   "order_id": 38,
+   "order_name": "S00038",
+   "order_date": "2026-11-28T00:45:11",
+   "order_partner_id": 10,
+   "order_commercial_partner_id": 10,
+   "invoice_commercial_partner_id": 10,
+   "shipping_commercial_partner_id": 10,
+   "customer_name": "Acme Corporation",
+   "sequence": 2,
+   "name": "",
+   "product_label": "Solar Panel Installation",
+   "is_service": true,
+   "is_expense": null,
+   "state": "sale",
+   "remaining_hours": 0,
+   "company_id": 1,
+   "display_type": null
+  },
+  {
+   "id": 88,
+   "order_id": 38,
+   "order_name": "S00038",
+   "order_date": "2026-11-28T00:45:11",
+   "order_partner_id": 10,
+   "order_commercial_partner_id": 10,
+   "invoice_commercial_partner_id": 10,
+   "shipping_commercial_partner_id": 10,
+   "customer_name": "Acme Corporation",
+   "sequence": 1,
+   "name": "",
+   "product_label": "Interior Designing",
+   "is_service": true,
+   "is_expense": null,
+   "state": "sale",
+   "remaining_hours": 0,
+   "company_id": 1,
+   "display_type": null
+  },
+  {
+   "id": 89,
+   "order_id": 38,
+   "order_name": "S00038",
+   "order_date": "2026-11-28T00:45:11",
+   "order_partner_id": 10,
+   "order_commercial_partner_id": 10,
+   "invoice_commercial_partner_id": 10,
+   "shipping_commercial_partner_id": 10,
+   "customer_name": "Acme Corporation",
+   "sequence": 2,
+   "name": "",
+   "product_label": "Roofing",
+   "is_service": true,
+   "is_expense": null,
+   "state": "sale",
+   "remaining_hours": 0,
+   "company_id": 1,
+   "display_type": null
+  }
+ ],
+ "company": [
+  {
+   "id": 3,
+   "name": "My Company (Chicago)",
+   "email": "chicago@yourcompany.com"
+  },
+  {
+   "id": 2,
+   "name": "My US Company",
+   "email": null
+  },
+  {
+   "id": 1,
+   "name": "My Company (San Francisco)",
+   "email": "info@yourcompany.com"
+  }
+ ]
+}

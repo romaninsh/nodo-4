@@ -1,0 +1,283 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# "Convert to Task" (chunk 09, the user's Q-V1): turns my to-do into a task of an existing
+# project, writing exactly what Odoo's conversion wrote for tasks 224-226: the dialog's assignee
+# and tag changes (notices, followers, personal stage rows), the project, its first stage, its
+# company, the customer and phone (billable projects), the sales order item by Odoo's rule, the
+# state and stage stamps, duration tracking, the project's followers, ONE tracking message
+# (Stage Changed), and the first stage's "Reception of …" message to the customer, whose email
+# nodo-4 then sends itself (Q-V2). Spec: agents/chunks/09-convert/notes/convert.md, email.md,
+# sale-line.md; mockups/convert.html.
+#
+# `preview: true` checks and computes the same, writes nothing and returns what would happen
+# (the dialog's consequence line).
+# The writes are one atomic block; the email is sent after it (actions can't run inside one),
+# and a failed send never undoes the conversion: it is returned and the message shows it.
+# Returns #{ task_id, project, email: "sent" | "failed" | "none", email_to, email_error }.
+kind: script
+label: Convert to Task
+table: todo
+params:
+  project_id: { type: int, required: false }
+  # The dialog's full new set of assignees (user ids), when changed.
+  user_ids: { type: array, required: false }
+  # The dialog's full new set of existing tag ids, when changed.
+  tag_ids: { type: array, required: false }
+  # Names picked as `Create "<name>"`.
+  new_tags: { type: array, required: false }
+  preview: { type: bool, required: false }
+body: |
+  import "board" as b;
+  import "odoo_mail" as m;
+  import "tags" as tg;
+  import "convert" as cv;
+  import "sale_line" as sl;
+  import "task_access" as acc;
+
+  let me = session.uid;
+  if me == () { fail("Sign in first"); }
+  let tid = parse_int(`${row.id}`);
+
+  // 1. Checks (the row rules are lifted in this action).
+  let rels = table("todo_user").where("task_id", tid).list();
+  let old_ids = [];
+  let mine = ();
+  for r in rels {
+    old_ids.push(parse_int(`${r.user_id}`));
+    if r.user_id == me { mine = r; }
+  }
+  if mine == () { fail("You are not on this to-do"); }
+  let t = table("todo").get(tid);
+  if t == () { fail("You are not on this to-do"); }
+  if t.project_id != () || t.parent_id != () || t.is_template == true { fail("Only to-dos can be converted"); }
+  let author = table("person").get(me);
+  if author == () || author.is_project_user != true { fail("Only Project users can convert to-dos"); }
+  if args.project_id == () || `${args.project_id}` == "" { fail("Choose a project"); }
+  let project = table("project").get(parse_int(`${args.project_id}`));
+  if !cv::pickable(project, author) { fail("That project can't be picked"); }
+  if project.first_stage_id == () { fail("That project has no stages"); }
+  let pid = parse_int(`${project.id}`);
+  let stage_id = parse_int(`${project.first_stage_id}`);
+  let company_id = if project.company_id == () { () } else { parse_int(`${project.company_id}`) };
+  let at = now();
+
+  // 2. Customer, sales order item, the stage's email.
+  let customer_id = sl::task_customer(project);
+  let customer = if customer_id == () { () } else { table("partner").get(customer_id) };
+  let line = sl::task_sale_line(project, customer, company_id, table("sale_line"));
+  let rendered = ();
+  if project.first_stage_template_id != () {
+    let tpl = table("mail_template").get(parse_int(`${project.first_stage_template_id}`));
+    rendered = cv::render(tpl, t.name, if customer == () { () } else { customer.name }, author.signature);
+    if rendered == () { fail("This project's first stage sends an email nodo-4 can't write yet"); }
+  }
+  let emailed = customer != () && rendered != ();
+  if args.preview == true {
+    let who = if customer == () { () } else { customer.name };
+    let label = if line == () { () } else { line.label };
+    return #{
+      project: project.label, stage: project.first_stage_name, customer: who,
+      sale_line: label, email_to: if emailed { who } else { () },
+      text: cv::consequence(t.name, project, project.first_stage_name, who, label),
+    };
+  }
+
+  // 3. Assignees: the dialog's set, less those Odoo removes (outside the project's company;
+  // portal users who don't follow the project).
+  // The project's followers with their task subtypes (table/project.yaml follower_map).
+  let project_followers = if project.follower_map == () { [] } else { project.follower_map };
+  let people = #{};
+  for id in old_ids { people[`${id}`] = table("person").get(id); }
+  let wanted = if args.user_ids == () { old_ids } else { args.user_ids };
+  let final_ids = [];
+  for raw in wanted {
+    let id = parse_int(`${raw}`);
+    if final_ids.contains(id) { continue; }
+    if people[`${id}`] == () { people[`${id}`] = table("person").get(id); }
+    let p = people[`${id}`];
+    if p != () && company_id != () && !acc::has_id(p.company_ids, company_id) { continue; }
+    if p != () && p.share == true {
+      let follows = false;
+      for f in project_followers { if parse_int(`${f.partner_id}`) == p.partner_id { follows = true; } }
+      if !follows { continue; }
+    }
+    final_ids.push(id);
+  }
+  let users = b::apply_users(old_ids, final_ids, people);
+  if users.refuse != () { fail(users.refuse); }
+  let add = [];
+  for id in users.add {
+    let u = people[`${id}`];
+    u.uid = id;
+    add.push(u);
+  }
+
+  // Tags.
+  let current_tags = [];
+  for l in table("todo_tag").where("project_task_id", tid).list() { current_tags.push(parse_int(`${l.project_tags_id}`)); }
+  let target = [];
+  if args.tag_ids != () {
+    for raw in args.tag_ids {
+      let id = parse_int(`${raw}`);
+      if target.contains(id) { continue; }
+      if table("tag").get(id) == () { fail(`Tag ${id} doesn't exist`); }
+      target.push(id);
+    }
+  } else {
+    target = current_tags;
+  }
+  let create_tags = [];
+  let all_tags = table("tag").list();
+  for n in tg::clean_names(args.new_tags) {
+    let id = tg::find(all_tags, n.name, session.lang, ());
+    if id == () { create_tags.push(n); } else if !target.contains(id) { target.push(id); }
+  }
+
+
+  let result = atomic {
+    // 4. The assignee and tag links, while the row is still a to-do.
+    for r in rels {
+      if users.remove.contains(parse_int(`${r.user_id}`)) { table("todo_user").delete(r.id); }
+    }
+    for u in add {
+      let first = b::first_stage(table("personal_stage").where("user_id", u.uid).list());
+      if first == () {
+        for s in m::default_stages(u.uid, at) {
+          let sid = table("personal_stage").insert(s);
+          if first == () { first = sid; }
+        }
+      }
+      table("todo_user").insert(#{ task_id: tid, user_id: u.uid, stage_id: first });
+      if table("follower").where("res_model", "project.task").where("res_id", tid).where("partner_id", u.partner_id).count() == 0 {
+        let fid = table("follower").insert(m::follower_row(tid, u.partner_id));
+        table("follower_subtype").insert(#{ mail_followers_id: fid, mail_message_subtype_id: 1 });
+      }
+    }
+    let link_add = [];
+    for id in target { if !current_tags.contains(id) { link_add.push(id); } }
+    for n in create_tags {
+      link_add.push(tg::create(table("tag"), n.name, session.lang, if n.color == () { random_int(1, 11) } else { n.color }));
+    }
+    for l in table("todo_tag").where("project_task_id", tid).list() {
+      if !target.contains(parse_int(`${l.project_tags_id}`)) { table("todo_tag").delete(l.id); }
+    }
+    for id in link_add { table("todo_tag").insert(#{ project_task_id: tid, project_tags_id: id }); }
+    for u in add {
+      if u.uid == me { continue; }
+      let nid = table("message").insert(m::assigned(tid, t.name, u, author, at));
+      table("message_partner").insert(#{ mail_message_id: nid, res_partner_id: u.partner_id });
+      table("notification").insert(m::inbox_notification(nid, u, author));
+    }
+
+    // 5. The task row.
+    let patch = #{
+      project_id: pid,
+      stage_id: stage_id,
+      company_id: company_id,
+      partner_id: customer_id,
+      partner_phone: if customer == () { () } else { project.partner_phone },
+      sale_line_id: if line == () { () } else { line.sale_line_id },
+      sale_order_id: if line == () { () } else { line.sale_order_id },
+      duration_tracking: cv::duration(t.duration_tracking, stage_id, at),
+      write_uid: me,
+    };
+    if !cv::keeps_state(t.state) {
+      patch.state = "01_in_progress";
+      patch.date_last_stage_update = m::seconds(at);
+    }
+    if old_ids.len() == 0 && add.len() > 0 { patch.date_assign = m::seconds(at); }
+    if emailed {
+      let hex = "0123456789abcdef";
+      patch.access_token = random_string(8, hex) + "-" + random_string(4, hex) + "-4" + random_string(3, hex) + "-"
+        + random_string(1, "89ab") + random_string(3, hex) + "-" + random_string(12, hex);
+    }
+    table("task").patch(tid, patch);
+
+    // 6. The project's followers follow the task (their task subtypes added; none removed).
+    let notify = [];
+    for f in project_followers {
+      let fpid = parse_int(`${f.partner_id}`);
+      // "Task Created" of the project: told of the conversion (not me).
+      if f.task_created == true && fpid != author.partner_id { notify.push(fpid); }
+      let wanted_subtypes = [];
+      if f.subtypes != () { for s in f.subtypes { wanted_subtypes.push(parse_int(`${s}`)); } }
+      let have = table("follower").where("res_model", "project.task").where("res_id", tid).where("partner_id", fpid).first();
+      if have == () {
+        let fid = table("follower").insert(m::follower_row(tid, fpid));
+        for s in wanted_subtypes { table("follower_subtype").insert(#{ mail_followers_id: fid, mail_message_subtype_id: s }); }
+      } else {
+        let got = [];
+        for s in table("follower_subtype").where("mail_followers_id", have.id).list() { got.push(parse_int(`${s.mail_message_subtype_id}`)); }
+        for s in wanted_subtypes { if !got.contains(s) { table("follower_subtype").insert(#{ mail_followers_id: have.id, mail_message_subtype_id: s }); } }
+      }
+    }
+    let notice_id = ();
+    if notify.len() > 0 {
+      notice_id = table("message").insert(cv::converted_notice(tid, author, at));
+      for p in notify {
+        table("message_partner").insert(#{ mail_message_id: notice_id, res_partner_id: p });
+        let u = table("person").where("partner_id", p).first();
+        if u != () && u.share != true && u.active == true {
+          table("notification").insert(m::inbox_notification(notice_id, #{ partner_id: p }, author));
+        } else {
+          let pr = table("partner").get(p);
+          table("notification").insert(#{ author_id: author.partner_id, mail_message_id: notice_id, res_partner_id: p,
+            mail_email_address: if pr == () { () } else { pr.email }, notification_type: "email",
+            notification_status: "ready", is_read: true, read_date: m::seconds(at) });
+        }
+      }
+    }
+
+    // 7. ONE tracking message: Stage Changed, under the task's last message.
+    let lines = [
+      #{ seq: 4, label: "Project", old: "None", "new": project.label },
+      #{ seq: 6, label: "Stage", old: "None", "new": project.first_stage_name },
+    ];
+    if users.line != () { lines.push(users.line); }
+    if customer != () { lines.push(#{ seq: 10, label: "Customer", old: "None", "new": customer.name }); }
+    if line != () { lines.push(#{ seq: 11, label: "Sales Order Item", old: "None", "new": line.label }); }
+    let parent = b::post_parent(table("message").where("model", "project.task").where("res_id", tid).list());
+    let tracking = m::tracking(tid, author, lines, "stage", parent, at);
+    tracking.subtype_id = 30;
+    let tracking_id = table("message").insert(tracking);
+
+    // 8. The first stage's template message; to the customer when there is one.
+    let reception = ();
+    if rendered != () {
+      reception = table("message").insert(cv::template_message(tid, rendered, author, tracking_id, at));
+      if customer != () {
+        table("message_partner").insert(#{ mail_message_id: reception, res_partner_id: customer_id });
+        if table("follower").where("res_model", "project.task").where("res_id", tid).where("partner_id", customer_id).count() == 0 {
+          let fid = table("follower").insert(m::follower_row(tid, customer_id));
+          for s in m::default_subtypes(table("subtype").list(), false) { table("follower_subtype").insert(#{ mail_followers_id: fid, mail_message_subtype_id: s }); }
+        }
+        table("notification").insert(#{ author_id: author.partner_id, mail_message_id: reception, res_partner_id: customer_id,
+          mail_email_address: customer.email, notification_type: "email", notification_status: "ready",
+          is_read: true, read_date: m::seconds(at) });
+      }
+    }
+    #{ reception: reception, notice: notice_id }
+  };
+
+  // 9. The email(s), after the block: a failure is reported, never thrown.
+  let out = #{ task_id: tid, project: project.label, email: "none", email_to: (), email_error: () };
+  for mid in [result.notice, result.reception] {
+    if mid == () { continue; }
+    // "Dear customer" with no recipient: nothing to send (226).
+    if mid == result.reception && !emailed { continue; }
+    let res = ();
+    try {
+      res = actions.send_email(#{ message_id: mid, record_name: t.name });
+    } catch (err) {
+      res = #{ sent: 0, failed: 1, errors: [#{ name: "", reason: `${err}` }], attempts: [], logged: true };
+    }
+    if res.logged != true { for a in res.attempts { log_event(a); } }
+    if mid != result.reception { continue; }
+    out.email_to = customer.name;
+    if res.failed > 0 {
+      out.email = "failed";
+      out.email_error = res.errors[0].reason;
+    } else if res.sent > 0 {
+      out.email = "sent";
+    }
+  }
+  out

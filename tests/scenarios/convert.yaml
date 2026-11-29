@@ -23,8 +23,7 @@ scenarios:
         assert:
           - plumber.project_id == 2
           - 'table("todo_user").get(106).stage_id == 6'
-        # nodo-4's own conversion (what-if `nodo-converts`) joins with convert_to_task in the
-        # next pull request; naming it before it is written turns the strict CI run yellow.
+        what_if: [nodo-converts]
 
       - step: A client still sends toggle_done for it
         do: { record: $plumber, action: toggle_done }
@@ -54,3 +53,7 @@ scenarios:
           - plumber.priority == "0"
           - plumber.write_uid == 2
           - 'table("todo_user").get(106).stage_id == 6'
+
+  # nodo-4 converts instead (convert_to_task): written in convert_nodo.yaml, on its own fixture.
+  nodo-converts:
+    skip: "convert_nodo.yaml: the conversion as Odoo writes it (224-226), on fixture `convert`"

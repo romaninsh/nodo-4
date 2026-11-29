@@ -227,6 +227,20 @@ Records added or changed in the Odoo demo while studying features (and by our pr
   order the screws @Marc Demo" posted through Odoo's UI as Mitchell; Odoo's send failed
   (notifications 330 Marc, 331 Monica, `exception`, mail_mail 296-297); then nodo-4's Send again
   sent both to Mailpit (330, 331 now `sent`, mail_mail removed)
+- chunk 09 implementer, conversion (2026-11-29 06:01-06:05), by nodo-4 as Mitchell (to-dos
+  created with create_todo, then converted in nodo-4's web dialog in an isolated tab; now project
+  tasks, kept as nodo-4's reference conversions beside the analyst's 224-226):
+  227 "Impl9: convert to Office Design" (tag Design; rel 230; followers 694, 697 Marc, 698 Joel;
+  messages 5307 Task Created, 5310 tracking, 5311 Reception (email sent to Mailpit, notification
+  332), 5319 a log note posted from the task screen); 228 "Impl9: convert to AGR billable (edited
+  on task screen)" (marked done and saved first, then AGR - S00035: sale line 71, order 35; then
+  title and priority (Urgent) changed on the task screen; rel 231; followers 695, 699 Joel (no
+  subtypes), 700 Acme; messages 5308, 5312 done, 5313 tracking, 5314 Reception (sent,
+  notification 333), 5315 the task screen's tracking note); 229 "Impl9: convert to R&D, no
+  customer" (Marc added in the dialog: rel 233 in his Inbox 12, follower 701, notice 5316 with inbox
+  notification 334; rel 232; follower 696; messages 5309, 5317 tracking, 5318 "Dear customer").
+  No mail_mail rows. Mailpit holds the two Reception emails (memory only). Opened in Odoo
+  (isolated context, admin): 227 shows as 224 does
 
 ## Decisions
 - **Scope: all of Odoo (the user, 2026-11-29, on chunk 09 Q-V1).** nodo-4 is no longer only the

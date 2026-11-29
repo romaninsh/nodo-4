@@ -29,3 +29,16 @@ columns:
     label: Has To-do
     expr: >-
       sql::expr("EXISTS (WITH RECURSIVE g(gid) AS (SELECT gu.gid FROM res_groups_users_rel gu WHERE gu.uid = res_users.id UNION SELECT r.hid FROM g JOIN res_groups_implied_rel r ON r.gid = g.gid) SELECT 1 FROM g WHERE g.gid = (SELECT d.res_id FROM ir_model_data d WHERE d.module = 'base' AND d.name = 'group_user_regular' AND d.model = 'res.groups'))")
+  # Chunk 09: the signature the "Reception of …" template adds (res_users.signature, HTML).
+  - { name: signature, type: string }
+  # Chunk 09: has project.group_project_user (Odoo's "Convert to Task" and task edits).
+  - name: is_project_user
+    type: bool
+    label: Project user
+    expr: >-
+      sql::expr("EXISTS (WITH RECURSIVE g(gid) AS (SELECT gu.gid FROM res_groups_users_rel gu WHERE gu.uid = res_users.id UNION SELECT r.hid FROM g JOIN res_groups_implied_rel r ON r.gid = g.gid) SELECT 1 FROM g WHERE g.gid = (SELECT d.res_id FROM ir_model_data d WHERE d.module = 'project' AND d.name = 'group_project_user' AND d.model = 'res.groups'))")
+  # Chunk 09: the companies the user may work in (res_company_users_rel), for Odoo's company rules.
+  - name: company_ids
+    type: json
+    expr: >-
+      sql::expr("(SELECT coalesce(jsonb_agg(cu.cid ORDER BY cu.cid), '[]'::jsonb) FROM res_company_users_rel cu WHERE cu.user_id = res_users.id)")

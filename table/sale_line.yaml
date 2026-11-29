@@ -1,0 +1,49 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Odoo sales order lines with their order (chunk 09), read-only: the "Sales Order Item" a
+# converted task bills to, picked by Odoo's rule in lib/sale_line.rhai. Spec: notes/sale-line.md.
+datasource: odoo
+table: sale_order_line
+title: Sales order item
+allow: { actions: [] }
+columns:
+  - { name: id, type: int, flags: [id] }
+  - { name: order_id, type: int }
+  - name: order_name
+    type: string
+    label: Order
+    expr: >-
+      sql::expr("(SELECT o.name FROM sale_order o WHERE o.id = sale_order_line.order_id)")
+  - name: order_date
+    type: timestamp
+    expr: >-
+      sql::expr("(SELECT o.date_order FROM sale_order o WHERE o.id = sale_order_line.order_id)")
+  - { name: order_partner_id, type: int }
+  - name: order_commercial_partner_id
+    type: int
+    expr: >-
+      sql::expr("(SELECT p.commercial_partner_id FROM res_partner p WHERE p.id = sale_order_line.order_partner_id)")
+  - name: invoice_commercial_partner_id
+    type: int
+    expr: >-
+      sql::expr("(SELECT p.commercial_partner_id FROM sale_order o JOIN res_partner p ON p.id = o.partner_invoice_id WHERE o.id = sale_order_line.order_id)")
+  - name: shipping_commercial_partner_id
+    type: int
+    expr: >-
+      sql::expr("(SELECT p.commercial_partner_id FROM sale_order o JOIN res_partner p ON p.id = o.partner_shipping_id WHERE o.id = sale_order_line.order_id)")
+  - name: customer_name
+    type: string
+    expr: >-
+      sql::expr("(SELECT p.name FROM res_partner p WHERE p.id = sale_order_line.order_partner_id)")
+  - { name: sequence, type: int }
+  - { name: name, type: string, flags: [title] }
+  # The product's display name ("[code] name"), when the line has no text of its own.
+  - name: product_label
+    type: string
+    expr: >-
+      sql::expr("(SELECT CASE WHEN pp.default_code IS NOT NULL AND pp.default_code <> '' THEN '[' || pp.default_code || '] ' ELSE '' END || (pt.name->>'en_US') FROM product_product pp JOIN product_template pt ON pt.id = pp.product_tmpl_id WHERE pp.id = sale_order_line.product_id)")
+  - { name: is_service, type: bool }
+  - { name: is_expense, type: bool }
+  - { name: state, type: string }
+  - { name: remaining_hours, type: float }
+  - { name: company_id, type: int }
+  - { name: display_type, type: string }

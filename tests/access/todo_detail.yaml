@@ -23,9 +23,12 @@ cases:
     record: { id: 73 }
     read: { visible: true }
 
-  - name: Project tasks' descriptions never show
-    as: users.admin
-    list: { count: 0, where: { project_id: 1 } }
+  # Chunk 09: a project task opens here (the task screen's chatter record) only for those Odoo's
+  # task rules let read it: Marc isn't on Research & Development's task 60.
+  - name: A project task opens here only for its readers
+    as: users.demo
+    record: { id: 60 }
+    read: { visible: false }
 
   # Descriptions change only through todos.save_todo (sanitised, versioned).
   - name: Mitchell can't write his own description directly
@@ -79,10 +82,12 @@ cases:
     action: unfollow
     expect: offered
 
-  - name: Project tasks Marc follows don't open as to-dos
+  # Chunk 09: a project task Marc follows opens for its chatter (Odoo lets a follower read it);
+  # it never shows on his board (tests/access/todo.yaml).
+  - name: A project task Marc follows opens for its chatter
     as: users.demo
     record: { id: 13 }
-    read: { visible: false }
+    read: { visible: true }
 
   - name: Nobody inserts through the detail
     as: users.*

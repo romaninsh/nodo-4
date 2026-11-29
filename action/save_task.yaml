@@ -1,0 +1,190 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The task screen's Save (chunk 09, the user's Q-V7): the fields a to-do also edits (title,
+# stars, assignees, tags, deadline, description) on a project task, saved the way Odoo saves a
+# task: only the changed fields, the row stamped, assignee rows with their personal stage,
+# followers and notices for new assignees, new tags, a description version, and ONE tracking
+# note (Title, Priority, Assignees, Deadline in Odoo's order). Stage, state, customer, project
+# and the sales order item stay read-only until the Project area. Who may save: Odoo's task
+# rules (lib/task_access.rhai): project users and managers on a task they can read.
+# Spec: agents/chunks/09-convert/notes/task-screen.md; mockups/task.html. Same helpers as
+# save_todo (lib/board.rhai), so the Project area extends this one.
+kind: script
+label: Save task
+table: task
+atomic: true
+params:
+  name: { type: string, required: false }
+  priority: { type: string, required: false }
+  # ISO datetime; "" clears it.
+  date_deadline: { type: string, required: false }
+  user_ids: { type: array, required: false }
+  tag_ids: { type: array, required: false }
+  new_tags: { type: array, required: false }
+  description: { type: string, required: false }
+body: |
+  import "board" as b;
+  import "odoo_mail" as m;
+  import "html_history" as h;
+  import "tags" as tg;
+  import "task_access" as acc;
+
+  let me = session.uid;
+  if me == () { fail("Sign in first"); }
+  let tid = parse_int(`${row.id}`);
+  let t = table("task").get(tid);
+  if t == () || t.project_id == () { fail("You can't open this task"); }
+  let author = table("person").get(me);
+  let rels = table("task_user").where("task_id", tid).list();
+  let old_ids = [];
+  for r in rels { old_ids.push(parse_int(`${r.user_id}`)); }
+  let following = author != () && table("follower").where("res_model", "project.task").where("res_id", tid).where("partner_id", author.partner_id).count() > 0;
+  let level = acc::task_level(t, author, old_ids.contains(me), following);
+  if level == () { fail("You can't open this task"); }
+  if level != "write" { fail("Only Project users can change tasks"); }
+  let at = now();
+
+  let changes = [];
+  if args.name != () {
+    let c = b::apply_name(t, args.name);
+    if c != () && c.refuse != () { fail("Give the task a title"); }
+    changes.push(c);
+  }
+  if args.priority != () { changes.push(b::apply_priority(t, `${args.priority}`)); }
+  if args.date_deadline != () {
+    let tz = author["partner.tz"];
+    let label = |d| {
+      if d == () { return "None"; }
+      if tz != () && tz != "" && tz != "UTC" {
+        let r = table("deadline_label", #{ ts: d.format("%Y-%m-%d %H:%M:%S"), tz: tz }).first();
+        if r != () { return r.label; }
+      }
+      m::deadline_utc(d)
+    };
+    let picked = if args.date_deadline == "" { () } else { b::valid_day(args.date_deadline) };
+    if args.date_deadline != "" && picked == () { fail(b::date_range_message()); }
+    let value = if picked == () { () } else { m::seconds(picked) };
+    let old = if t.date_deadline == () { () } else { m::seconds(date(t.date_deadline)) };
+    changes.push(b::apply_deadline(t, value, label.call(old), label.call(value)));
+  }
+  let patch = #{};
+  let lines = [];
+  for c in changes {
+    if c == () { continue; }
+    if c.refuse != () { fail(c.refuse); }
+    for k in c.patch.keys() { patch[k] = c.patch[k]; }
+    lines.push(c.line);
+  }
+
+  // Assignees.
+  let add = [];
+  let remove = [];
+  if args.user_ids != () {
+    let people = #{};
+    for id in old_ids { people[`${id}`] = table("person").get(id); }
+    for raw in args.user_ids {
+      let id = parse_int(`${raw}`);
+      if people[`${id}`] == () { people[`${id}`] = table("person").get(id); }
+    }
+    let c = b::apply_users(old_ids, args.user_ids, people);
+    if c.refuse != () { fail(c.refuse); }
+    remove = c.remove;
+    if c.line != () { lines.push(c.line); }
+    for id in c.add {
+      let u = people[`${id}`];
+      u.uid = id;
+      add.push(u);
+    }
+  }
+
+  // Tags.
+  let current_tags = [];
+  for l in table("task_tag").where("project_task_id", tid).list() { current_tags.push(parse_int(`${l.project_tags_id}`)); }
+  let target = [];
+  if args.tag_ids != () {
+    for raw in args.tag_ids {
+      let id = parse_int(`${raw}`);
+      if target.contains(id) { continue; }
+      if table("tag").get(id) == () { fail(`Tag ${id} doesn't exist`); }
+      target.push(id);
+    }
+  } else {
+    target = current_tags;
+  }
+  let create_tags = [];
+  let all_tags = table("tag").list();
+  for n in tg::clean_names(args.new_tags) {
+    let id = tg::find(all_tags, n.name, session.lang, ());
+    if id == () { create_tags.push(n); } else if !target.contains(id) { target.push(id); }
+  }
+  let link_add = [];
+  for id in target { if !current_tags.contains(id) { link_add.push(id); } }
+  let link_remove = [];
+  for id in current_tags { if !target.contains(id) { link_remove.push(id); } }
+
+  // Description: as save_todo (sanitised, a version when it changed, never dropping Odoo's
+  // formatting).
+  if args.description != () {
+    let clean = html::sanitize(`${args.description}`);
+    let stored = if t.description == () { "" } else { t.description };
+    let rich = |x| x.contains("o_checklist") || x.contains("style=");
+    if clean != stored && rich.call(stored) && !rich.call(clean) {
+      fail("This change would remove the description's checklists and formatting");
+    }
+    if clean != stored {
+      patch.description = clean;
+      let diff = h::make_patch(clean, stored);
+      if diff != "" {
+        let hist = if t.html_field_history == () { #{} } else { t.html_field_history };
+        hist.description = h::revision(t.html_field_history, diff, me, author["partner.name"], at);
+        patch.html_field_history = hist;
+      }
+    }
+  }
+
+  let changed = patch.len() > 0 || add.len() > 0 || remove.len() > 0 || link_add.len() > 0 || link_remove.len() > 0 || create_tags.len() > 0;
+  if !changed { return #{ id: tid, write_date: t.write_date }; }
+
+  // The task row: always written when anything changed (audit columns, live updates).
+  if old_ids.len() == 0 && add.len() > 0 { patch.date_assign = m::seconds(at); }
+  patch.write_uid = me;
+  table("task").patch(tid, patch);
+
+  for r in rels {
+    if remove.contains(parse_int(`${r.user_id}`)) { table("task_user").delete(r.id); }
+  }
+  for u in add {
+    let first = b::first_stage(table("personal_stage").where("user_id", u.uid).list());
+    if first == () {
+      for s in m::default_stages(u.uid, at) {
+        let sid = table("personal_stage").insert(s);
+        if first == () { first = sid; }
+      }
+    }
+    table("task_user").insert(#{ task_id: tid, user_id: u.uid, stage_id: first });
+    if table("follower").where("res_model", "project.task").where("res_id", tid).where("partner_id", u.partner_id).count() == 0 {
+      let fid = table("follower").insert(m::follower_row(tid, u.partner_id));
+      table("follower_subtype").insert(#{ mail_followers_id: fid, mail_message_subtype_id: 1 });
+    }
+  }
+  for n in create_tags {
+    link_add.push(tg::create(table("tag"), n.name, session.lang, if n.color == () { random_int(1, 11) } else { n.color }));
+  }
+  if link_remove.len() > 0 {
+    for l in table("task_tag").where("project_task_id", tid).list() {
+      if link_remove.contains(parse_int(`${l.project_tags_id}`)) { table("task_tag").delete(l.id); }
+    }
+  }
+  for id in link_add { table("task_tag").insert(#{ project_task_id: tid, project_tags_id: id }); }
+
+  let title = if patch.name != () { patch.name } else { t.name };
+  for u in add {
+    if u.uid == me { continue; }
+    let mid = table("message").insert(m::assigned(tid, title, u, author, at));
+    table("message_partner").insert(#{ mail_message_id: mid, res_partner_id: u.partner_id });
+    table("notification").insert(m::inbox_notification(mid, u, author));
+  }
+  if lines.len() > 0 {
+    table("message").insert(m::tracking(tid, author, lines, (), (), at));
+  }
+  let saved = table("task").get(tid);
+  #{ id: tid, write_date: if saved == () { () } else { saved.write_date } }

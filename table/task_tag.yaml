@@ -1,0 +1,20 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# The tags of a project task (project_tags_project_task_rel), written by save_task only
+# (chunk 09). The to-do side stays on `todo_tag`, whose guard refuses project tasks.
+datasource: odoo
+table: project_tags_project_task_rel
+title: Task tag
+deny: { actions: [delete_all] }
+columns:
+  - { name: id, type: string, flags: [id], expr: 'sql::concat([sql::ident("project_task_id"), ":", sql::ident("project_tags_id")])' }
+  - { name: project_task_id, type: int, label: Task, references: task }
+  - { name: project_tags_id, type: int, label: Tag, references: tag }
+  - { name: tag_name, type: string, label: Tag name, expr: 'table.ref("tag").field("name_local")' }
+invariants:
+  project_task_id:
+    script: |
+      table.before_insert(|record| throw "Tasks are changed through the task screen only");
+      table.before_update(|record| throw "Tasks are changed through the task screen only");
+      table.before_delete(|id| throw "Tasks are changed through the task screen only");
+    exceptions:
+      - { type: action, name: save_task, when: 'session.uid != ()' }

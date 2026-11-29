@@ -1,0 +1,90 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Odoo project.project, read-only (chunk 09): the projects a to-do can be converted into, with
+# what a conversion needs from them (first stage and its email template, company, customer,
+# sales order item, privacy). Creating projects belongs to the Project area (Q-V4).
+# Spec: agents/chunks/09-convert/notes/convert.md, sale-line.md.
+datasource: odoo
+table: project_project
+title: Project
+allow: { actions: [] }
+columns:
+  - { name: id, type: int, flags: [id] }
+  - { name: name, type: json, flags: [hidden] }
+  - { name: label, type: string, label: Name, flags: [title, searchable], nested_path: name.en_US }
+  - { name: company_id, type: int, references: company }
+  - { name: partner_id, type: int, label: Customer, references: partner }
+  - name: partner_name
+    type: string
+    label: Customer name
+    expr: >-
+      sql::expr("(SELECT p.name FROM res_partner p WHERE p.id = project_project.partner_id)")
+  # The customer's phone and commercial entity: what a converted task copies and bills by.
+  - name: partner_phone
+    type: string
+    expr: >-
+      sql::expr("(SELECT p.phone FROM res_partner p WHERE p.id = project_project.partner_id)")
+  - name: partner_commercial_id
+    type: int
+    expr: >-
+      sql::expr("(SELECT p.commercial_partner_id FROM res_partner p WHERE p.id = project_project.partner_id)")
+  - { name: allow_billable, type: bool, label: Billable }
+  - { name: sale_line_id, type: int, label: Sales order item }
+  - { name: reinvoiced_sale_order_id, type: int }
+  - { name: privacy_visibility, type: string, enum: [followers, employees, portal] }
+  - { name: sequence, type: int }
+  - { name: active, type: bool }
+  - { name: is_template, type: bool }
+  # A company's own timesheet project (res_company.internal_project_id): never offered.
+  - name: is_internal
+    type: bool
+    expr: >-
+      sql::expr("EXISTS (SELECT 1 FROM res_company c WHERE c.internal_project_id = project_project.id)")
+  # The team members of a "followers" project (project_allowed_internal_users_rel).
+  - name: member_ids
+    type: json
+    expr: >-
+      sql::expr("(SELECT coalesce(jsonb_agg(a.res_users_id ORDER BY a.res_users_id), '[]'::jsonb) FROM project_allowed_internal_users_rel a WHERE a.project_project_id = project_project.id)")
+  # Odoo's first stage for a new task of this project: its stages by fold, sequence, id.
+  - name: first_stage_id
+    type: int
+    expr: >-
+      sql::expr("(SELECT t.id FROM project_task_type_rel r JOIN project_task_type t ON t.id = r.type_id WHERE r.project_id = project_project.id ORDER BY coalesce(t.fold, false), t.sequence, t.id LIMIT 1)")
+  - name: first_stage_name
+    type: string
+    expr: >-
+      sql::expr("(SELECT t.name->>'en_US' FROM project_task_type_rel r JOIN project_task_type t ON t.id = r.type_id WHERE r.project_id = project_project.id ORDER BY coalesce(t.fold, false), t.sequence, t.id LIMIT 1)")
+  - name: first_stage_template_id
+    type: int
+    expr: >-
+      sql::expr("(SELECT t.mail_template_id FROM project_task_type_rel r JOIN project_task_type t ON t.id = r.type_id WHERE r.project_id = project_project.id ORDER BY coalesce(t.fold, false), t.sequence, t.id LIMIT 1)")
+  # Its followers as a converted task gets them (Odoo's _message_auto_subscribe): each partner
+  # with its subtypes mapped to task subtypes (a project's task subtype becomes its parent task
+  # subtype, generic ones stay, project-only ones go), and whether it follows the project's
+  # "Task Created" (told of the conversion). [{partner_id, subtypes, task_created}], by id.
+  - name: follower_map
+    type: json
+    expr: >-
+      sql::expr("(SELECT coalesce(jsonb_agg(jsonb_build_object('partner_id', f.partner_id, 'subtypes', (SELECT coalesce(jsonb_agg(DISTINCT x.sid), '[]'::jsonb) FROM (SELECT CASE WHEN s.res_model IS NULL THEN s.id WHEN s.res_model = 'project.project' THEN s.parent_id END AS sid FROM mail_followers_mail_message_subtype_rel r JOIN mail_message_subtype s ON s.id = r.mail_message_subtype_id WHERE r.mail_followers_id = f.id) x WHERE x.sid IS NOT NULL), 'task_created', EXISTS (SELECT 1 FROM mail_followers_mail_message_subtype_rel r WHERE r.mail_followers_id = f.id AND r.mail_message_subtype_id = (SELECT d.res_id FROM ir_model_data d WHERE d.module = 'project' AND d.name = 'mt_project_task_new' AND d.model = 'mail.message.subtype'))) ORDER BY f.id), '[]'::jsonb) FROM mail_followers f WHERE f.res_model = 'project.project' AND f.res_id = project_project.id)")
+  # The tags on its last 1000 tasks: offered first in the dialog ("In this project").
+  - name: tag_ids
+    type: json
+    expr: >-
+      sql::expr("(SELECT coalesce(jsonb_agg(DISTINCT rel.project_tags_id), '[]'::jsonb) FROM project_tags_project_task_rel rel WHERE rel.project_task_id IN (SELECT t.id FROM project_task t WHERE t.project_id = project_project.id ORDER BY t.id DESC LIMIT 1000))")
+  # Odoo's order (sequence, name, id) as one sortable key.
+  - name: rank
+    type: string
+    expr: >-
+      sql::expr("lpad(coalesce(sequence, 0)::text, 10, '0') || '|' || lower(coalesce(name->>'en_US', '')) || '|' || lpad(id::text, 10, '0')")
+invariants:
+  id:
+    script: |
+      // The projects Odoo offers in "Convert to Task": active, not templates, not a company's
+      // internal timesheet project, in my companies, and readable to me (managers every one;
+      // others "employees"/"portal" projects or those they are a team member of).
+      // convert_to_task checks the same in its body (lib/convert.rhai), as scenario tests
+      // can't run this SQL.
+      table.with_condition(sql::expr(
+        "active AND is_template IS NOT TRUE AND NOT EXISTS (SELECT 1 FROM res_company c WHERE c.internal_project_id = project_project.id) AND (company_id IS NULL OR company_id IN (SELECT cu.cid FROM res_company_users_rel cu WHERE cu.user_id = {})) AND (EXISTS (WITH RECURSIVE g(gid) AS (SELECT gu.gid FROM res_groups_users_rel gu WHERE gu.uid = {} UNION SELECT r.hid FROM g JOIN res_groups_implied_rel r ON r.gid = g.gid) SELECT 1 FROM g WHERE g.gid = (SELECT d.res_id FROM ir_model_data d WHERE d.module = 'project' AND d.name = 'group_project_manager' AND d.model = 'res.groups')) OR privacy_visibility IN ('employees', 'portal') OR id IN (SELECT a.project_project_id FROM project_allowed_internal_users_rel a WHERE a.res_users_id = {}))",
+        [session.uid, session.uid, session.uid]));
+    exceptions:
+      - { type: action, name: convert_to_task, when: 'session.uid != ()' }

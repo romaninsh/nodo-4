@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { plainError } from "@/lib/errors";
-import { useBlocker } from "react-router";
+import { useBlocker, useNavigate } from "react-router";
 import { observer, useCollection, useRecord } from "@vantage-ui/client/react";
 import { useMedia } from "@/lib/useMedia";
 import { Chatter } from "@/components/chatter/Chatter";
@@ -34,6 +34,9 @@ import { useToast } from "./Toast";
 import { useDb } from "../db";
 import { markSeen } from "@/lib/seen";
 import { useTagOptions } from "@/components/tags/useTagOptions";
+import { ConvertDialog } from "@/components/form/ConvertDialog";
+import { convertToast, convertedNote, type ConvertResult } from "@/lib/task";
+import { Button } from "@/components/ui/button";
 
 
 type Props = {
@@ -77,6 +80,21 @@ export const TodoPanel = observer(({ id, uid, order, onOpenId, onClose, focus: f
 
   const t = rid ? todo.value : undefined;
   const d = rid ? detail.value : undefined;
+  const navigate = useNavigate();
+  const [converting, setConverting] = useState(false);
+  // Chunk 09: a to-do that became a project task (here, elsewhere, or in Odoo). Its card leaves
+  // `todos` live; the detail record (read by id) is read again to learn its project.
+  const seenTodo = useRef(false);
+  if (t) seenTodo.current = true;
+  useEffect(() => {
+    if (rid && !isNew && (todo.status === "missing" || todo.status === "error")) void detailRef.load();
+  }, [rid, isNew, todo.status, detailRef]);
+  const converted = !isNew && !!rid && !t && d?.project_id != null;
+  // Opened by its old link: straight to the task, with a line saying what happened.
+  useEffect(() => {
+    if (converted && !seenTodo.current && !converting) navigate(`/task/${rid}`, { replace: true, state: { note: convertedNote(d?.project_name) } });
+  }, [converted, rid, d?.project_name, navigate, converting]);
+  const isProjectUser = people.items.find((x) => x.id === me)?.is_project_user === true;
   // Q-S1 A (chunk 05): not on my board, but readable by its link: I follow it without being
   // an assignee. The panel opens read-only from the detail record; the chatter stays usable.
   const follower = !isNew && !!rid && !t && (todo.status === "missing" || todo.status === "error") && !!d && !idList(d.assignee_ids).includes(me);
@@ -508,7 +526,25 @@ export const TodoPanel = observer(({ id, uid, order, onOpenId, onClose, focus: f
           if (Math.abs(dx) > 70 && Math.abs(dx) > 2 * Math.abs(dy)) go(dx < 0 ? 1 : -1);
         }}
       >
-        {gone ? (
+        {converted ? (
+          <div className="flex h-full flex-col bg-card">
+            <div className="flex items-center border-b px-3 py-2">
+              <h2 className="font-semibold">{d?.name ?? "To-do"}</h2>
+            </div>
+            <div role="alert" className="mx-4 my-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+              <p>{convertedNote(d?.project_name)}</p>
+              {dirty && <p className="mt-1">Your changes can't be saved: it is a project task now.</p>}
+              <div className="mt-2 flex gap-2">
+                <Button size="sm" onClick={() => navigate(`/task/${rid}`)}>
+                  Open the task
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => (discard(), onClose())}>
+                  Discard
+                </Button>
+              </div>
+            </div>
+          </div>
+        ) : gone ? (
           <TodoGone onBack={onClose} />
         ) : loading ? (
           <TodoLoading />
@@ -534,6 +570,8 @@ export const TodoPanel = observer(({ id, uid, order, onOpenId, onClose, focus: f
               onUnarchive: () => void archive(false),
               onDelete: () => void remove(),
               onHistory: () => void openHistory(),
+              // Project users only, as Odoo; unsaved changes are asked about first (explicit save).
+              onConvert: isProjectUser && t ? () => leave(() => setConverting(true)) : undefined,
             }}
             onChange={change}
             onRemoveSelf={() => setConfirmingSelf(true)}
@@ -572,6 +610,23 @@ export const TodoPanel = observer(({ id, uid, order, onOpenId, onClose, focus: f
           else p?.cancel?.();
         }}
       />
+      {converting && t && rid && (
+        <ConvertDialog
+          todoId={rid}
+          title={t.name ?? ""}
+          userIds={idList(t.assignee_ids)}
+          tagIds={idList(t.tag_ids)}
+          meId={me}
+          people={peopleOpts.length ? peopleOpts : allPeople}
+          phone={phoneScreen}
+          onClose={() => setConverting(false)}
+          onConverted={(r: ConvertResult) => {
+            const msg = convertToast(r);
+            toast(msg.warn ? `⚠ ${msg.text}` : msg.text);
+            navigate(`/task/${r.task_id}`, { state: { converted: true } });
+          }}
+        />
+      )}
       {t && versionList && (
         <VersionHistory
           open={history}

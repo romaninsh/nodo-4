@@ -67,6 +67,9 @@ invariants:
       table.before_update(|record| throw "Tags are changed through the to-do actions only");
       table.before_delete(|id| throw "Tags are changed through the to-do actions only");
     exceptions:
+      # Chunk 09: the conversion and the task screen's Save (each checks Odoo's rules in its body).
+      - { type: action, name: convert_to_task, when: 'session.uid != ()' }
+      - { type: action, name: save_task, when: 'session.uid != ()' }
       - { type: action, name: set_tag_color, when: 'session.uid != ()' }
       - { type: action, name: rename_tag, when: 'session.uid != ()' }
       - { type: action, name: delete_tag, when: 'session.uid != ()' }

@@ -1,0 +1,118 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Odoo project tasks (project_task with a project), the seed of nodo-4's Project area (chunk 09):
+# the task screen reads them, convert_to_task turns a to-do into one and save_task saves the
+# task screen. Read as Odoo's task rules allow; written by those two actions only.
+# Spec: agents/chunks/09-convert/notes/task-screen.md, convert.md.
+datasource: odoo
+table: project_task
+title: Task
+deny: { actions: [delete, delete_all] }
+columns:
+  - { name: id, type: int, flags: [id] }
+  - { name: name, type: string, label: Title, flags: [title, mandatory, searchable] }
+  - name: priority
+    type: string
+    enum: ["0", "1", "2", "3"]
+  - name: state
+    type: string
+    enum: [01_in_progress, 02_changes_requested, 03_approved, 04_waiting_normal, 1_done, 1_canceled]
+  - { name: active, type: bool }
+  - { name: sequence, type: int }
+  - { name: project_id, type: int, label: Project, references: project }
+  - { name: parent_id, type: int }
+  - { name: stage_id, type: int, label: Stage }
+  - { name: company_id, type: int, references: company }
+  - { name: partner_id, type: int, label: Customer, references: partner }
+  - { name: partner_phone, type: string }
+  - { name: sale_line_id, type: int, label: Sales order item, references: sale_line }
+  - { name: sale_order_id, type: int }
+  - { name: access_token, type: string, flags: [hidden] }
+  - { name: date_deadline, type: timestamp, label: Deadline }
+  - { name: date_last_stage_update, type: timestamp }
+  - { name: date_assign, type: timestamp }
+  - { name: duration_tracking, type: json }
+  - { name: is_template, type: bool }
+  - { name: description, type: string }
+  - { name: html_field_history, type: json, flags: [hidden] }
+  - { name: create_uid, type: int }
+  - { name: write_uid, type: int }
+  - { name: create_date, type: timestamp }
+  - { name: write_date, type: timestamp }
+  - name: project_name
+    type: string
+    expr: >-
+      sql::expr("(SELECT pp.name->>'en_US' FROM project_project pp WHERE pp.id = project_task.project_id)")
+  # The project's privacy and team (Odoo's task rules; the chatter actions check them in Rhai).
+  - name: project_privacy
+    type: string
+    expr: >-
+      sql::expr("(SELECT pp.privacy_visibility FROM project_project pp WHERE pp.id = project_task.project_id)")
+  - name: project_member_ids
+    type: json
+    expr: >-
+      sql::expr("(SELECT coalesce(jsonb_agg(a.res_users_id ORDER BY a.res_users_id), '[]'::jsonb) FROM project_allowed_internal_users_rel a WHERE a.project_project_id = project_task.project_id)")
+  - name: stage_name
+    type: string
+    expr: >-
+      sql::expr("(SELECT st.name->>'en_US' FROM project_task_type st WHERE st.id = project_task.stage_id)")
+  # The project's stages for the stage bar, in Odoo's order: [{id, name, fold}].
+  - name: stage_bar
+    type: json
+    expr: >-
+      sql::expr("(SELECT coalesce(jsonb_agg(jsonb_build_object('id', st.id, 'name', st.name->>'en_US', 'fold', coalesce(st.fold, false)) ORDER BY st.sequence, st.id), '[]'::jsonb) FROM project_task_type_rel r JOIN project_task_type st ON st.id = r.type_id WHERE r.project_id = project_task.project_id)")
+  - name: partner_name
+    type: string
+    label: Customer name
+    expr: >-
+      sql::expr("(SELECT p.name FROM res_partner p WHERE p.id = project_task.partner_id)")
+  # The sales order item as Odoo names it: "<order> - <line text or product> (<customer>)".
+  - name: sale_line_label
+    type: string
+    expr: >-
+      sql::expr("(SELECT o.name || ' - ' || CASE WHEN coalesce(split_part(l.name, chr(10), 1), '') <> '' THEN split_part(l.name, chr(10), 1) ELSE coalesce((SELECT CASE WHEN pp.default_code IS NOT NULL AND pp.default_code <> '' THEN '[' || pp.default_code || '] ' ELSE '' END || (pt.name->>'en_US') FROM product_product pp JOIN product_template pt ON pt.id = pp.product_tmpl_id WHERE pp.id = l.product_id), '') END || coalesce(' (' || (SELECT c.name FROM res_partner c WHERE c.id = l.order_partner_id) || ')', '') FROM sale_order_line l JOIN sale_order o ON o.id = l.order_id WHERE l.id = project_task.sale_line_id)")
+  - name: tag_names
+    type: string
+    expr: 'table.ref("tag_links").order_by("tag_name").join_concat("tag_name", ", ")'
+  - name: tag_ids
+    type: json
+    expr: 'table.ref("tag_links").order_by("tag_name").join_json("project_tags_id")'
+  - name: assignee_ids
+    type: json
+    expr: >-
+      sql::expr("(SELECT coalesce(jsonb_agg(r.user_id ORDER BY r.user_id), '[]'::jsonb) FROM project_task_user_rel r WHERE r.task_id = project_task.id)")
+  # May I change it (Odoo: project users and managers on a task they can read; other employees
+  # read only)? For the screen; save_task checks it again.
+  - name: can_edit
+    type: bool
+    expr: >-
+      if session.uid == () { sql::expr("false") } else { sql::expr("EXISTS (WITH RECURSIVE g(gid) AS (SELECT gu.gid FROM res_groups_users_rel gu WHERE gu.uid = {} UNION SELECT r.hid FROM g JOIN res_groups_implied_rel r ON r.gid = g.gid) SELECT 1 FROM g WHERE g.gid = (SELECT d.res_id FROM ir_model_data d WHERE d.module = 'project' AND d.name = 'group_project_user' AND d.model = 'res.groups'))", [session.uid]) }
+references:
+  tag_links: { table: task_tag, kind: has_many, foreign_key: project_task_id }
+postgres:
+  listen: [project_task]
+invariants:
+  id:
+    script: |
+      // Odoo's task rules for internal users: a task of a project, in my companies, and a
+      // project manager reads every one; anyone else when the project is readable
+      // ("employees"/"portal", or I am a team member), or I am an assignee or a follower.
+      // Casts: write checks re-run this over the written values as untyped parameters.
+      table.with_condition(sql::expr(
+        "project_id::integer IS NOT NULL AND is_template::boolean IS NOT TRUE AND (company_id::integer IS NULL OR company_id::integer IN (SELECT cu.cid FROM res_company_users_rel cu WHERE cu.user_id = {})) AND (EXISTS (WITH RECURSIVE g(gid) AS (SELECT gu.gid FROM res_groups_users_rel gu WHERE gu.uid = {} UNION SELECT r.hid FROM g JOIN res_groups_implied_rel r ON r.gid = g.gid) SELECT 1 FROM g WHERE g.gid = (SELECT d.res_id FROM ir_model_data d WHERE d.module = 'project' AND d.name = 'group_project_manager' AND d.model = 'res.groups')) OR project_id::integer IN (SELECT pp.id FROM project_project pp WHERE pp.privacy_visibility IN ('employees', 'portal')) OR project_id::integer IN (SELECT a.project_project_id FROM project_allowed_internal_users_rel a WHERE a.res_users_id = {}) OR id::integer IN (SELECT r.task_id FROM project_task_user_rel r WHERE r.user_id = {}) OR id::integer IN (SELECT f.res_id FROM mail_followers f JOIN res_users fu ON fu.partner_id = f.partner_id WHERE f.res_model = 'project.task' AND fu.id = {}))",
+        [session.uid, session.uid, session.uid, session.uid, session.uid]));
+      table.before_insert(|record| throw "Tasks are changed through the task screen only");
+      table.before_update(|record| throw "Tasks are changed through the task screen only");
+      table.before_delete(|id| throw "Tasks are changed through the task screen only");
+    exceptions:
+      # Each body checks Odoo's rules itself (lib/task_access.rhai): the SQL above can't run in
+      # scenario tests. convert_to_task also reads the to-do it turns into a task.
+      - { type: action, name: convert_to_task, when: 'session.uid != ()' }
+      - { type: action, name: save_task, when: 'session.uid != ()' }
+hook:
+  # Only project tasks, or the to-do convert_to_task turns into one (it sets the project).
+  validate: |
+    if record.project_id == () { throw "Only project tasks are changed here"; }
+  normalise: |
+    if session != () && session.uid != () { record.write_uid = session.uid; }
+    record.write_date = now();
+    record
