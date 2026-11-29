@@ -26,6 +26,10 @@
 - **Database**: the same database as Odoo: Postgres `odoo` on localhost:5435, `datasource/odoo.yaml`,
   URL in `SECRET_ODOO_URL`. Structure stays unchanged.
 - **NOTIFY triggers for live updates**: allowed (statement-level NOTIFY triggers on the tables we show; no structure).
+- **Odoo sign-in (2026-11-29)**: when the browser restarts, the user lets agents sign in to the
+  local Odoo demo themselves as Mitchell Admin with Odoo's demo default login (never written in
+  the repo). Tab 0 = Odoo, tab 1 = nodo-4 at http://127.0.0.1:50500 (start `todo`'s web dev
+  container first if `web_dev_status` says stopped).
 - **Browser tabs rule (learned 2026-11-28)**: never close a tab a sub-agent may still be using;
   closing one shifts the tab indices and the next navigation can land in the user's Odoo tab.
   Close extra tabs only when no sub-agent that uses the browser is running.
@@ -163,9 +167,29 @@ Records added or changed in the Odoo demo while studying features (and by our pr
 - chunk 05: to-dos 213 (Marc follows only; used by access tests, keep) and 214 (shared by Marc,
   opened by the reviewer) by nodo-4; UX8 to-dos created and deleted in both apps ✓. Odoo's list
   view has its optional Assignees column switched on (by the analyst)
+- chunk 06 analyst (earlier, stopped attempt, 2026-11-28 19:02): project.task 219 "Analyst6: tag
+  colours" (admin, Inbox, created from the form; Task Created message) and project.tags 23
+  "Analyst6Tag" (on 219, set to colour 0 with Hide in Kanban; left so the hidden-tag case stays
+  visible); tags 21-22 were created and are gone
+- chunk 06 analyst round 1 (2026-11-29 01:35-01:41), through Odoo's UI as Mitchell: tag 18
+  AnalystNewTag colour 8 → 10 → 8 from to-do 138's form (now 8, write_date 2026-11-29; the form's
+  Discard used after each); list multi-edit on to-dos 138 + 211: Home (14) added to both, then
+  removed from both (links back as before; both to-dos' write_uid 2 / write_date changed; no
+  messages). The list's optional Tags column switched on and off again (as it was)
 - side rows: mail_message 5015-5025, mail_followers 556-560, mail_notification 268-271, mail_mail 259-262 (failed sends, no SMTP)
 
 ## Decisions
+- **Standing workflow (the user, 2026-11-29)**: every part on its own branch (`part-NN-<name>`),
+  committed as we go; a pull request when the part is done, or earlier near 50 changed files.
+  Every PR shows the feature side by side, Odoo on the left and nodo-4 on the right, as the
+  nodo-vg PRs did (skill `feature-prs`: 1440×900, same person and records, images committed
+  under `docs/screenshots/` and linked by commit). **Never merge; the user merges.** If the
+  previous part's PR isn't merged yet, branch the next part from the previous part's branch and
+  end the PR with "Builds on #N.". When To-do matches Odoo, move on to CRM the same way (study,
+  split into parts, build, review), then the rest of Odoo one app at a time. Ask the user
+  whenever something is theirs to decide.
+- The live demo (nodo.demo.vantage-ui.com) runs nodo-4; its nightly load is the user's PR #3
+  (seed.yaml, seed/reset.sql): **leave those files alone.**
 - 2026-11-28, the user: the project lives in the public repo github.com/romaninsh/nodo-4. One
   initial commit (parts 1–5, CI, tools adapted from nodo-vg), then **every change by pull request**
   (README "Changes come in as pull requests"): one per chunk or fix, written for users (nodo-vg's

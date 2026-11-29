@@ -1,0 +1,181 @@
+# Tags (chunk 06): what set_tag_color, multi_edit (tags) and the tag-creating actions write,
+# refuse or compute on Odoo's project_tags and its link table.
+# Specs: agents/chunks/06-tags/notes/recolour.md, list-tags.md, translated-names.md.
+# Expected rows read from Odoo 20 on 2026-11-29: tag 18 recoloured from to-do 138's form (only
+# project_tags.color / write_uid / write_date change; the to-do row and the chatter stay as
+# they were), and list multi-edit Add / Remove Home on to-dos 138 and 211 (link rows added or
+# removed on every ticked row, both to-do rows written, no message).
+# Fixture columns that are `expr:` in the live app and set by hand here: person.is_tag_manager
+# (project.group_project_manager), tag.on_project (the tag is on a project), tag.label.
+fixtures: tags
+vars:
+  office:      { record: tag, id: 11 }
+  internal:    { record: tag, id: 5 }
+  home:        { record: tag, id: 14 }
+  newtag:      { record: tag, id: 18 }
+  marcs:       { record: tag, id: 40 }
+  marcs_proj:  { record: tag, id: 41 }
+  keywords:    { record: todo, id: 138 }
+  multi_one:   { record: todo, id: 211 }
+  project_task: { record: todo, id: 300 }
+  links:       { vista: todo_tag }
+  messages:    { vista: message }
+
+scenarios:
+
+  # ---------------------------------------------------------------- recolour (manager)
+  recolour:
+    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-11-29T01:36:22Z
+    steps:
+      - step: Mitchell picks Green for AnalystNewTag in the colour popover on a tag chip
+        do: { record: $newtag, action: set_tag_color, args: { color: 10 } }
+        assert:
+          - newtag.color == 10
+          - newtag.write_uid == 2
+          - newtag.write_date != ()
+          - 'newtag.name == #{ en_US: "AnalystNewTag" }'
+          # the tag only: the to-do that showed the chip is not written, no message
+          - keywords.write_uid == 5
+          - messages.count() == 0
+          - links.count() == 3
+        what_if: [bad-colour, project-tag-by-manager]
+      - step: Mitchell ticks Hide in Kanban (colour 0, the tag leaves every card)
+        do: { record: $newtag, action: set_tag_color, args: { color: 0 } }
+        assert:
+          - newtag.color == 0
+          - links.where("project_tags_id", 18).count() == 1
+      - step: Mitchell unticks Hide in Kanban and the screen sends the colour it remembered
+        do: { record: $newtag, action: set_tag_color, args: { color: 10 } }
+        assert:
+          - newtag.color == 10
+
+  bad-colour:
+    steps:
+      - step: A colour outside Odoo's twelve is refused
+        do: { record: $newtag, action: set_tag_color, args: { color: 12 } }
+        fails: "Pick one of the 12 colours"
+
+  # Odoo's tags_manager_rule: project managers have full access to every tag, on projects too.
+  project-tag-by-manager:
+    steps:
+      - step: Mitchell recolours Internal, a tag a project uses
+        do: { record: $internal, action: set_tag_color, args: { color: 7 } }
+        assert:
+          - internal.color == 7
+          - internal.write_uid == 2
+          # the project task that carries it is not written (never write project tasks)
+          - project_task.write_uid == 1
+
+  # ---------------------------------------------------------------- recolour (own tags only)
+  # Odoo's tags_own_write_rule: an internal user writes a tag only when they created it and it
+  # is on no project.
+  recolour-own:
+    session: { app: todo, uid: 5, name: "Marc Demo" }
+    clock: 2026-11-29T02:00:00Z
+    steps:
+      - step: Marc recolours the tag he created
+        do: { record: $marcs, action: set_tag_color, args: { color: 9 } }
+        assert:
+          - marcs.color == 9
+          - marcs.write_uid == 5
+          # every language of the name stays as it was
+          - 'marcs.name == #{ en_US: "Marc''s list", fr_FR: "Liste de Marc" }'
+        what_if: [not-own-tag, own-tag-on-project]
+
+  not-own-tag:
+    steps:
+      - step: Marc tries to recolour Office, which someone else created
+        do: { record: $office, action: set_tag_color, args: { color: 9 } }
+        fails: "only change the colour of tags you created"
+
+  own-tag-on-project:
+    steps:
+      - step: Marc tries to recolour his own tag after a project started using it
+        do: { record: $marcs_proj, action: set_tag_color, args: { color: 9 } }
+        fails: "used by a project"
+
+  # ---------------------------------------------------------------- list multi-edit
+  multi-edit-tags:
+    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-11-29T01:40:48Z
+    steps:
+      - step: Mitchell ticks two to-dos in the list and adds Home in one row's Tags cell, then Update
+        do: { action: multi_edit, args: { ids: [138, 211], field: tag_ids, add_tag_ids: [14] } }
+        assert:
+          - result.updated == 2
+          - links.where("project_tags_id", 14).count() == 2
+          # a delta: 138 keeps Office and AnalystNewTag
+          - links.where("project_task_id", 138).count() == 3
+          - keywords.write_uid == 2
+          - multi_one.write_uid == 2
+          # tags are not tracked: no message
+          - messages.count() == 0
+        what_if: [project-task-ticked, nothing-picked, new-tag-in-multi-edit]
+      - step: Mitchell removes Home from one row's cell with both still ticked, then Update
+        do: { action: multi_edit, args: { ids: [138, 211], field: tag_ids, remove_tag_ids: [14] } }
+        assert:
+          - links.where("project_tags_id", 14).count() == 0
+          - links.where("project_task_id", 138).count() == 2
+          - links.where("project_task_id", 211).count() == 0
+          # the tag itself stays
+          - home != ()
+
+  project-task-ticked:
+    steps:
+      - step: A project task among the ticked rows refuses the whole edit
+        do: { action: multi_edit, args: { ids: [138, 300], field: tag_ids, add_tag_ids: [14] } }
+        fails: "To-do 300 can't be changed"
+
+  nothing-picked:
+    steps:
+      - step: A tags edit with nothing to add or remove is refused
+        do: { action: multi_edit, args: { ids: [138, 211], field: tag_ids } }
+        fails: "Pick a tag to add or remove"
+
+  # Odoo's list cell offers Create "<text>" (no_create_edit only hides "Create and edit"); the
+  # new tag is added to every ticked row. Ours creates it inside the edit (Q-F3's rule).
+  new-tag-in-multi-edit:
+    steps:
+      - step: Mitchell types a new tag in the cell, picks Create, then Update
+        do: { action: multi_edit, args: { ids: [138, 211], field: tag_ids, new_tags: ["Analyst6 list tag"] } }
+        assert:
+          - table("tag").where("label", "Analyst6 list tag").count() == 1
+          - 'table("tag").where("label", "Analyst6 list tag").first().name == #{ en_US: "Analyst6 list tag" }'
+          - table("tag").where("label", "Analyst6 list tag").first().color >= 1
+          - table("tag").where("label", "Analyst6 list tag").first().color <= 11
+          - table("tag").where("label", "Analyst6 list tag").first().create_uid == 2
+          - links.where("project_task_id", 211).count() == 1
+
+  # ---------------------------------------------------------------- created names
+  # Every path that creates a tag writes name as {"en_US": "<typed>"} (Odoo, en_US the only
+  # installed language), trimmed, with a random colour 1-11.
+  # Red until the create paths write `name` themselves (notes/translated-names.md): today they
+  # insert `label` (nested_path name.en_US), which the live database turns into
+  # {"en_US": ...} but the in-memory store keeps as a plain `label` column (seen 2026-11-29).
+  create-names:
+    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-11-29T03:00:00Z
+    steps:
+      - step: 'Mitchell quick adds "Analyst6 stamps #Analyst6Quick" in Inbox'
+        do: { action: quick_add, args: { name: "Analyst6 stamps #Analyst6Quick", stage_id: 5 } }
+        assert:
+          - table("tag").where("label", "Analyst6Quick").count() == 1
+          - 'table("tag").where("label", "Analyst6Quick").first().name == #{ en_US: "Analyst6Quick" }'
+          - table("tag").where("label", "Analyst6Quick").first().create_uid == 2
+        what_if: [quick-add-existing-other-case]
+      - step: Mitchell creates a tag from the form's Tags field and saves
+        do: { record: $multi_one, action: save_todo, args: { new_tags: ["  Analyst6Form  "] } }
+        assert:
+          - 'table("tag").where("label", "Analyst6Form").first().name == #{ en_US: "Analyst6Form" }'
+          - links.where("project_task_id", 211).count() == 1
+          # tags changed, so the to-do row is written (binding rule)
+          - multi_one.write_uid == 2
+
+  quick-add-existing-other-case:
+    steps:
+      - step: '"#home" links the existing Home instead of creating a tag'
+        do: { action: quick_add, args: { name: "Analyst6 water plants #home", stage_id: 5 } }
+        assert:
+          - table("tag").where("label", "home").count() == 0
+          - links.where("project_tags_id", 14).count() == 1
