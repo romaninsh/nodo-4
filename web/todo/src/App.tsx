@@ -8,7 +8,7 @@ const Gallery = lazy(() => import("./pages/Gallery").then((m) => ({ default: m.G
 
 // Where the form panel was opened from (board or list, with their filters), so closing it
 // goes back there. A link opened directly has none: the board.
-export type View = "board" | "list" | "activity";
+export type View = "board" | "list" | "calendar" | "activity";
 export type PanelFrom = { from?: string; view?: View };
 
 export const App = observer(() => {
@@ -36,6 +36,7 @@ export const App = observer(() => {
   return (
     <Routes>
       <Route path="/list" element={<Shell uid={uid} view="list" onSignedOut={refresh} />} />
+      <Route path="/calendar" element={<Shell uid={uid} view="calendar" onSignedOut={refresh} />} />
       <Route path="/activity" element={<Shell uid={uid} view="activity" onSignedOut={refresh} />} />
       <Route path="/todo/:id" element={<Shell uid={uid} view={behind} onSignedOut={refresh} panel />} />
       <Route path="*" element={<Shell uid={uid} view="board" onSignedOut={refresh} />} />

@@ -199,6 +199,11 @@ Records added or changed in the Odoo demo while studying features (and by our pr
   223, message 5284; dragged to 11:00: 5285). Both deleted from the popover's Delete: task,
   rel, follower and message rows all gone ✓. The browser viewport went 390×844 and back to
   1294×901; tab 0 left on /odoo/to-do (kanban). Calendar scale left on Month
+- chunk 08 implementer (2026-11-29 ~03:58-03:59), by nodo-4 in its own isolated browser tab as
+  Mitchell: project.task 223 "Impl8: calendar check #Home !" (calendar quick create on Dec 8 →
+  19:00, tag Home 14, priority 1, Inbox; message 5290), month-dragged to Dec 9 19:00 (5291),
+  edited with OK (title, High, done: 5292), week-dragged to Dec 9 10:45, then deleted from the
+  edit form: task, messages and follower gone ✓
 - side rows: mail_message 5015-5025, mail_followers 556-560, mail_notification 268-271, mail_mail 259-262 (failed sends, no SMTP)
 
 ## Decisions

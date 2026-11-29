@@ -109,3 +109,15 @@ board opened fresh after 20 s of idle (0.16 queries/s across the app while idle)
 | web board (`/`, Marc) | 17 in all: one window each on todo, todo_user, todo_activity, person, personal_stage, tag, activity_type, subtype, **shared_notice (new)**; my_todo_activity 2 (the server's double, above); the rest are Vantage's session and odoo_user `get`s | todo window 10 ms; shared_notice 3.6 ms (0 rows) | "New · shared by" costs one window per open, shared with the panel (same query, one collection). mark_read changes only mail_notification (no NOTIFY trigger), so the board hides the mark itself (lib/seen.ts) |
 | read-only panel (`/todo/213`, a follower) | todo_detail by id, chatter, followers, subtypes, reactions, bookmarks, notices, files, activities: one each, as for an assignee | under 9 ms | the follower's `todos.ref` comes back missing, the panel reads the detail record instead |
 | list Assignees cell | no query on open (people and names come from the board's collections); one save_todo or multi_edit run on Save | | |
+
+### Calendar (chunk 08)
+
+Measured on 2026-11-29 with `query_log` on, signed in as Mitchell in an isolated browser tab,
+`/calendar?open=1&scale=week&date=2026-11-29` opened fresh (the user's own nodo-4 tab was open
+too; its queries are left out).
+
+| screen | queries on open | slowest | notes |
+|---|---|---|---|
+| `/calendar` (week, warm) | the calendar's own 6: one window each on todo (the shown range, 3 rows), todo_user (my columns: the colours), personal_stage, unusual_day (the shown year's holidays, 2 rows), tag, person; plus the shell's (my_todo_activity and activity_type twice: the server's double above, subtype once) and Vantage's session + odoo_user `get` | todo window 13.2 ms (unusual_day 4.7 ms) | FullCalendar (82 kB gzipped) loads only on `/calendar`; the board's bundle didn't grow |
+| next / previous week (or month) | 1: the todo window for the new range (9.8 ms, 0 rows); nothing else (columns, tags, people and the year's holidays stay) | 9.8 ms | a new year reads unusual_day once more; hover, the edit form and the quick-create dialog read nothing |
+| phone day list (390 px) | the same set, the range a Sunday-to-Sunday week | | one todo window per week swipe |

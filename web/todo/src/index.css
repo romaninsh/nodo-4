@@ -47,6 +47,38 @@
   --color-ring: var(--ring);
 }
 
+/* The calendar (chunk 08): FullCalendar in our look. Weekends and holidays shaded, today's
+   number in a red circle, past to-dos faded, done ones struck, a new one highlighted. */
+.cal-grid {
+  --fc-border-color: var(--border);
+  --fc-today-bg-color: transparent;
+  --fc-page-bg-color: var(--card);
+  --fc-neutral-bg-color: var(--muted);
+  --fc-event-border-color: transparent;
+  --fc-highlight-color: color-mix(in oklch, var(--primary) 12%, transparent);
+  font-size: 0.8125rem;
+}
+.cal-grid .fc-daygrid-day.cal-shade, .cal-grid .fc-timegrid-col.cal-shade { background: var(--muted); }
+.cal-grid .fc-col-header-cell { font-weight: 500; font-size: 0.75rem; color: var(--muted-foreground); }
+.cal-grid .fc-col-header-cell.cal-holiday { background: var(--muted); }
+.cal-grid .fc-day-today .fc-daygrid-day-number > span {
+  background: #dc2626; color: #fff; border-radius: 9999px; padding: 0 0.35rem; font-weight: 600;
+}
+.cal-grid .fc-daygrid-day-top { flex-direction: row; }
+.cal-grid .fc-daygrid-day:first-child .fc-daygrid-day-top { padding-left: 1.4rem; }
+.cal-grid .fc-day-other .fc-daygrid-day-number { color: var(--muted-foreground); opacity: 0.6; }
+.cal-grid .fc-daygrid-week-number { background: transparent; color: var(--muted-foreground); font-size: 0.6875rem; }
+.cal-grid .fc-event { border-width: 0 0 0 3px; border-style: solid; border-radius: 3px; cursor: pointer; }
+.cal-grid .cal-past { opacity: 0.5; }
+.cal-grid .cal-closed { text-decoration: line-through; opacity: 0.5; }
+.cal-grid .cal-fresh { animation: cal-fresh 2s ease-out; }
+.cal-grid .fc-event-dragging { opacity: 0.7; }
+.cal-grid .fc-event-mirror { box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.25); }
+@keyframes cal-fresh {
+  from { box-shadow: 0 0 0 3px var(--primary); }
+  to { box-shadow: 0 0 0 0 transparent; }
+}
+
 /* A just-added card: a short highlight right under the quick add. */
 @keyframes fresh {
   from { background-color: var(--accent); }

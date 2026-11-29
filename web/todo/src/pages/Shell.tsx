@@ -7,22 +7,34 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from "reac
 const TodoPanel = lazy(() => import("@/components/TodoPanel").then((m) => ({ default: m.TodoPanel })));
 import type { PanelFrom, View } from "../App";
 import { observer, useCollection } from "@vantage-ui/client/react";
-import { Clock, Keyboard, Kanban, List, LogOut, Plus } from "lucide-react";
+import { CalendarDays, Clock, Keyboard, Kanban, List, LogOut, Plus } from "lucide-react";
 import { ActivityHub } from "@/components/activities/ActivityHub";
 import { LiveActivitiesMenu } from "@/components/activities/live";
 import { useMedia } from "@/lib/useMedia";
 // The activity view loads only when opened (the board stays light on a phone).
 const ActivityPage = lazy(() => import("./ActivityPage").then((m) => ({ default: m.ActivityPage })));
+// The calendar and its library (FullCalendar) load only when /calendar is opened.
+const CalendarPage = lazy(() => import("./CalendarPage").then((m) => ({ default: m.CalendarPage })));
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { SearchBar } from "@/components/SearchBar";
 import { KeysHelp } from "@/components/Overlays";
 import { cn } from "@/lib/utils";
 import { fromQuery, toQuery, type Filters } from "@/lib/filters";
+import { CAL_KEYS, withoutCal } from "@/lib/calendar";
 import { useDb } from "../db";
 import { auth } from "../auth";
 import { Board } from "./Board";
 import { TagsProvider } from "@/components/tags/TagsProvider";
 import { TodoList } from "./TodoList";
+
+// The view switcher: Kanban, List, Calendar (chunk 08), Activity, in Odoo's order.
+const VIEWS: { view: View; path: string; title: string; icon: typeof Kanban }[] = [
+  { view: "board", path: "/", title: "Kanban", icon: Kanban },
+  { view: "list", path: "/list", title: "List", icon: List },
+  { view: "calendar", path: "/calendar", title: "Calendar", icon: CalendarDays },
+  { view: "activity", path: "/activity", title: "Activity", icon: Clock },
+];
 
 export type PageProps = {
   uid: number;
@@ -73,7 +85,7 @@ const ShellCore = observer(({ uid, view, onSignedOut, panel }: { uid: number; vi
   );
   const closePanel = useCallback(() => {
     if (panelId && copies.current.has(panelId)) setFlash(panelId);
-    navigate(view === "list" ? `/list${search}` : view === "activity" ? `/activity${search}` : `/${search}`);
+    navigate(view === "list" ? `/list${search}` : view === "activity" ? `/activity${search}` : view === "calendar" ? `/calendar${search}` : `/${search}`);
   }, [navigate, search, view, panelId]);
   useEffect(() => {
     if (!flash) return;
@@ -90,12 +102,19 @@ const ShellCore = observer(({ uid, view, onSignedOut, panel }: { uid: number; vi
     let h = window.setTimeout(find, 50);
     return () => clearTimeout(h);
   }, [flash]);
-  const filters = fromQuery(q);
+  // The calendar keeps its scale and date beside the filters (scale=, date=).
+  const filters = fromQuery(withoutCal(q));
+  const setFilters = (f: Filters) => {
+    const next = toQuery(f);
+    for (const k of CAL_KEYS) if (view === "calendar" && q.get(k)) next.set(k, q.get(k)!);
+    setQ(next, { replace: true });
+  };
   const searchRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | undefined>();
   const [help, setHelp] = useState(false);
   const [newSignal, setNewSignal] = useState(0);
-  const query = q.toString() ? `?${q.toString()}` : "";
+  const plain = withoutCal(q);
+  const query = plain.toString() ? `?${plain.toString()}` : "";
   // The person's name, as Odoo's header shows it (the partner name, not the login).
   const people = useCollection(db.people.sort("login", "asc"));
   const me = people.items.find((p) => p.id === String(uid));
@@ -119,33 +138,35 @@ const ShellCore = observer(({ uid, view, onSignedOut, panel }: { uid: number; vi
           <Plus className="size-4" /> New
         </Button>
         <h1 className="text-lg font-semibold">To-dos</h1>
-        <SearchBar ref={searchRef} filters={filters} onChange={(f) => setQ(toQuery(f), { replace: true })} />
-        <nav className="flex rounded-md border" aria-label="View">
-          <Link
-            to={`/${query}`}
-            aria-current={view === "board" ? "page" : undefined}
-            className={cn("p-2", view === "board" && "bg-secondary")}
-            title="Kanban"
-          >
-            <Kanban className="size-4" />
-          </Link>
-          <Link
-            to={`/list${query}`}
-            aria-current={view === "list" ? "page" : undefined}
-            className={cn("p-2", view === "list" && "bg-secondary")}
-            title="List"
-          >
-            <List className="size-4" />
-          </Link>
-          <Link
-            to={`/activity${query}`}
-            aria-current={view === "activity" ? "page" : undefined}
-            className={cn("p-2", view === "activity" && "bg-secondary")}
-            title="Activity"
-          >
-            <Clock className="size-4" />
-          </Link>
-        </nav>
+        <SearchBar ref={searchRef} filters={filters} onChange={setFilters} />
+        {phone ? (
+          // On a phone the four views fold into one menu (chunk 08, phone.md).
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="icon" className="size-11" aria-label={`View: ${VIEWS.find((v) => v.view === view)?.title}`} title="View">
+                {(() => {
+                  const Icon = VIEWS.find((v) => v.view === view)?.icon ?? Kanban;
+                  return <Icon className="size-4" />;
+                })()}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {VIEWS.map((v) => (
+                <DropdownMenuItem key={v.view} className="min-h-11" onSelect={() => navigate(`${v.path}${query}`)}>
+                  <v.icon className="size-4" /> {v.title}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : (
+          <nav className="flex rounded-md border" aria-label="View">
+            {VIEWS.map((v) => (
+              <Link key={v.view} to={`${v.path}${query}`} aria-current={view === v.view ? "page" : undefined} className={cn("p-2", view === v.view && "bg-secondary")} title={v.title}>
+                <v.icon className="size-4" />
+              </Link>
+            ))}
+          </nav>
+        )}
         <LiveActivitiesMenu phone={phone} />
         <Button variant="ghost" size="icon" className="hidden md:inline-flex" onClick={() => setHelp(true)} aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">
           <Keyboard className="size-4" />
@@ -163,7 +184,11 @@ const ShellCore = observer(({ uid, view, onSignedOut, panel }: { uid: number; vi
           </button>
         </div>
       )}
-      {view === "board" ? <Board {...page} /> : view === "activity" ? (
+      {view === "board" ? <Board {...page} /> : view === "calendar" ? (
+        <Suspense fallback={<p className="p-4 text-sm text-muted-foreground">Loading…</p>}>
+          <CalendarPage {...page} />
+        </Suspense>
+      ) : view === "activity" ? (
         <Suspense fallback={<p className="p-4 text-sm text-muted-foreground">Loading…</p>}>
           <ActivityPage {...page} />
         </Suspense>
