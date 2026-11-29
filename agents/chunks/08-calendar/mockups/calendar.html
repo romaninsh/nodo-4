@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>nodo-4 wireframe: Calendar (chunk 08)</title>
+<!-- Plain wireframe: layout, labels, states. No styling work, no app code.
+     Spec: agents/chunks/08-calendar/notes/calendar-view.md, popover.md, move.md.
+     Answers Q-K1..Q-K6 and Q-K7 ("open as edit when clicked, with ok button") (questions.md). Data: Mitchell Admin's demo to-dos, today Sun 29 Nov 2026.
+     To-do colours are Odoo's calendar colours by column (personal stage id):
+       Inbox (5) #d4b8cd / #9f628f, Today (6) #efc9ba / #db8865, Later (9) #f7a1ca / #ee2f8a,
+       Cancelled (11) #d1c0f4 / #9872e6 (light fill / strong left border). -->
+<style>
+  body { font-family: sans-serif; font-size: 14px; margin: 0; background: #f4f4f4; }
+  h2 { margin: 28px 12px 4px; font-size: 16px; }
+  .anno { font-size: 12px; color: #555; font-style: italic; margin: 2px 12px 8px; max-width: 1100px; }
+  .frame { margin: 0 12px; background: #fff; border: 2px solid #000; width: 1200px; position: relative; }
+  .hdr { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid #000; }
+  .btn { border: 1px solid #000; padding: 2px 10px; display: inline-block; background: #fff; font-size: 13px; }
+  .btn.primary { background: #bbb; font-weight: bold; }
+  .btn.danger { border-color: #900; color: #900; font-weight: bold; }
+  .btn.on { background: #ddd; font-weight: bold; }
+  .search { flex: 1; border: 1px solid #000; padding: 3px 8px; color: #555; }
+  .chip { border: 1px solid #666; padding: 0 6px; font-size: 12px; background: #eee; }
+  .views { display: flex; border: 1px solid #000; }
+  .views span { padding: 2px 8px; border-left: 1px solid #000; font-size: 12px; }
+  .views span:first-child { border-left: 0; }
+  .views .cur { background: #ccc; font-weight: bold; }
+  .tb { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid #999; }
+  .tb .title { font-weight: bold; font-size: 16px; }
+  .tb .sp { flex: 1; }
+  .body { display: flex; }
+  .main { flex: 1; position: relative; }
+  .side { width: 230px; border-left: 1px solid #999; padding: 8px; font-size: 12px; }
+  table.month { border-collapse: collapse; width: 100%; table-layout: fixed; }
+  table.month th { font-size: 11px; font-weight: normal; border: 1px solid #ccc; padding: 2px; }
+  table.month td { border: 1px solid #ccc; height: 92px; vertical-align: top; padding: 2px 3px; font-size: 12px; position: relative; }
+  table.month td.wk { width: 26px; background: #f0f0f0; color: #666; font-size: 11px; }
+  td.we { background: #f0f0f0; }
+  td.out .n { color: #aaa; }
+  .n { display: inline-block; min-width: 18px; text-align: center; }
+  .today { background: #d00; color: #fff; border-radius: 50%; padding: 1px 4px; }
+  .ev { display: block; margin: 2px 0; padding: 1px 4px; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-left: 3px solid #000; }
+  .inbox { background: #d4b8cd; border-left-color: #9f628f; }
+  .todayc { background: #efc9ba; border-left-color: #db8865; }
+  .later { background: #f7a1ca; border-left-color: #ee2f8a; }
+  .canc { background: #d1c0f4; border-left-color: #9872e6; }
+  .past { opacity: .45; }
+  .more { font-size: 11px; text-decoration: underline; }
+  .pop { position: absolute; width: 300px; border: 2px solid #000; background: #fff; box-shadow: 3px 3px 0 #999; z-index: 5; font-size: 13px; }
+  .pop .ph { display: flex; align-items: center; gap: 6px; padding: 8px 10px; font-weight: bold; }
+  .pop .ph .x { margin-left: auto; font-weight: normal; }
+  .pop .pb { padding: 8px 10px; }
+  .pop .pr { display: flex; gap: 8px; margin-bottom: 7px; }
+  .pop .pr b { width: 70px; font-weight: normal; color: #555; }
+  .pop .pf { padding: 8px 10px; border-top: 1px solid #ccc; display: flex; gap: 8px; }
+  .fld { border: 1px solid #000; background: #fffbe6; padding: 2px 6px; font-size: 12px; }
+  .caret { color: #00f; }
+  .tick { display: inline-block; width: 14px; height: 14px; border: 1.5px solid #000; border-radius: 50%; vertical-align: middle; }
+  .tag { border: 1px solid #666; padding: 0 6px; font-size: 12px; border-radius: 8px; }
+  .t-blue { background: #b3cff0; } .t-navy { background: #a2aef1; } .t-orange { background: #efc8a4; }
+  .menu { border: 1px solid #000; background: #fff; width: 190px; position: absolute; z-index: 4; box-shadow: 2px 2px 0 #999; }
+  .menu div { padding: 6px 10px; border-bottom: 1px solid #eee; }
+  .menu .sep { border-bottom: 2px solid #999; padding: 0; }
+  .mini { border-collapse: collapse; width: 100%; text-align: center; }
+  .mini td, .mini th { padding: 3px 0; font-size: 11px; }
+  .mini .sel { background: #ddd; }
+  .mini .hol { background: #eee; text-decoration: underline dotted; }
+  .tip { position: absolute; background: #222; color: #fff; font-size: 11px; padding: 2px 6px; z-index: 6; white-space: nowrap; }
+  .call { position: absolute; background: #ffe; border: 1px dashed #c90; font-size: 11px; padding: 2px 6px; z-index: 7; color: #630; max-width: 230px; }
+  /* week */
+  table.week { border-collapse: collapse; width: 100%; table-layout: fixed; }
+  table.week th { font-size: 12px; font-weight: normal; border: 1px solid #ccc; padding: 3px; }
+  table.week td { border: 1px solid #e3e3e3; height: 28px; vertical-align: top; font-size: 11px; position: relative; padding: 0 2px; }
+  table.week td.h { width: 60px; color: #666; text-align: right; padding-right: 4px; border-color: #ccc; }
+  .blk { position: absolute; left: 2px; right: 2px; top: 0; height: 26px; padding: 1px 4px; font-size: 11px; border-left: 3px solid #000; overflow: hidden; }
+  .ghost { opacity: .35; border: 1px dashed #000; }
+  .target { background: rgba(212,184,205,.55); outline: 2px solid #9f628f; }
+  .dragging { opacity: .7; box-shadow: 3px 3px 0 #888; transform: rotate(-1deg); }
+  .gap td { height: 10px !important; background: #fafafa; text-align: center; color: #aaa; font-size: 10px; }
+  /* year */
+  .year { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; padding: 10px; }
+  .ym h4 { margin: 0 0 4px; font-size: 12px; }
+  .ym table { border-collapse: collapse; width: 100%; text-align: center; }
+  .ym td, .ym th { font-size: 10px; padding: 2px 0; }
+  .ym .we { background: #eee; }
+  .ym .hol { background: #e0e0e0; outline: 1px dotted #555; }
+  .ym .i5 { background: #d4b8cd; } .ym .i6 { background: #efc9ba; } .ym .i11 { background: #d1c0f4; } .ym .i9 { background: #f7a1ca; }
+  .ym .t { background: #d00; color: #fff; border-radius: 50%; }
+  .ylist { position: absolute; width: 260px; border: 2px solid #000; background: #fff; box-shadow: 3px 3px 0 #999; z-index: 5; font-size: 12px; }
+  .ylist div { padding: 5px 10px; border-bottom: 1px solid #eee; }
+</style>
+</head>
+<body>
+
+<h2>1. Month (the default), with "Order printer toner (2 boxes)" clicked: open as edit, with OK</h2>
+<p class="anno">Route /calendar?open=1&amp;scale=month&amp;date=2026-11-29. The search bar and the four view
+buttons are the board's; the calendar button is 3rd and current. Each to-do is one line in its
+column's colour (Odoo's calendar colours by column), title only. Past to-dos are faded. Up to 5 a
+day, then "+N more". Clicking an empty part of a day opens quick create for that day at 7:00 PM
+(quick-create.html). Clicking a to-do opens it in a compact edit form anchored to it (the user's change on
+this wireframe; a bottom sheet on the phone). Weekends are shaded.</p>
+<div class="frame">
+  <div class="hdr">
+    <span class="btn primary">+ New</span><b>To-dos</b>
+    <span class="search"><span class="chip">Open ×</span> Search…</span>
+    <span class="views"><span>▦ Kanban</span><span>☰ List</span><span class="cur">📅 Calendar</span><span>◷ Activity</span></span>
+    <span>◷ 3</span><span>Mitchell Admin</span><span>⎋</span>
+  </div>
+  <div class="tb">
+    <span class="btn">‹</span><span class="btn">›</span><span class="btn">Today</span>
+    <span class="title">November 2026</span>
+    <span class="sp"></span>
+    <span class="btn">Month ▾</span>
+    <span class="btn" title="Hide or show the side panel">▮ Panel</span>
+  </div>
+  <div class="body">
+    <div class="main">
+      <table class="month">
+        <tr><th style="width:26px"></th><th>SUN</th><th>MON</th><th>TUE</th><th>WED</th><th>THU</th><th>FRI</th><th>SAT</th></tr>
+        <tr><td class="wk">45</td><td class="we"><span class="n">1</span></td><td><span class="n">2</span></td><td><span class="n">3</span></td><td><span class="n">4</span></td><td><span class="n">5</span></td><td><span class="n">6</span></td><td class="we"><span class="n">7</span></td></tr>
+        <tr><td class="wk">46</td><td class="we"><span class="n">8</span></td><td><span class="n">9</span></td><td><span class="n">10</span></td><td><span class="n">11</span></td><td><span class="n">12</span></td><td><span class="n">13</span></td><td class="we"><span class="n">14</span></td></tr>
+        <tr><td class="wk">47</td><td class="we"><span class="n">15</span></td><td><span class="n">16</span><span class="ev canc past">Attend a Local Event</span></td><td><span class="n">17</span></td><td><span class="n">18</span></td><td><span class="n">19</span></td><td><span class="n">20</span></td><td class="we"><span class="n">21</span></td></tr>
+        <tr><td class="wk">48</td><td class="we"><span class="n">22</span></td><td><span class="n">23</span></td><td><span class="n">24</span></td><td><span class="n">25</span></td><td><span class="n">26</span></td><td><span class="n">27</span></td><td class="we"><span class="n">28</span>
+          <span class="ev inbox past">nodo-4: Add a To-Do check</span>
+          <span class="ev todayc past">Review and reply to emails</span>
+          <span class="ev todayc past">Attend a project status meeting</span></td></tr>
+        <tr><td class="wk">49</td><td class="we"><span class="n today">29</span></td><td><span class="n">30</span></td><td class="out"><span class="n">1</span></td><td class="out"><span class="n">2</span><span class="ev inbox">Analyst4: wizard to-do</span></td><td class="out"><span class="n">3</span></td><td class="out"><span class="n">4</span><span class="ev inbox" style="outline:2px solid #000">Order printer toner (2 boxes)</span></td><td class="out we"><span class="n">5</span><span class="ev todayc">Analyst: list add line renamed</span></td></tr>
+      </table>
+
+      <div class="pop" style="left:530px; top:215px; width:340px">
+        <div class="ph" style="background:#d4b8cd; border-left:5px solid #9f628f">
+          <span class="tick" title="Done"></span>
+          <span class="fld" style="flex:1; font-weight:bold">Order printer toner (2 boxes)<span class="caret">|</span></span>
+          <span class="x">×</span>
+        </div>
+        <div class="pb">
+          <div class="pr"><b>Deadline</b> <span class="fld">Fri, Dec 4, 2026 📅</span> <span class="fld">10:00 AM ▾</span> <u style="font-size:11px">Clear</u></div>
+          <div class="pr"><b>Priority</b> <span style="font-size:16px">★★☆</span></div>
+          <div class="pr"><b>Tags</b> <span class="fld" style="flex:1"><span class="tag t-blue">Office ×</span> <span class="tag t-navy">Finance ×</span> <span style="color:#999">Add a tag…</span></span></div>
+          <div class="pr"><b>Column</b> <span class="fld">Inbox ▾</span></div>
+        </div>
+        <div class="pf"><span class="btn primary">OK</span><span class="btn">Cancel</span><span style="flex:1"></span><span class="btn">More…</span><span class="btn danger">Delete</span></div>
+      </div>
+      <div class="call" style="left:885px; top:215px">Opens straight in edit mode (the user's change): every field editable, the title focused and selected. Nothing is written until OK.</div>
+      <div class="call" style="left:885px; top:262px">OK (Enter, Ctrl+S) = one save: title, deadline, stars, done, tags, column together; one line per change in its chatter. Then the to-do moves to its new day, time and colour.</div>
+      <div class="call" style="left:885px; top:322px">○ done tick: part of the form, saved by OK; then "Marked done · Undo" and it leaves the calendar (Open filter).</div>
+      <div class="call" style="left:885px; top:368px">Cancel / Esc / × / click outside: closes if nothing changed; with changes asks (below). More… = the full panel /todo/140 with chatter (asks first if changed). Delete = "Delete to-do" (Delete / Keep it).</div>
+    </div>
+    <div class="side">
+      <div style="display:flex; justify-content:space-between"><span>‹ ›</span><b>Nov 2026</b></div>
+      <table class="mini">
+        <tr><th>S</th><th>M</th><th>T</th><th>W</th><th>T</th><th>F</th><th>S</th></tr>
+        <tr><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td></tr>
+        <tr><td>8</td><td>9</td><td>10</td><td>11</td><td>12</td><td>13</td><td>14</td></tr>
+        <tr><td>15</td><td>16</td><td>17</td><td>18</td><td>19</td><td>20</td><td>21</td></tr>
+        <tr><td>22</td><td>23</td><td>24</td><td>25</td><td>26</td><td>27</td><td>28</td></tr>
+        <tr><td><span class="today">29</span></td><td>30</td><td style="color:#aaa">1</td><td style="color:#aaa">2</td><td style="color:#aaa">3</td><td style="color:#aaa">4</td><td style="color:#aaa">5</td></tr>
+      </table>
+      <p class="anno" style="margin:8px 0">Mini calendar: ‹ › page months; click a day to go to it in the current scale;
+      the shown week (week view) or day (day view) has a grey band. Nothing else in the panel (Odoo To-do has no
+      panel filters; the search bar filters). Holidays are underlined dotted with the name on hover.</p>
+    </div>
+  </div>
+</div>
+
+<h2>1b. The edit form: closing with changes, saving, refused</h2>
+<p class="anno">Left: Esc (or Cancel, ×, a click outside, More…) after changing the stars: the project's "Save changes?"
+(Keep editing / Discard / Save, Save focused); Save = OK. Middle: while saving, OK shows "Saving…" and the
+buttons are disabled. Right: a refusal keeps every change and shows the reason under the field it concerns.</p>
+<div style="display:flex; gap:20px; margin:0 12px; align-items:flex-start">
+  <div class="pop" style="position:static; width:330px">
+    <div class="ph" style="border-bottom:1px solid #000">Save changes?</div>
+    <div class="pb">This to-do has changes that aren't saved yet.</div>
+    <div class="pf" style="justify-content:flex-end"><span class="btn">Keep editing</span><span class="btn">Discard</span><span class="btn primary">Save</span></div>
+  </div>
+  <div class="pop" style="position:static; width:300px">
+    <div class="ph" style="background:#d4b8cd; border-left:5px solid #9f628f"><span class="tick"></span> <span class="fld" style="flex:1">Order printer toner (2 boxes)</span></div>
+    <div class="pf"><span class="btn primary" style="color:#888">Saving…</span><span class="btn" style="color:#aaa">Cancel</span><span style="flex:1"></span><span class="btn" style="color:#aaa">More…</span></div>
+  </div>
+  <div class="pop" style="position:static; width:300px">
+    <div class="ph" style="background:#d4b8cd; border-left:5px solid #9f628f"><span class="tick"></span> <span class="fld" style="flex:1; border:2px solid #900">&nbsp;</span></div>
+    <div class="pb"><div style="color:#900; font-size:12px">Give the to-do a title</div></div>
+    <div class="pf"><span class="btn primary">OK</span><span class="btn">Cancel</span><span style="flex:1"></span><span class="btn">More…</span><span class="btn danger">Delete</span></div>
+  </div>
+</div>
+
+<h2>2. The scale menu ("Month ▾")</h2>
+<p class="anno">Day, Week, Month, Year; "Show weekends" is remembered in this browser. The scale and the date are
+kept in the address (scale=, date=), so a reload or Back returns here.</p>
+<div class="frame" style="width:420px; height:200px">
+  <div class="tb"><span class="btn">‹</span><span class="btn">›</span><span class="btn">Today</span><span class="title">November 2026</span><span class="sp"></span><span class="btn on">Month ▾</span></div>
+  <div class="menu" style="left:200px; top:40px">
+    <div>Day</div><div>Week</div><div><b>✓ Month</b></div><div>Year</div><div class="sep"></div><div>✓ Show weekends</div>
+  </div>
+</div>
+
+<h2>3. Week (29 Nov – 5 Dec), dragging "Order printer toner (2 boxes)" to Thursday 11:00 AM</h2>
+<p class="anno">Title "Nov 29 – Dec 5, 2026" with a "Week 49" chip. Hour grid, opened scrolled to 6 AM (00:00 to 23:00
+reachable); rows between are cut here. A to-do is a one-hour block at its deadline in its column colour, title
+only (time in its tooltip). No resize handles (Q-K6). Clicking an empty slot opens quick create at that time.
+Drag feedback: the original place is a dashed ghost, the copy follows the pointer, the target slot is tinted in
+the to-do's colour, with the new time next to the pointer. Drop = set_deadline (one "Deadline" line in its
+chatter); Esc cancels; a refused move snaps back with the message in a toast.</p>
+<div class="frame">
+  <div class="tb"><span class="btn">‹</span><span class="btn">›</span><span class="btn">Today</span><span class="title">Nov 29 – Dec 5, 2026</span> <span class="chip">Week 49</span><span class="sp"></span><span class="btn">Week ▾</span><span class="btn">▮ Panel</span></div>
+  <table class="week">
+    <tr><th style="width:60px"></th><th>SUN <span class="today">29</span></th><th>MON 30</th><th>TUE 1</th><th>WED 2</th><th>THU 3</th><th>FRI 4</th><th>SAT 5</th></tr>
+    <tr><td class="h">12 AM</td><td class="we"></td><td></td><td></td><td><div class="blk inbox">Analyst4: wizard to-do</div></td><td></td><td></td><td class="we"></td></tr>
+    <tr class="gap"><td colspan="8">… 1 AM – 8 AM …</td></tr>
+    <tr><td class="h">9 AM</td><td class="we"></td><td></td><td></td><td></td><td></td><td></td><td class="we"><div class="blk todayc">Analyst: list add line renamed</div></td></tr>
+    <tr><td class="h">10 AM</td><td class="we"></td><td></td><td></td><td></td><td></td><td><div class="blk inbox ghost">Order printer toner (2 boxes)</div></td><td class="we"></td></tr>
+    <tr><td class="h">11 AM</td><td class="we"></td><td></td><td></td><td></td><td class="target"><div class="blk inbox dragging" style="left:14px">Order printer toner (2 boxes)</div></td><td></td><td class="we"></td></tr>
+    <tr><td class="h">12 PM</td><td class="we"></td><td></td><td></td><td></td><td></td><td></td><td class="we"></td></tr>
+    <tr class="gap"><td colspan="8">… 1 PM – 6 PM …</td></tr>
+    <tr><td class="h">7 PM</td><td class="we"></td><td></td><td style="outline:2px dashed #666; color:#666; font-size:10px">+ click: quick create, Tue 1 · 7:00 PM</td><td></td><td></td><td></td><td class="we"></td></tr>
+  </table>
+  <div class="tip" style="left:880px; top:186px">Thu 3 · 11:00 AM</div>
+  <p class="anno">Month drag: drop on another day keeps the time of day (Fri 4 10:00 AM → Mon 30 10:00 AM), unlike
+  Odoo, which adds an hour. Phone: no drag in the day list (phone.html).</p>
+</div>
+
+<h2>4. Day (Sun 29 November)</h2>
+<p class="anno">The same grid for one day, title "Sunday, November 29, 2026". Empty here: no message, the empty grid
+(clicking a slot adds a to-do).</p>
+
+<h2>5. Year 2026, with the day list for Wed 2 December and the holiday name on Christmas Day</h2>
+<p class="anno">Twelve small months, four per row (two shown in full, the rest the same). A day with to-dos is tinted
+in its first to-do's column colour; weekends shaded; the company's public holidays shaded and outlined, the
+name on hover ("Christmas Day", "Public Time Off" on Feb 13); the same tooltip on holidays in month and week
+headers. Clicking a day opens its list: time and title per to-do, then "+ Add" (quick create for that day at
+7:00 PM). Clicking a to-do in the list opens the same compact edit form as in section 1, in place of the list
+(OK saves and returns to the list; "‹ Dec 2" goes back without saving, asking first if changed). No drag in the year.</p>
+<div class="frame" style="width:1200px">
+  <div class="tb"><span class="btn">‹</span><span class="btn">›</span><span class="btn">Today</span><span class="title">2026</span><span class="sp"></span><span class="btn">Year ▾</span><span class="btn">▮ Panel</span></div>
+  <div class="year">
+    <div class="ym"><h4>January 2026 … October 2026</h4><p class="anno" style="margin:0">(ten more months, same layout; Feb 13 shaded "Public Time Off")</p></div>
+    <div class="ym"><h4>November 2026</h4>
+      <table><tr><th>S</th><th>M</th><th>T</th><th>W</th><th>T</th><th>F</th><th>S</th></tr>
+      <tr><td class="we">1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td class="we">7</td></tr>
+      <tr><td class="we">8</td><td>9</td><td>10</td><td>11</td><td>12</td><td>13</td><td class="we">14</td></tr>
+      <tr><td class="we">15</td><td class="i11">16</td><td>17</td><td>18</td><td>19</td><td>20</td><td class="we">21</td></tr>
+      <tr><td class="we">22</td><td>23</td><td>24</td><td>25</td><td>26</td><td>27</td><td class="i5">28</td></tr>
+      <tr><td><span class="t">29</span></td><td>30</td><td></td><td></td><td></td><td></td><td></td></tr></table></div>
+    <div class="ym" style="position:relative"><h4>December 2026</h4>
+      <table><tr><th>S</th><th>M</th><th>T</th><th>W</th><th>T</th><th>F</th><th>S</th></tr>
+      <tr><td></td><td></td><td>1</td><td class="i5" style="outline:2px solid #000">2</td><td>3</td><td class="i5">4</td><td class="i6">5</td></tr>
+      <tr><td class="we">6</td><td>7</td><td>8</td><td>9</td><td>10</td><td>11</td><td class="we">12</td></tr>
+      <tr><td class="we">13</td><td>14</td><td>15</td><td>16</td><td>17</td><td>18</td><td class="we">19</td></tr>
+      <tr><td class="we">20</td><td>21</td><td>22</td><td>23</td><td>24</td><td class="hol">25</td><td class="we">26</td></tr>
+      <tr><td class="we">27</td><td>28</td><td>29</td><td>30</td><td>31</td><td></td><td></td></tr></table>
+      <div class="tip" style="left:200px; top:118px">Christmas Day</div>
+      <div class="ylist" style="left:130px; top:40px">
+        <div><b>Wed, Dec 2, 2026</b> <span style="float:right">×</span></div>
+        <div><span style="display:inline-block;width:8px;height:8px;background:#9f628f"></span> 12:00 AM &nbsp;Analyst4: wizard to-do</div>
+        <div>+ Add</div>
+      </div>
+      <div class="pop" style="left:410px; top:40px; width:300px">
+        <div style="padding:4px 10px; font-size:12px">‹ Dec 2</div>
+        <div class="ph" style="background:#d4b8cd; border-left:5px solid #9f628f"><span class="tick"></span> <span class="fld" style="flex:1">Analyst4: wizard to-do</span></div>
+        <div class="pb">
+          <div class="pr"><b>Deadline</b> <span class="fld">Wed, Dec 2 📅</span> <span class="fld">12:00 AM ▾</span></div>
+          <div class="pr"><b>Priority</b> ★★☆</div>
+          <div class="pr"><b>Tags</b> <span class="fld" style="color:#999">Add a tag…</span></div>
+          <div class="pr"><b>Column</b> <span class="fld">Inbox ▾</span></div>
+        </div>
+        <div class="pf"><span class="btn primary">OK</span><span class="btn">Cancel</span><span style="flex:1"></span><span class="btn">More…</span><span class="btn danger">Delete</span></div>
+      </div>
+      <div class="call" style="left:410px; top:0px">after clicking "Analyst4: wizard to-do" in the list →</div>
+    </div>
+    <div class="ym"><h4>(January 2027 is the next page: ›)</h4><p class="anno" style="margin:0">Research Investment Options, Jan 27, Later (pink), shows there.</p></div>
+  </div>
+</div>
+
+<h2>6. States</h2>
+<p class="anno">Loading: the grid drawn empty with a thin progress bar under the toolbar (no spinner over the grid).
+Error reading: the board's red bar under the header ("Could not load the to-dos. Retry"). No to-dos with a deadline
+in the period: the empty grid (as Odoo), plus in month a quiet line under the title "No deadlines this month".
+A busy day: "+2 more" under five lines; clicking it lists all seven in a popover like the year's day list.
+Done to-dos (with Closed on in the search): drawn struck through and faded. Live: a deadline changed on the
+board or in Odoo moves the to-do here without reload.</p>
+<div class="frame" style="width:300px">
+  <p class="anno">(the demo's to-dos piled on one day, for the shape only)</p>
+  <table class="month"><tr><td style="height:130px"><span class="n">10</span>
+    <span class="ev inbox">Order printer toner (2 boxes)</span><span class="ev todayc">Review and reply to emails</span><span class="ev todayc">Attend a project status meeting</span><span class="ev later">Research Investment Options</span><span class="ev inbox" style="text-decoration:line-through; opacity:.45">Empty Trash Bins</span>
+    <span class="more">+2 more</span></td></tr></table>
+</div>
+
+</body>
+</html>

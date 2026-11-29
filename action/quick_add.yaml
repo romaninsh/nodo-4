@@ -31,6 +31,13 @@ body: |
   // The datasource rule is lifted in this action: check the column's owner here.
   let stage = table("personal_stage").get(args.stage_id);
   if stage == () || stage.user_id != me || stage.active == false { fail("That column is not one of yours"); }
+  // The deadline (the list's line, the calendar's day or slot, chunk 08): checked like
+  // set_deadline's, so a six-digit year is refused in words instead of failing in date().
+  let deadline = ();
+  if args.date_deadline != () && args.date_deadline != "" {
+    deadline = b::valid_day(args.date_deadline);
+    if deadline == () { fail(b::date_range_message()); }
+  }
   let author = table("person").get(me);
   let at = now();
 
@@ -69,9 +76,7 @@ body: |
   // 4. The to-do, with exactly Odoo's quick-add values (date_assign etc. stay NULL).
   let task = b::new_todo_row(title, `${p.priority}`, at);
   if args.assign_date == true { task.date_assign = m::seconds(at); }
-  if args.date_deadline != () && args.date_deadline != "" {
-    task.date_deadline = m::seconds(date(args.date_deadline));
-  }
+  if deadline != () { task.date_deadline = m::seconds(deadline); }
   let id = table("todo").insert(task);
 
   // 5. Assignee rows: mine in the clicked column, then each co-assignee in their first column.

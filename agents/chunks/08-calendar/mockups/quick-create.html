@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>nodo-4 wireframe: Quick create on the calendar (chunk 08)</title>
+<!-- Plain wireframe: layout, labels, states. No styling work, no app code.
+     Spec: agents/chunks/08-calendar/notes/quick-create.md. Answers Q-K1 (7:00 PM on a whole day),
+     Q-K5 (keywords understood, with the board's preview line). Mitchell Admin; colleagues Marc Demo
+     (marc); existing tags Home, Office, Finance, Meeting, Social. -->
+<style>
+  body { font-family: sans-serif; font-size: 14px; margin: 0; background: #f4f4f4; }
+  h2 { margin: 28px 12px 4px; font-size: 16px; }
+  .anno { font-size: 12px; color: #555; font-style: italic; margin: 2px 12px 8px; max-width: 1000px; }
+  .row-of { display: flex; gap: 24px; align-items: flex-start; margin: 0 12px; flex-wrap: wrap; }
+  .dlg { width: 440px; border: 2px solid #000; background: #fff; }
+  .dlg .t { display: flex; padding: 8px 12px; border-bottom: 1px solid #000; font-weight: bold; }
+  .dlg .t .x { margin-left: auto; font-weight: normal; }
+  .dlg .sub { font-weight: normal; font-size: 12px; color: #555; padding: 4px 12px 0; }
+  .dlg .bd { padding: 10px 12px; }
+  .dlg .ft { padding: 8px 12px; border-top: 1px solid #ccc; display: flex; gap: 8px; }
+  .dlg .ft.right { justify-content: flex-end; }
+  label { display: block; font-size: 12px; margin-bottom: 3px; color: #444; }
+  .box { border: 1px solid #000; padding: 6px 8px; background: #fffbe6; min-height: 18px; }
+  .box.ph { color: #999; background: #fff; }
+  .box.err { border: 2px solid #900; }
+  .errt { color: #900; font-size: 12px; margin-top: 4px; }
+  .prev { font-size: 12px; color: #444; margin-top: 4px; display: flex; gap: 10px; flex-wrap: wrap; }
+  .btn { border: 1px solid #000; padding: 3px 12px; display: inline-block; background: #fff; font-size: 13px; }
+  .btn.primary { background: #bbb; font-weight: bold; }
+  .btn.off { color: #999; border-color: #999; }
+  .btn.ghost { border-color: transparent; }
+  .help { border: 1px solid #666; border-radius: 50%; font-size: 10px; padding: 0 4px; }
+  .dot { display: inline-block; width: 10px; height: 10px; background: #9f628f; vertical-align: middle; }
+  .shade { background: rgba(0,0,0,.25); padding: 24px; display: inline-block; }
+</style>
+</head>
+<body>
+
+<h2>1. Clicking an empty part of Tue 1 December in Month (or "+ Add" in the year's day list)</h2>
+<p class="anno">A small dialog over the calendar, focused on the title. The day and the time it will get are shown
+under the heading: 7:00 PM for a whole day (Q-K1, as Odoo). In Week or Day the clicked slot's time
+("Wed, Dec 2 · 4:15 PM"). The to-do goes into your first column (Inbox), shown as a colour dot. No deadline field:
+the click chose it. Enter = Add, Esc = Cancel (with the question below if a title is typed).</p>
+<div class="row-of">
+  <div class="shade"><div class="dlg">
+    <div class="t">New to-do <span class="x">×</span></div>
+    <div class="sub">Tue, Dec 1 · 7:00 PM &nbsp;·&nbsp; <span class="dot"></span> Inbox</div>
+    <div class="bd">
+      <label>To-do Title <span class="help" title="#tags: Add tags to categorize the to-do / @user: Assign the to-do to a specific user / !: medium priority, !!: high, !!!: urgent">?</span></label>
+      <div class="box ph">e.g. Send Invitations</div>
+    </div>
+    <div class="ft"><span class="btn primary">Add</span><span class="btn">Edit</span><span class="btn ghost">Cancel</span></div>
+  </div></div>
+  <p class="anno" style="max-width:360px">Add: creates it (the board's quick add, keywords understood), closes, and the to-do
+  appears on Dec 1 highlighted for 2 s. Edit: creates it the same way, then opens its panel (/todo/:id) to
+  add a description or change the time, as the board's quick add's Edit does. Cancel / × / Esc / a click
+  outside: closes when the title is empty.</p>
+</div>
+
+<h2>2. Typing keywords: the preview line (as on the board)</h2>
+<p class="anno">As soon as the title has a keyword, one quiet line under it says what Add will do: the clean title, the
+tags (existing ones by their name, new ones marked "(new)"), the colleagues it will be shared with, the stars.
+Unknown @names stay in the title, as on the board.</p>
+<div class="row-of">
+  <div class="shade"><div class="dlg">
+    <div class="t">New to-do <span class="x">×</span></div>
+    <div class="sub">Tue, Dec 1 · 7:00 PM &nbsp;·&nbsp; <span class="dot"></span> Inbox</div>
+    <div class="bd">
+      <label>To-do Title <span class="help">?</span></label>
+      <div class="box">Pay rent #home #Bills @Marc !!</div>
+      <div class="prev"><span>“Pay rent”</span><span>Tags: Home, Bills (new)</span><span>Assign: Marc Demo</span><span>★★</span></div>
+    </div>
+    <div class="ft"><span class="btn primary">Add</span><span class="btn">Edit</span><span class="btn ghost">Cancel</span></div>
+  </div></div>
+  <p class="anno" style="max-width:360px">Writes what the board's quick add writes: title "Pay rent", priority High, tags Home
+  and Bills (created), Marc assigned in his first column, Marc and you following, "Task Created" and Marc's
+  "You have been assigned" notice in Odoo's inbox. Deadline Dec 1 7:00 PM.</p>
+</div>
+
+<h2>3. Refused: empty title</h2>
+<p class="anno">Add (or Enter) with nothing or only spaces: nothing is sent; the field turns red with the reason.
+Typing clears it.</p>
+<div class="row-of">
+  <div class="shade"><div class="dlg">
+    <div class="t">New to-do <span class="x">×</span></div>
+    <div class="sub">Tue, Dec 1 · 7:00 PM &nbsp;·&nbsp; <span class="dot"></span> Inbox</div>
+    <div class="bd">
+      <label>To-do Title <span class="help">?</span></label>
+      <div class="box err">&nbsp;</div>
+      <div class="errt">Give the to-do a title</div>
+    </div>
+    <div class="ft"><span class="btn primary">Add</span><span class="btn">Edit</span><span class="btn ghost">Cancel</span></div>
+  </div></div>
+</div>
+
+<h2>4. Refused by the server, and while adding</h2>
+<p class="anno">Left: the server refused (e.g. "That column is not one of yours" after the column was deleted in another
+tab, or "Pick a date between 1900 and 2100"): its words in red under the title, the title kept, Add again.
+Right: while the to-do is being added, Add shows "Adding…" and is disabled (no double create); Edit and Cancel too.</p>
+<div class="row-of">
+  <div class="shade"><div class="dlg">
+    <div class="t">New to-do <span class="x">×</span></div>
+    <div class="sub">Tue, Dec 1 · 7:00 PM &nbsp;·&nbsp; <span class="dot"></span> Inbox</div>
+    <div class="bd">
+      <label>To-do Title <span class="help">?</span></label>
+      <div class="box">Order printer paper</div>
+      <div class="errt">That column is not one of yours</div>
+    </div>
+    <div class="ft"><span class="btn primary">Add</span><span class="btn">Edit</span><span class="btn ghost">Cancel</span></div>
+  </div></div>
+  <div class="shade"><div class="dlg">
+    <div class="t">New to-do <span class="x">×</span></div>
+    <div class="sub">Tue, Dec 1 · 7:00 PM &nbsp;·&nbsp; <span class="dot"></span> Inbox</div>
+    <div class="bd">
+      <label>To-do Title <span class="help">?</span></label>
+      <div class="box">Order printer paper</div>
+    </div>
+    <div class="ft"><span class="btn primary off">Adding…</span><span class="btn off">Edit</span><span class="btn ghost off">Cancel</span></div>
+  </div></div>
+</div>
+
+<h2>5. Closing with a typed title: "Add this to-do?"</h2>
+<p class="anno">Forms save explicitly (the project's rule): Esc, ×, Cancel or a click outside while the title holds text
+asks first, in the same three-button layout as the to-do panel's "Save changes?". Add (focused) adds it, Discard
+closes without adding, Keep editing returns to the title. With an empty title the dialog just closes.</p>
+<div class="row-of">
+  <div class="shade"><div class="dlg">
+    <div class="t">Add this to-do?</div>
+    <div class="bd">"Pay rent" isn't added yet.</div>
+    <div class="ft right"><span class="btn ghost">Keep editing</span><span class="btn">Discard</span><span class="btn primary">Add</span></div>
+  </div></div>
+</div>
+
+<h2>6. Phone</h2>
+<p class="anno">The same dialog as a bottom sheet above the keyboard (from "+ Add on Tue 1" in the day list, phone.html):
+the title field 44 px high, the buttons 44 px, the preview line wraps.</p>
+
+</body>
+</html>
