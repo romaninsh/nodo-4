@@ -29,11 +29,11 @@ nodo-4: a copy of Odoo 20 To-do on the same Odoo database (complement). Rebuild 
   nodo.demo.vantage-ui.com). Dockerfile, `prod` profile, two-click demo sign-in, seed/ and the
   nightly reseed (seed.yaml), deploy on merge (deploy-nodo.yaml); checked locally, waiting for
   the merge and the first deploy
-- [ ] Chunk 06 tags: built, PR #4 (branch part-06-tags) waiting for the user's merge: recolour
+- [x] Chunk 06 tags: merged in PR #4 (2026-11-29): recolour
   with Undo, Hide on cards, picker order, list tag editing, My tags, names per language
-- [ ] Chunk 07 my columns: built, PR #5 (branch part-07-columns, builds on #4): add, rename on
+- [x] Chunk 07 my columns: merged in PR #5 (2026-11-29): add, rename on
   the header, Edit (fold by default), reorder, delete with a confirmation, names per language
-- [ ] Chunk 08 calendar: built, PR #6 (branch part-08-calendar, builds on #5): month, week, day
+- [ ] Chunk 08 calendar: built, PR #6 (branch part-08-calendar): month, week, day
   and year, edit in place with OK, quick create with #tag @person !, drag, holidays shaded, phone day list
 - [ ] Chunk 09 convert to a project task
 - [ ] Chunk 10 card colour and cover image
