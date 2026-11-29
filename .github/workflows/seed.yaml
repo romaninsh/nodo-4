@@ -80,7 +80,7 @@ jobs:
     needs: build
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     permissions:
       contents: read
       packages: read
@@ -89,6 +89,8 @@ jobs:
       PROJECT: inlaid-agility-461020-e4
       INSTANCE: inlaid-agility-461020-e4:europe-west2:wow-plan-pg
       PROXY_VERSION: v2.28.0
+      # vantage-terraform output nodo_vg_seed_bucket
+      BUCKET: inlaid-agility-461020-e4-nodo-vg-seed
     steps:
       # tests/notify.sql, applied again after the load.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -115,24 +117,37 @@ jobs:
           for _ in $(seq 30); do [ -S "/cloudsql/$INSTANCE/.s.PGSQL.5432" ] && exit 0; sleep 1; done
           cat "$RUNNER_TEMP/proxy.log"; exit 1
 
-      # DROP OWNED clears everything the nodo user owns; pg_trgm (Odoo's search indexes need it) is created
-      # again first, which the nodo user may do on Cloud SQL, and the dump leaves it out. The load
-      # runs over 8 connections: the dump is about 8,800 objects, and from a GitHub runner each one
-      # is a round trip to europe-west2, so one connection took over 20 minutes (4 s locally).
-      # Then tests/notify.sql again: the restore brings the image's triggers, and this makes sure
-      # the live database holds exactly the committed set (and no nodo_notify) even if the image
-      # lags.
-      - name: Load the seed into Cloud SQL
+      # The seed as one plain-SQL file, without the live-update triggers (tests/notify.sql adds
+      # them after the load) and without pg_dump's psql-only \restrict lines, uploaded for
+      # Cloud SQL's own import. Loading it through the proxy is one round trip per statement
+      # (~9,000 of them: 30+ min from a GitHub runner); `gcloud sql import` runs next to the data
+      # (~9 min on db-f1-micro). It runs as one transaction, which wow-plan-pg's
+      # max_locks_per_transaction (1024, vantage-terraform) allows.
+      - name: Build the import file
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker run -d --name seed "$IMAGE:latest"
           for _ in $(seq 30); do docker exec seed pg_isready -U odoo -d nodo -q && break; sleep 1; done
-          docker exec seed pg_dump -U odoo -Fc --no-owner --no-privileges --exclude-extension=pg_trgm nodo > "$RUNNER_TEMP/nodo.dump"
-          pg() { docker run --rm -i -v /cloudsql:/cloudsql -v "$RUNNER_TEMP:/dump:ro" -v "$PWD/tests:/tests:ro" postgres:17 "$@"; }
-          pg psql "$PG_URL" -v ON_ERROR_STOP=1 -c 'DROP OWNED BY nodo' -c 'CREATE EXTENSION IF NOT EXISTS pg_trgm'
-          pg pg_restore --no-owner --no-privileges --exit-on-error --jobs 8 -d "$PG_URL" /dump/nodo.dump
+          docker exec seed sh -c '
+            pg_dump -U odoo -Fc --no-owner --no-privileges --exclude-extension=pg_trgm nodo > /tmp/nodo.dump &&
+            pg_restore -l /tmp/nodo.dump | grep -v app_notify > /tmp/toc &&
+            pg_restore --no-owner --no-privileges -L /tmp/toc -f - /tmp/nodo.dump' \
+            | grep -v '^\\\(un\)\?restrict ' > "$RUNNER_TEMP/import.sql"
+          ls -l "$RUNNER_TEMP/import.sql"
+          gcloud storage cp "$RUNNER_TEMP/import.sql" "gs://$BUCKET/import-$GITHUB_RUN_ID.sql"
+
+      # Empty the database (seed/reset.sql: one statement, run on the server; a plain DROP OWNED
+      # runs out of lock slots), import, then tests/notify.sql: the live database holds exactly
+      # the committed triggers (and no nodo_notify).
+      - name: Load the seed into Cloud SQL
+        run: |
+          pg() { docker run --rm -i -v /cloudsql:/cloudsql -v "$PWD/seed:/seed:ro" -v "$PWD/tests:/tests:ro" postgres:17 "$@"; }
+          pg psql "$PG_URL" -v ON_ERROR_STOP=1 -q -f /seed/reset.sql
+          gcloud sql import sql "${INSTANCE##*:}" "gs://$BUCKET/import-$GITHUB_RUN_ID.sql" \
+            --project "$PROJECT" --database nodo --user nodo --quiet
           pg psql "$PG_URL" -v ON_ERROR_STOP=1 -q -f /tests/notify.sql
           pg psql "$PG_URL" -Atc "select 'products ' || count(*) from product_template"
           pg psql "$PG_URL" -Atc "select 'app_notify triggers ' || count(*) from pg_trigger where tgname = 'app_notify'"
+          gcloud storage rm "gs://$BUCKET/import-$GITHUB_RUN_ID.sql"
