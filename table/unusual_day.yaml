@@ -1,0 +1,44 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# The company's public holidays, one row per day (chunk 08, Q-K4): the calendar shades them
+# like weekends, with the holiday's name on hover. Odoo's get_unusual_days: global leaves
+# (resource_calendar_leaves with no resource) of my company, for no calendar or the company's
+# working-time calendar, each expanded to the days it touches in the company's time zone
+# (res_company.tz; Odoo 20's resource_calendar has no tz column). Weekends are the web's own
+# (Saturday and Sunday; every calendar here is Mon-Fri). Read-only.
+# Spec: agents/chunks/08-calendar/notes/calendar-view.md, "Unusual days".
+# The calendar filters `day` (gte / lt) to its shown range; there are a few dozen rows a year.
+datasource: odoo
+title: Public holiday
+# Read-only: no write is offered (a refusal in words, not the driver's "not supported").
+allow: { actions: [] }
+columns:
+  # "<day>:<company>": unique before the row rule narrows to my company (trusted reads, the
+  # desktop); a session only ever sees one row per day.
+  - { name: id, type: string, flags: [id, hidden] }
+  # ISO text ("2026-12-25"), not a date: compares (gte / lt) and sorts the same, and binds as
+  # text without a date = text operator error.
+  - { name: day, type: string, label: Day }
+  - { name: name, type: string, label: Holiday, flags: [title] }
+  - { name: company_id, type: int, label: Company }
+invariants:
+  # My company only (res_users.company_id: the session has no company field).
+  company_id:
+    script: |
+      table.with_condition(sql::expr(
+        "company_id::integer IN (SELECT u.company_id FROM res_users u WHERE u.id = {})",
+        [session.uid]));
+postgres:
+  rhai: |
+    let leaves = sql::select()
+        .from("resource_calendar_leaves")
+        .inner_join("res_company", "c", sql::expr("c.id = resource_calendar_leaves.company_id"))
+        .expression(sql::expr("generate_series(((resource_calendar_leaves.date_from AT TIME ZONE 'UTC') AT TIME ZONE coalesce(c.tz, 'UTC'))::date::timestamp, ((resource_calendar_leaves.date_to AT TIME ZONE 'UTC') AT TIME ZONE coalesce(c.tz, 'UTC'))::date::timestamp, interval '1 day')::date").alias("day"))
+        .expression(sql::expr("c.id").alias("company_id"))
+        .expression(sql::expr("resource_calendar_leaves.name").alias("name"))
+        .where(sql::expr("resource_calendar_leaves.resource_id IS NULL AND (resource_calendar_leaves.calendar_id IS NULL OR resource_calendar_leaves.calendar_id = c.resource_calendar_id)"));
+    sql::select().from_as(leaves, "d")
+        .expression(sql::expr("to_char(d.day, 'YYYY-MM-DD') || ':' || d.company_id").alias("id"))
+        .expression(sql::expr("to_char(d.day, 'YYYY-MM-DD')").alias("day"))
+        .expression(sql::expr("d.company_id").alias("company_id"))
+        .expression(sql::expr("string_agg(DISTINCT d.name, ', ')").alias("name"))
+        .group_by(sql::expr("d.day, d.company_id"))

@@ -47,4 +47,22 @@ or directly http://localhost:8070/odoo/to-do?view_type=calendar. Signed in as Mi
 
 ## Answered
 
-(none yet)
+All answered by the user on 2026-11-29 with Odoo's calendar open, as recommended:
+
+- Q-K1: a to-do made on a whole day (Month, Year) gets **7 PM**, like Odoo.
+- Q-K2: on a phone, a **day list** (this week's strip, the chosen day's to-dos as big rows, "+ Add").
+- Q-K3: a **done tick in the popover**, with an Undo toast.
+- Q-K4: **shade the company's public holidays**, name on hover (query table `unusual_day`).
+- Q-K5: calendar quick create **understands #tag @user !** like the board's quick add.
+- Q-K6: **no resizing**; only dragging moves a to-do.
+
+The "Not asked" decisions above stand, except the popover's:
+
+- Q-K7 (the user, on the calendar wireframe, 2026-11-29): "open as edit when clicked, with ok
+  button". Clicking a to-do opens it straight in edit mode: a compact form anchored to the
+  event (a bottom sheet on the phone) with the done tick, title, deadline (date and time),
+  stars, tags and column, all editable; **OK** saves (explicit, one `save_todo`, one tracking
+  note); Cancel / Esc closes, with changes "Save changes?" Keep editing / Discard / Save;
+  **More…** opens the full panel; Delete stays. The same for a line of the year's day list and
+  the phone's day-list rows. → notes/popover.md, mockups/calendar.html sections 1 and 5,
+  calendar.yaml#edit-in-place.

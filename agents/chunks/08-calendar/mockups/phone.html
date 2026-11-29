@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>nodo-4 wireframe: Calendar on a phone, the day list (chunk 08)</title>
+<!-- Plain wireframe: layout, labels, states. No styling work, no app code.
+     Spec: agents/chunks/08-calendar/notes/phone.md. Answers Q-K2 (day list), Q-K3 (done tick),
+     Q-K4 (holidays named). Mitchell Admin's demo to-dos; today Sun 29 Nov 2026. Colours by column:
+     Inbox #d4b8cd / #9f628f, Today #efc9ba / #db8865. -->
+<style>
+  body { font-family: sans-serif; font-size: 14px; margin: 0; background: #f4f4f4; }
+  h2 { margin: 28px 12px 4px; font-size: 16px; }
+  .anno { font-size: 12px; color: #555; font-style: italic; margin: 2px 12px 8px; max-width: 900px; }
+  .row-of { display: flex; gap: 24px; align-items: flex-start; margin: 0 12px; flex-wrap: wrap; }
+  .phone { width: 390px; min-height: 700px; border: 2px solid #000; background: #fff; position: relative; }
+  .top { padding: 8px 10px; border-bottom: 1px solid #000; display: flex; gap: 8px; align-items: center; }
+  .btn { border: 1px solid #000; padding: 6px 12px; display: inline-block; background: #fff; font-size: 13px; }
+  .btn.primary { background: #bbb; font-weight: bold; }
+  .btn.danger { border-color: #900; color: #900; font-weight: bold; }
+  .search { border: 1px solid #000; padding: 8px; margin: 8px 10px; color: #555; }
+  .chip { border: 1px solid #666; padding: 0 6px; font-size: 12px; background: #eee; }
+  .bar { display: flex; align-items: center; gap: 8px; padding: 4px 10px; }
+  .bar .sp { flex: 1; }
+  .strip { display: flex; gap: 4px; padding: 6px 10px; border-bottom: 1px solid #999; align-items: flex-start; }
+  .strip .arr { width: 20px; text-align: center; padding-top: 14px; }
+  .d { width: 44px; text-align: center; padding: 3px 0; font-size: 12px; }
+  .d .w { font-size: 10px; color: #666; }
+  .d .num { display: inline-block; width: 28px; height: 28px; line-height: 28px; border-radius: 50%; font-size: 14px; }
+  .d.we { background: #f0f0f0; }
+  .d.hol { background: #e0e0e0; outline: 1px dotted #555; }
+  .d.today .num { background: #d00; color: #fff; }
+  .d.sel .num { background: #555; color: #fff; }
+  .dots { height: 8px; }
+  .dots i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin: 0 1px; }
+  .daytitle { padding: 8px 10px 4px; font-weight: bold; }
+  .holname { font-weight: normal; font-size: 12px; color: #555; }
+  .item { display: flex; align-items: center; gap: 10px; min-height: 56px; border-bottom: 1px solid #ddd; padding: 4px 10px 4px 0; }
+  .cb { width: 6px; align-self: stretch; }
+  .tick { width: 22px; height: 22px; border: 1.5px solid #000; border-radius: 50%; flex: none; }
+  .time { width: 64px; font-size: 13px; flex: none; }
+  .time.late { color: #c00; font-weight: bold; }
+  .ttl { flex: 1; }
+  .ttl .s { font-size: 12px; color: #666; }
+  .stars { color: #c90; }
+  .add { min-height: 48px; display: flex; align-items: center; padding: 0 12px; color: #333; border-bottom: 1px solid #ddd; }
+  .empty { padding: 18px 12px; color: #666; }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; border-top: 2px solid #000; background: #fff; box-shadow: 0 -3px 0 #999; }
+  .sheet .grab { width: 40px; height: 4px; background: #999; margin: 6px auto; border-radius: 2px; }
+  .sheet .ph { display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-weight: bold; }
+  .sheet .pr { display: flex; gap: 10px; padding: 6px 12px; }
+  .sheet .pr b { width: 70px; font-weight: normal; color: #555; }
+  .sheet .pf { display: flex; gap: 10px; padding: 10px 12px 16px; }
+  .tag { border: 1px solid #666; padding: 0 6px; font-size: 12px; border-radius: 8px; }
+  .menu { border: 1px solid #000; background: #fff; width: 180px; position: absolute; z-index: 4; box-shadow: 2px 2px 0 #999; }
+  .menu div { padding: 10px 12px; border-bottom: 1px solid #eee; }
+  .toast { position: absolute; left: 10px; right: 10px; bottom: 14px; background: #222; color: #fff; padding: 10px 12px; display: flex; }
+  .toast u { margin-left: auto; }
+  .dim { opacity: .35; }
+</style>
+</head>
+<body>
+
+<h2>1. The day list: this week, Wed 2 December chosen</h2>
+<p class="anno">390×844. Below 768 px the calendar opens here (scale "Day list"). The board's phone header and search.
+The week strip: S..S with the date, today (29) in red, the chosen day filled; up to three dots per day in its
+to-dos' column colours; weekends shaded. Swipe the strip (or ‹ ›) for the previous or next week; "Today" comes
+back. Below, the chosen day's to-dos as big rows (56 px): column colour bar, round done tick, time, title, column
+and tags small, stars. Tap a row = the popover as a bottom sheet (3). Last row: "+ Add on Wed 2" opens quick
+create as a bottom sheet at 7:00 PM (quick-create.html).</p>
+<div class="row-of">
+  <div class="phone">
+    <div class="top"><span class="btn primary">+ New</span><b>To-dos</b><span style="margin-left:auto">📅 ▾</span><span>◷ 3</span></div>
+    <div class="search"><span class="chip">Open ×</span> Search…</div>
+    <div class="bar"><span class="btn">December 2026 ▾</span><span class="sp"></span><span class="btn">Today</span></div>
+    <div class="strip">
+      <span class="arr">‹</span>
+      <div class="d we today"><div class="w">S</div><span class="num">29</span><div class="dots"></div></div>
+      <div class="d"><div class="w">M</div><span class="num">30</span><div class="dots"></div></div>
+      <div class="d"><div class="w">T</div><span class="num">1</span><div class="dots"></div></div>
+      <div class="d sel"><div class="w">W</div><span class="num">2</span><div class="dots"><i style="background:#9f628f"></i></div></div>
+      <div class="d"><div class="w">T</div><span class="num">3</span><div class="dots"></div></div>
+      <div class="d"><div class="w">F</div><span class="num">4</span><div class="dots"><i style="background:#9f628f"></i></div></div>
+      <div class="d we"><div class="w">S</div><span class="num">5</span><div class="dots"><i style="background:#db8865"></i></div></div>
+      <span class="arr">›</span>
+    </div>
+    <div class="daytitle">Wednesday, December 2</div>
+    <div class="item"><span class="cb" style="background:#9f628f"></span><span class="tick"></span><span class="time">12:00 AM</span>
+      <span class="ttl">Analyst4: wizard to-do<div class="s">Inbox</div></span><span class="stars">★★</span></div>
+    <div class="add">+ Add on Wed 2</div>
+  </div>
+
+  <div class="phone">
+    <div class="top"><span class="btn primary">+ New</span><b>To-dos</b><span style="margin-left:auto">📅 ▾</span><span>◷ 3</span></div>
+    <div class="search"><span class="chip">Open ×</span> Search…</div>
+    <div class="bar"><span class="btn">November 2026 ▾</span><span class="sp"></span><span class="btn">Today</span></div>
+    <div class="strip">
+      <span class="arr">‹</span>
+      <div class="d we"><div class="w">S</div><span class="num">22</span><div class="dots"></div></div>
+      <div class="d"><div class="w">M</div><span class="num">23</span><div class="dots"></div></div>
+      <div class="d"><div class="w">T</div><span class="num">24</span><div class="dots"></div></div>
+      <div class="d"><div class="w">W</div><span class="num">25</span><div class="dots"></div></div>
+      <div class="d"><div class="w">T</div><span class="num">26</span><div class="dots"></div></div>
+      <div class="d"><div class="w">F</div><span class="num">27</span><div class="dots"></div></div>
+      <div class="d we sel"><div class="w">S</div><span class="num">28</span><div class="dots"><i style="background:#9f628f"></i><i style="background:#db8865"></i><i style="background:#db8865"></i></div></div>
+      <span class="arr">›</span>
+    </div>
+    <div class="daytitle">Saturday, November 28</div>
+    <div class="item"><span class="cb" style="background:#9f628f"></span><span class="tick"></span><span class="time late">12:00 AM</span>
+      <span class="ttl">nodo-4: Add a To-Do check<div class="s">Inbox</div></span></div>
+    <div class="item"><span class="cb" style="background:#db8865"></span><span class="tick"></span><span class="time late">2:44 AM</span>
+      <span class="ttl">Review and reply to emails<div class="s">Today · <span class="tag">Office</span></div></span></div>
+    <div class="item"><span class="cb" style="background:#db8865"></span><span class="tick"></span><span class="time late">5:44 AM</span>
+      <span class="ttl">Attend a project status meeting<div class="s">Today · <span class="tag">Meeting</span></div></span></div>
+    <div class="add">+ Add on Sat 28</div>
+    <p class="anno">Last week (swiped back): past deadlines in red, as on the cards.</p>
+  </div>
+</div>
+
+<h2>2. An empty day, a holiday, and the scale menu</h2>
+<p class="anno">Left: Fri 25 December, a company holiday: shaded and outlined in the strip, its name beside the day
+title; nothing due. Right: "December 2026 ▾" opens the scale menu: Day list (phone default), Month (a small grid
+with dots only; tap a day → its list), Year (tints only). No drag on the phone.</p>
+<div class="row-of">
+  <div class="phone" style="min-height:420px">
+    <div class="bar" style="padding-top:10px"><span class="btn">December 2026 ▾</span><span class="sp"></span><span class="btn">Today</span></div>
+    <div class="strip">
+      <span class="arr">‹</span>
+      <div class="d we"><div class="w">S</div><span class="num">20</span><div class="dots"></div></div>
+      <div class="d"><div class="w">M</div><span class="num">21</span><div class="dots"></div></div>
+      <div class="d"><div class="w">T</div><span class="num">22</span><div class="dots"></div></div>
+      <div class="d"><div class="w">W</div><span class="num">23</span><div class="dots"></div></div>
+      <div class="d"><div class="w">T</div><span class="num">24</span><div class="dots"></div></div>
+      <div class="d hol sel"><div class="w">F</div><span class="num">25</span><div class="dots"></div></div>
+      <div class="d we"><div class="w">S</div><span class="num">26</span><div class="dots"></div></div>
+      <span class="arr">›</span>
+    </div>
+    <div class="daytitle">Friday, December 25 <span class="holname">· Christmas Day</span></div>
+    <div class="empty">Nothing due on Fri 25.</div>
+    <div class="add">+ Add on Fri 25</div>
+  </div>
+  <div class="phone" style="min-height:420px">
+    <div class="bar" style="padding-top:10px"><span class="btn">December 2026 ▾</span><span class="sp"></span><span class="btn">Today</span></div>
+    <div class="menu" style="left:10px; top:44px"><div><b>✓ Day list</b></div><div>Month</div><div>Year</div></div>
+  </div>
+</div>
+
+<h2>3. Tapping a to-do: the edit form as a bottom sheet (OK saves), then done with Undo</h2>
+<p class="anno">Opens straight in edit mode (the user's change): done tick, title, deadline date and time, stars, tags,
+column, all editable; OK saves them together (one save); Cancel or swiping the sheet down closes, asking "Save
+changes?" if anything changed; More… opens the full panel; Delete asks first. The round tick on a row (not in the
+sheet) still marks done at once; either way, with the Open filter the row leaves and "Marked done · Undo" shows.</p>
+<div class="row-of">
+  <div class="phone">
+    <div class="top"><span class="btn primary">+ New</span><b>To-dos</b><span style="margin-left:auto">📅 ▾</span></div>
+    <div class="daytitle dim">Friday, December 4</div>
+    <div class="item dim"><span class="cb" style="background:#9f628f"></span><span class="tick"></span><span class="time">10:00 AM</span><span class="ttl">Order printer toner (2 boxes)</span></div>
+    <div class="sheet">
+      <div class="grab"></div>
+      <div class="ph" style="background:#d4b8cd; border-left:6px solid #9f628f"><span class="tick" style="background:#fff"></span> <span style="flex:1; border:1px solid #000; background:#fffbe6; padding:6px">Order printer toner (2 boxes)</span> <span style="font-weight:normal">×</span></div>
+      <div class="pr"><b>Deadline</b> <span style="border:1px solid #000; padding:6px">Fri, Dec 4</span> <span style="border:1px solid #000; padding:6px">10:00 AM ▾</span></div>
+      <div class="pr"><b>Priority</b> <span class="stars" style="font-size:22px">★★☆</span></div>
+      <div class="pr"><b>Tags</b> <span class="tag">Office ×</span> <span class="tag">Finance ×</span> <span style="color:#999">Add…</span></div>
+      <div class="pr"><b>Column</b> <span style="border:1px solid #000; padding:6px">Inbox ▾</span></div>
+      <div class="pf"><span class="btn primary" style="flex:1; text-align:center">OK</span><span class="btn" style="flex:1; text-align:center">Cancel</span></div>
+      <div class="pf" style="padding-top:0"><span class="btn" style="flex:1; text-align:center">More…</span><span class="btn danger" style="flex:1; text-align:center">Delete</span></div>
+    </div>
+  </div>
+  <div class="phone">
+    <div class="top"><span class="btn primary">+ New</span><b>To-dos</b><span style="margin-left:auto">📅 ▾</span></div>
+    <div class="daytitle">Friday, December 4</div>
+    <div class="empty">Nothing due on Fri 4.</div>
+    <div class="add">+ Add on Fri 4</div>
+    <div class="toast">Marked done <u>Undo</u></div>
+  </div>
+</div>
+
+<h2>4. Loading and error</h2>
+<p class="anno">Changing week: the strip moves at once, the list shows three grey placeholder rows until the week's
+to-dos arrive (one read per week). Error: the board's red bar under the header, "Could not load the to-dos. Retry".</p>
+
+</body>
+</html>

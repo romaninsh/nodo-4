@@ -53,12 +53,17 @@ No other rows (no follower, no notification, the user_rel untouched).
 - **+1 hour on every month move**: ours keeps the time of day: the new deadline is the
   dropped day at the to-do's old local time (Dec 1 19:00 → Nov 30 19:00).
 - **Resize that stores nothing**: a to-do has one moment, not a span. Ours: no resize handles
-  (FullCalendar `eventDurationEditable: false`); dragging is the one way to move it. Q-K6.
+  (FullCalendar `eventDurationEditable: false`); dragging is the one way to move it. **The
+  user, Q-K6 (2026-11-29): no resizing.**
 - **Silent snap-back with a technical dialog** on refusal: ours shows the action's message in
   our toast ("You are not on this to-do") and puts the to-do back.
 
 ## Our design
 
+- Drag feedback (wireframe `mockups/calendar.html`): the dragged to-do's copy follows the
+  pointer at 70 % opacity, the original place shows a dashed outline, the target day (month) or
+  slot (week/day) is tinted in the to-do's light colour with the new time beside the pointer
+  ("Mon 30 · 7:00 PM"); Esc cancels the drag.
 - FullCalendar `editable: true`, `eventDurationEditable: false`, `eventDrop` →
   `newDeadline(oldIso, info.event.start, scale)` in `web/todo/src/lib/calendar.ts`: week/day =
   the drop start; month = the drop day + the old local hours and minutes; then

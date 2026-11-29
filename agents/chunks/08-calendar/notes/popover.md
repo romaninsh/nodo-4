@@ -1,12 +1,13 @@
-# The popover on a to-do (and Edit, Delete, priority, tags)
+# Clicking a to-do: Odoo's popover, ours a compact edit form (OK, More…, Delete)
 
 Studied 2026-11-29 as Mitchell Admin on to-do 205 "Analyst4: wizard to-do" (`shots/02-popover.png`,
 `03-edit-dialog.png`) and test to-dos 221/222 (`13-delete-confirm.png`; priority star on 221).
 
 ## What Vantage already does
 
-- Priority stars: `set_priority` (chunk 01 row action) writes the priority and its tracking
-  note, as Odoo's popover star does.
+- The save: `save_todo` (chunk 02, the form's explicit save) writes title, deadline,
+  priority, done, tags and my column in one call with one tracking note. Odoo's popover star
+  wrote through `set_priority` semantics; ours folds it into the OK.
 - Tag recolour: chunk 06's colour picker and `set_tag_color`.
 - Delete: `delete_todo` (chunk 01) deletes the to-do with its messages, followers, user rows and
   activities, as Odoo's unlink does; our `Confirm` component asks first.
@@ -61,21 +62,47 @@ Studied 2026-11-29 as Mitchell Admin on to-do 205 "Analyst4: wizard to-do" (`sho
   (the board's deadline words), the time being useful when it is not the default. Familiar
   layout otherwise.
 
-## Our design
+## Our design: a compact edit form, not a read-only popover
 
-- `TodoPopover` (`web/todo/src/components/calendar/TodoPopover.tsx`, Radix popover anchored to
-  the event; on a phone a bottom sheet): header (light colour, title, ×), deadline line,
-  Priority stars (`todo.set_priority({ priority })`: clicking the lit star clears it, as in
-  Odoo; the card's star control reused), Tags (chunk 06 `TagCell`-style chips with the colour picker; hidden when none),
-  "Column" with my column's name (Odoo's "Personal Stage"; the board calls them columns),
-  footer **Open** (primary: navigates to `/todo/:id`, state `{ view: "calendar" }`) and
-  **Delete** (red; `Confirm` then `todo.delete_todo()`; toast "To-do deleted"). Keyboard: Esc
-  closes, Enter = Open, Delete key = Delete (with the question).
-  Q-K3 may add a done check (the card's `toggle_done`).
-- Wireframe needed: `mockups/calendar.html` shows the popover over the month.
-- Year view: a line in `YearDayPopover` opens `/todo/:id` straight away, as Odoo does.
+**The user, on the calendar wireframe (2026-11-29): "open as edit when clicked, with OK
+button".** Clicking a to-do (month, week, day, and a line of the year's day list) opens it
+straight in edit mode.
+
+- `TodoQuickEdit` (`web/todo/src/components/calendar/TodoQuickEdit.tsx`): a compact form in a
+  Radix popover anchored to the event (≈340 px wide); on a phone a bottom sheet. Every field is
+  editable at once, nothing is written until OK:
+  - header in the to-do's light column colour: the round **done tick** (toggles the form's
+    `done`), the **title** as an input (focused, text selected), ×;
+  - **Deadline**: a date input and a time input ("Fri, Dec 4" · "10:00 AM"), with Clear (no
+    deadline: the to-do leaves the calendar on OK);
+  - **Priority**: three stars (clicking the lit star clears it), in the form only;
+  - **Tags**: chunk 06's tag field (chips, picker with recently used first, `Create "<name>"`);
+    a chip's colour picker still recolours the tag at once (`set_tag_color`, a tag setting, as
+    on the board), it is not part of the to-do's save;
+  - **Column**: a dropdown of my columns (Odoo's "Personal Stage");
+  - footer: **OK** (primary), **Cancel**, then on the right **More…** (the full panel
+    `/todo/:id`, state `{ view: "calendar" }`; with unsaved changes the three-way question
+    first) and **Delete** (red; `Confirm` with the card's words, then `todo.delete_todo()`;
+    toast "To-do deleted").
+- **OK** sends **one** `todo.save_todo({ name, date_deadline, priority, done, tag_ids, new_tags,
+  stage_id })` with only the changed fields (chunk 02's form save): one row update, one
+  tracking note (Title, Priority, State, Deadline lines in Odoo's order; posted with the Done
+  subtype when the state changed), tags and my column untracked, as Odoo's form save. OK with
+  no change just closes. While saving OK shows "Saving…"; a refusal ("Give the to-do a title",
+  "Pick a date between 1900 and 2100", "You are not on this to-do") shows in red in the form,
+  nothing lost. After OK: the to-do moves to its new day/time/colour; ticked done with the Open
+  filter on, it leaves the calendar with a toast "Marked done · Undo" (Undo = `toggle_done`).
+- **Cancel / Esc / × / a click outside**: closes when nothing changed; with changes the
+  project's `SaveChangesPrompt` ("Save changes?" Keep editing / Discard / Save).
+- Keyboard: Enter in the title or Ctrl+S / Alt+S = OK; Esc = Cancel.
+- This replaces Odoo's one-click star in the popover (now part of the explicit save, per the
+  binding "forms save explicitly" rule; one-click star and done stay on the board's cards and
+  the phone's day-list rows).
+- Wireframe: `mockups/calendar.html` section 1 (the form over the month) and section 5 (the
+  year's day list opening it).
 
 ## Scenario
 
-None new: `set_priority`, `set_tag_color`, `delete_todo` (and `toggle_done` if Q-K3) have their
-scenarios in board.yaml / tags.yaml. Display checked side by side.
+`tests/scenarios/calendar.yaml`, scenario `edit-in-place`: one OK changing title, deadline,
+priority, tag and column (one tracking note: Title, Priority, Deadline), then OK with done
+ticked (Done subtype). `save_todo`'s refusals are in form.yaml; `delete_todo` in board.yaml.

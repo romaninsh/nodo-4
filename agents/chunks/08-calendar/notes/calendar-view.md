@@ -14,7 +14,9 @@ Studied 2026-11-29 at http://localhost:8070/odoo/to-do?view_type=calendar as Mit
   board reads it (`lib/useBoardData.ts`).
 - Live updates: the `todos` collection follows NOTIFY on `project_task`; a deadline changed in
   Odoo or on the board moves the to-do on the calendar without reload.
-- Unusual days (if Q-K4 says yes): one small query table, below.
+- Unusual days (Q-K4: yes): one small query table, below.
+- Wireframe: `mockups/calendar.html` (month, week, year, toolbar, mini calendar, holiday
+  hover, popover, drag feedback).
 
 ## What the user sees
 
@@ -147,7 +149,7 @@ shows it). Company 1's calendar is 5 ("40 hours/week"); global leaves for compan
   with sample to-dos: empty month, a busy day (7 to-dos → "+2 more"), past ones, a long title,
   week with a 00:00 and a 23:00 to-do, the year with tints, phone width.
 - **Show weekends**: a toggle in the scale menu, remembered in local storage (`calendar.weekends`).
-- **Unusual days** (Q-K4, recommended yes): query table `unusual_day` (postgres `rhai:`,
+- **Unusual days** (the user, Q-K4, 2026-11-29: shade holidays, name on hover): query table `unusual_day` (postgres `rhai:`,
   read-only): `day` (date, id), `name`: the company's global leaves (`resource_calendar_leaves`,
   `resource_id IS NULL`, `company_id` = my company (`res_users.company_id` of `session.uid`;
   the session has no company field), `calendar_id` NULL or the company's

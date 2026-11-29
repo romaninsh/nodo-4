@@ -91,6 +91,17 @@ entities:
     api: { sortable: [name_local, label, on_my_todos] }
     # Not `instant`: the page opens one collection per table (sorted), shared by every
     # component; `instant` added a second, unsorted pipeline for the same rows.
+  # Chunk 08 (Q-K4): my company's public holidays, shaded on the calendar; the calendar filters
+  # `day` to its shown range. The to-dos come from `todos` (date_deadline gte / lt) and their
+  # colour from `my_assignments` (my stage_id per to-do), the board's own collections.
+  - name: unusual_days
+    observe: unusual_day
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [day, name]
+      filter: [day]
+      default_sort: day
+    api: { sortable: [day] }
   - name: people
     observe: person
     deny: { actions: [insert, update, delete] }

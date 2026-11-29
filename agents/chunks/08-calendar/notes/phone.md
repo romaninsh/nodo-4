@@ -28,22 +28,30 @@ time, swipe, big targets; `lib/useMedia.ts` `(max-width: 767px)`) set the style.
 - **A month grid of unreadable 55 px cells** is the slow, fiddly phone experience the team
   complained about.
 
-## Our design (Q-K2)
+## Our design (the user, Q-K2, 2026-11-29: the day list)
 
-Recommended: on a phone the calendar opens on a **day list**: a strip of the week's 7 days at
-the top (tap a day; swipe the strip for the next week; dots under days with to-dos, in their
-colours), and below it that day's to-dos as big rows (time, title, column colour), "+ Add on
-<day>" at the end (quick create for that day at 19:00, or a time picker), tap a row = the
-bottom-sheet popover. The scale menu still offers Month (dots only, tap a day → its list) and
-Year (tints only). No drag on a phone in the list (the popover's deadline is changed in the
-panel); in Month, long-press and drag as on the desktop. Header: the board's phone header
-(New, search, the view switcher as one menu).
+Wireframe: `mockups/phone.html`. Below 768 px the calendar opens on a **day list**
+(`PhoneDayList`, ours, no library):
+- Header: the board's phone header (New, search, the view switcher as one menu).
+- Under it: "December 2026 ▾" (opens the scale menu: Day list ✓, Month, Year) and "Today".
+- A **week strip**: seven 44 px day buttons (S M T W T F S, the date, today in a red circle, the
+  chosen day filled purple), up to three dots under each day in its to-dos' column colours,
+  weekends and holidays shaded (the holiday name under the strip when that day is chosen:
+  "Christmas Day"). Swipe the strip (or ‹ ›) for the previous/next week.
+- The chosen day's to-dos as **big rows** (min 56 px): a colour bar (column), the time
+  ("7:00 PM"), the title, the column name and tags small under it, stars if any; overdue time
+  in red as on the card; done ones struck through when Closed is on.
+- At the end "**+ Add on Tue 1**": the quick create dialog as a bottom sheet for that day at
+  7:00 PM (Q-K1), keywords and preview line as on the desktop.
+- Tap a row = the compact edit form as a bottom sheet (popover.md, Q-K7: done tick, title,
+  deadline, stars, tags, column; OK, Cancel, More…, Delete).
+  The row's round check on the left ticks it done at once (toast with Undo), as on a card.
+- Empty day: "Nothing due on Tue 1." and the "+ Add" row.
+- No drag in the list (change the deadline in the panel); in Month (dots only, tap a day →
+  its list) and Year (tints only) nothing is dragged on a phone.
+- URL as on the desktop (`scale=list` on phones by default, `date=`).
 
-Built from FullCalendar's `listDay` plus our own week strip (`PhoneDayStrip`), or entirely ours
-(a strip and a list are simple); the implementer picks, the gallery shows both widths.
-Wireframe needed: `mockups/calendar-phone.html`.
-
-Alternative (familiar): Odoo's squeezed month grid with swipe.
+Reads: the strip's week (`date_deadline` gte Sunday, lt next Sunday), one window per week.
 
 ## How it is checked
 

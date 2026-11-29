@@ -1,0 +1,29 @@
+# The calendar's shaded holidays (chunk 08, Q-K4): my company's public holidays, read-only.
+# Mitchell and Marc are both in company 1; companies 2 and 3 have their own Christmas Day rows
+# (leaves 58, 45), which never reach them.
+app: todo
+table: unusual_day
+cases:
+  - name: Mitchell sees his company's Christmas Day
+    as: users.admin
+    record: { day: "2026-12-25", company_id: 1 }
+    read: { visible: true }
+
+  - name: Another company's Christmas Day stays out
+    as: users.admin
+    record: { day: "2026-12-25", company_id: 2 }
+    read: { visible: false }
+
+  - name: Only my company's row for a day other companies also have off
+    as: users.demo
+    list: { count: 1, where: { day: "2026-12-25" } }
+
+  - name: The company calendar's own time off (Feb 13, leave 25) counts too
+    as: users.admin
+    record: { day: "2026-02-13", company_id: 1 }
+    read: { visible: true }
+
+  - name: Nobody adds a holiday here
+    as: users.admin
+    insert: { day: "2026-12-26", name: "Boxing Day", company_id: 1 }
+    expect: refused

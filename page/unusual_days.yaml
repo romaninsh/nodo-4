@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# The calendar's shaded holidays (chunk 08), read-only: Odoo's Time Off settings own them.
+title: Public holidays
+body:
+  - kind: grid
+    name: unusual_days
+    observe: unusual_day
+    params:
+      columns: [day, name, company_id]
+      default_sort: { column: day, direction: asc }
