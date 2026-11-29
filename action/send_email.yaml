@@ -1,0 +1,88 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# nodo-4's email service: sends one chatter message to its email recipients through the
+# provider (deliver_email → table email_out) and leaves Odoo's rows as Odoo leaves them after
+# its own send. Every later email (the conversion's "Reception of …", Send again) comes here.
+# Spec: agents/chunks/09-convert/notes/email.md; the user's Q-V2, Q-V6.
+#
+# - Recipients: the message's `email` notifications in `ready` (written, not sent yet) or
+#   `exception` (failed before). Inbox notifications are not email.
+# - Sent: notification `sent`, failure_type and failure_reason cleared. Odoo's queued email for
+#   it (a mail_mail row, only on emails Odoo wrote and failed) is removed: nodo-4 owns sending
+#   (Q-V6), and Odoo removes its own sent emails the same way (auto_delete).
+# - Failed: notification `exception`, failure_type `unknown` (`mail_email_missing` when the
+#   recipient has no address) and failure_reason the provider's error: Odoo's red envelope.
+#   Odoo's queued email is removed too, so Odoo's Retry has nothing to send twice.
+# - A failed send never throws: the caller's own work stands. The result says what happened:
+#   #{ sent, failed, errors: [#{ partner_id, name, reason }], attempts: [log entries], logged }.
+# - Only the message's author may send it (Odoo shows a failed email's Retry to its author).
+# Not atomic: each recipient is one send and one patch, and actions can't run inside atomic.
+# Audited: application.yaml log_events logs the run; each attempt is one more entry.
+kind: script
+label: Send email
+params:
+  message_id: { type: int }
+  # The record's name for the email's heading ("Your Task" + title). Defaults to the subject.
+  record_name: { type: string, required: false }
+body: |
+  import "email" as e;
+  let me = session.uid;
+  if me == () { fail("Sign in first"); }
+  if args.message_id == () { fail("Which message?"); }
+  let mid = parse_int(`${args.message_id}`);
+  let msg = table("message").get(mid);
+  if msg == () { fail("That message isn't there any more"); }
+  let author = table("person").get(me);
+  if author == () || msg.author_id == () || parse_int(`${msg.author_id}`) != author.partner_id {
+    fail("Only its author can send this email");
+  }
+  let from_partner = table("partner").get(author.partner_id);
+  let company = ();
+  let cid = if msg.record_company_id != () { msg.record_company_id } else { author.company_id };
+  if cid != () { company = table("company").get(cid); }
+  let title = if args.record_name != () && args.record_name != "" { args.record_name } else { msg.subject };
+
+  let sent = 0;
+  let failed = 0;
+  let errors = [];
+  let attempts = [];
+  let logged = true;
+  for n in table("notification").where("mail_message_id", mid).where("notification_type", "email").list() {
+    if n.notification_status != "ready" && n.notification_status != "exception" { continue; }
+    if n.res_partner_id == () { continue; }
+    let pid = parse_int(`${n.res_partner_id}`);
+    let to = table("partner").get(pid);
+    let name = if to == () { `Contact ${pid}` } else { to.name };
+    let reason = ();
+    let kind = "unknown";
+    if to == () || to.email == () || to.email == "" {
+      reason = `${name} has no email address`;
+      kind = "mail_email_missing";
+    } else {
+      try {
+        actions.deliver_email(#{ email: e::outgoing(msg, to, from_partner, title, company) });
+      } catch (err) {
+        reason = e::reason(err);
+      }
+    }
+    // Odoo's queued email for this notification: nodo-4 sends it now, so Odoo never does.
+    if n.mail_mail_id != () {
+      let mm = parse_int(`${n.mail_mail_id}`);
+      if table("mail_mail").get(mm) != () { table("mail_mail").delete(mm); }
+    }
+    let entry = ();
+    if reason == () {
+      table("notification").patch(n.id, #{ notification_status: "sent", failure_type: (), failure_reason: (), mail_mail_id: () });
+      sent += 1;
+      entry = #{ event: "email_sent", mail_message_id: mid, partner_id: pid, summary: `${name} <${to.email}>` };
+    } else {
+      table("notification").patch(n.id, #{ notification_status: "exception", failure_type: kind, failure_reason: reason, mail_mail_id: () });
+      failed += 1;
+      errors.push(#{ partner_id: pid, name: name, reason: reason });
+      entry = #{ event: "email_failed", mail_message_id: mid, partner_id: pid, summary: `${name}: ${reason}` };
+    }
+    attempts.push(entry);
+    // log_event() isn't there when another action calls this one (FEEDBACK.md): the caller
+    // then logs `attempts` itself, seeing `logged: false`.
+    try { log_event(entry); } catch (err) { logged = false; }
+  }
+  #{ sent: sent, failed: failed, errors: errors, attempts: attempts, logged: logged }

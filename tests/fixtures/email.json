@@ -1,0 +1,53 @@
+{
+  "partner": [
+    {"id": 3, "name": "Mitchell Admin", "email": "admin@example.com", "active": true},
+    {"id": 6, "name": "Marc Demo", "email": "mark.brown23@example.com", "active": true},
+    {"id": 8, "name": "Joel Willis", "email": "joel.willis63@example.com", "active": true},
+    {"id": 9, "name": "Sam Newman", "email": "sam@example.com", "active": true},
+    {"id": 10, "name": "No Address Ltd", "active": true}
+  ],
+  "person": [
+    {"id": 2, "login": "admin", "partner_id": 3, "partner.name": "Mitchell Admin", "partner.email": "admin@example.com", "active": true, "share": false, "company_id": 1, "notification_type": "email", "is_regular": true},
+    {"id": 5, "login": "demo", "partner_id": 6, "partner.name": "Marc Demo", "partner.email": "mark.brown23@example.com", "active": true, "share": false, "company_id": 1, "notification_type": "email", "is_regular": true},
+    {"id": 8, "login": "sam", "partner_id": 9, "partner.name": "Sam Newman", "partner.email": "sam@example.com", "active": true, "share": false, "company_id": 1, "notification_type": "inbox", "is_regular": true}
+  ],
+  "company": [
+    {"id": 1, "name": "My Company (San Francisco)", "email": "info@yourcompany.com"}
+  ],
+  "todo": [
+    {"id": 195, "name": "Analyst3: chatter test", "priority": "0", "state": "01_in_progress", "active": true, "sequence": 10, "display_in_project": true, "has_template_ancestor": false, "create_uid": 2, "write_uid": 2, "create_date": "2026-11-28T12:08:03Z", "write_date": "2026-11-28T12:08:03Z"},
+    {"id": 95, "name": "Marc's private errand", "priority": "0", "state": "01_in_progress", "active": true, "sequence": 10, "display_in_project": true, "has_template_ancestor": false, "create_uid": 5, "write_uid": 5, "create_date": "2026-11-27T09:00:00Z", "write_date": "2026-11-27T09:00:00Z"}
+  ],
+  "todo_detail": [
+    {"id": 195, "name": "Analyst3: chatter test", "priority": "0", "state": "01_in_progress", "active": true, "create_date": "2026-11-28T12:08:03Z"},
+    {"id": 95, "name": "Marc's private errand", "priority": "0", "state": "01_in_progress", "active": true, "create_date": "2026-11-27T09:00:00Z"}
+  ],
+  "todo_user": [
+    {"id": 701, "task_id": 195, "user_id": 2, "stage_id": 5},
+    {"id": 702, "task_id": 95, "user_id": 5, "stage_id": 12}
+  ],
+  "follower": [
+    {"id": 632, "res_model": "project.task", "res_id": 195, "partner_id": 3},
+    {"id": 650, "res_model": "project.task", "res_id": 195, "partner_id": 9},
+    {"id": 640, "res_model": "project.task", "res_id": 95, "partner_id": 6}
+  ],
+  "message": [
+    {"id": 5203, "model": "project.task", "res_id": 195, "message_type": "comment", "subtype_id": 1, "author_id": 3, "subject": "Analyst3: chatter test", "body": "<p>Please call the roofer</p>", "email_from": "\"Mitchell Admin\" <admin@example.com>", "reply_to": "\"Mitchell Admin\" <admin@example.com>", "message_id": "<111.1764331200.000000-openerp-195-project.task@nodo>", "record_company_id": 1, "email_add_signature": true, "date": "2026-11-28T12:00:00Z", "create_uid": 2, "write_uid": 2, "create_date": "2026-11-28T12:00:00Z", "write_date": "2026-11-28T12:00:00Z"},
+    {"id": 5202, "model": "project.task", "res_id": 195, "message_type": "comment", "subtype_id": 1, "author_id": 3, "subject": "Analyst3: chatter test", "body": "<p>For the supplier</p>", "email_from": "\"Mitchell Admin\" <admin@example.com>", "reply_to": "\"Mitchell Admin\" <admin@example.com>", "message_id": "<222.1764331260.000000-openerp-195-project.task@nodo>", "record_company_id": 1, "email_add_signature": true, "date": "2026-11-28T12:01:00Z", "create_uid": 2, "write_uid": 2, "create_date": "2026-11-28T12:01:00Z", "write_date": "2026-11-28T12:01:00Z"},
+    {"id": 5200, "model": "project.task", "res_id": 195, "message_type": "comment", "subtype_id": 1, "author_id": 6, "subject": "Analyst3: chatter test", "body": "<p>Marc's message</p>", "email_from": "\"Marc Demo\" <mark.brown23@example.com>", "message_id": "<333.1764331300.000000-openerp-195-project.task@nodo>", "record_company_id": 1, "date": "2026-11-28T11:59:00Z", "create_uid": 5, "write_uid": 5, "create_date": "2026-11-28T11:59:00Z", "write_date": "2026-11-28T11:59:00Z"},
+    {"id": 5199, "model": "project.task", "res_id": 195, "message_type": "comment", "subtype_id": 1, "author_id": 3, "subject": "Analyst3: chatter test", "body": "<p>Already sent</p>", "email_from": "\"Mitchell Admin\" <admin@example.com>", "message_id": "<444.1764331100.000000-openerp-195-project.task@nodo>", "record_company_id": 1, "date": "2026-11-28T11:58:00Z", "create_uid": 2, "write_uid": 2, "create_date": "2026-11-28T11:58:00Z", "write_date": "2026-11-28T11:58:00Z"},
+    {"id": 5300, "model": "project.task", "res_id": 95, "message_type": "comment", "subtype_id": 1, "author_id": 3, "subject": "Marc's private errand", "body": "<p>On Marc's to-do</p>", "email_from": "\"Mitchell Admin\" <admin@example.com>", "message_id": "<555.1764331400.000000-openerp-95-project.task@nodo>", "record_company_id": 1, "date": "2026-11-28T12:02:00Z", "create_uid": 2, "write_uid": 2, "create_date": "2026-11-28T12:02:00Z", "write_date": "2026-11-28T12:02:00Z"}
+  ],
+  "mail_mail": [
+    {"id": 950, "mail_message_id": 5203, "state": "exception", "auto_delete": true, "is_notification": true, "failure_reason": "111 Connection refused"}
+  ],
+  "notification": [
+    {"id": 910, "author_id": 3, "mail_message_id": 5203, "res_partner_id": 6, "mail_email_address": "mark.brown23@example.com", "notification_type": "email", "notification_status": "exception", "failure_type": "mail_smtp", "mail_mail_id": 950, "is_read": true},
+    {"id": 911, "author_id": 3, "mail_message_id": 5203, "res_partner_id": 8, "mail_email_address": "joel.willis63@example.com", "notification_type": "email", "notification_status": "ready", "is_read": true},
+    {"id": 912, "author_id": 3, "mail_message_id": 5203, "res_partner_id": 9, "notification_type": "inbox", "notification_status": "sent"},
+    {"id": 913, "author_id": 3, "mail_message_id": 5202, "res_partner_id": 10, "notification_type": "email", "notification_status": "exception", "failure_type": "unknown", "failure_reason": "server responded 503: unavailable", "is_read": true},
+    {"id": 914, "author_id": 6, "mail_message_id": 5200, "res_partner_id": 8, "mail_email_address": "joel.willis63@example.com", "notification_type": "email", "notification_status": "exception", "failure_type": "unknown", "failure_reason": "server responded 503: unavailable", "is_read": true},
+    {"id": 915, "author_id": 3, "mail_message_id": 5199, "res_partner_id": 8, "mail_email_address": "joel.willis63@example.com", "notification_type": "email", "notification_status": "sent", "is_read": true},
+    {"id": 916, "author_id": 3, "mail_message_id": 5300, "res_partner_id": 8, "mail_email_address": "joel.willis63@example.com", "notification_type": "email", "notification_status": "exception", "failure_type": "unknown", "failure_reason": "server responded 503: unavailable", "is_read": true}
+  ]
+}

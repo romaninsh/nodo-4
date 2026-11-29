@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# The audit log of nodo-4's email actions, in our own SQLite file (nothing in Odoo's database).
+# Only Vantage's logger writes it (application.yaml log_events:): a row per send_email /
+# send_again run, and one per delivery attempt from log_event() (event email_sent or
+# email_failed, the message, the recipient partner and the address or the reason in summary).
+datasource: sessions
+title: Action log
+columns:
+  - { name: id, type: string, flags: [id] }
+  - { name: at, type: timestamp, label: When }
+  - { name: who, type: string, label: Who, flags: [searchable] }
+  - { name: action, type: string, label: Action }
+  - { name: event, type: string, label: Event }
+  - { name: table, type: string, label: Table }
+  - { name: record, type: string, label: Record }
+  - { name: group, type: string, flags: [hidden] }
+  - { name: args, type: string, label: Arguments }
+  - { name: mail_message_id, type: int, label: Message }
+  - { name: partner_id, type: int, label: Recipient }
+  - { name: summary, type: string, label: Summary, flags: [title, searchable] }
+invariants:
+  id:
+    script: |
+      // Only the desktop (full access, not narrowed by rules) reads the log; signed-in web and
+      // API people read no entry. The logger writes whatever the rules.
+      table.where("id", "");

@@ -121,3 +121,12 @@ too; its queries are left out).
 | `/calendar` (week, warm) | the calendar's own 6: one window each on todo (the shown range, 3 rows), todo_user (my columns: the colours), personal_stage, unusual_day (the shown year's holidays, 2 rows), tag, person; plus the shell's (my_todo_activity and activity_type twice: the server's double above, subtype once) and Vantage's session + odoo_user `get` | todo window 13.2 ms (unusual_day 4.7 ms) | FullCalendar (82 kB gzipped) loads only on `/calendar`; the board's bundle didn't grow |
 | next / previous week (or month) | 1: the todo window for the new range (9.8 ms, 0 rows); nothing else (columns, tags, people and the year's holidays stay) | 9.8 ms | a new year reads unusual_day once more; hover, the edit form and the quick-create dialog read nothing |
 | phone day list (390 px) | the same set, the range a Sunday-to-Sunday week | | one todo window per week swipe |
+
+### Email service (chunk 09, first PR)
+
+Measured on 2026-11-29 signed in as Mitchell in an isolated tab, `/todo/195`, Mailpit local.
+
+| screen / action | queries | slowest | notes |
+|---|---|---|---|
+| chatter open (`/todo/195`) | +1 window on notification (the shown messages' email notifications, 6 rows, recipient name by subquery); a first one with the empty id list `(-1)` while the messages load, as the inbox notices already do | 2.6 ms | the envelope and Send again read nothing else |
+| `send_email` through Send again, one recipient | per recipient: notification and partner reads, one POST to the provider, a mail_mail delete when Odoo had queued it, one notification patch; message, person, company once | run 128 ms (2 recipients: 240 ms) | within budget. With the provider unreachable a send holds for 180 s before failing (FEEDBACK.md) |

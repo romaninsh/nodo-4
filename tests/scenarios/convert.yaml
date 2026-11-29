@@ -1,0 +1,56 @@
+# Chunk 09, convert to a project task. Here: once a to-do has become a project task (converted
+# in Odoo, or by nodo-4's convert_to_task), every to-do action refuses it and its rows stay as
+# they were left. nodo-4's own conversion (the user, Q-V1: convert as Odoo does) is the what-if
+# `nodo-converts`, named and not written yet: its scenarios are drafted in
+# agents/chunks/09-convert/scenarios-draft.yaml and need the new tables and a `convert`
+# fixture; when they move to convert_nodo.yaml, `nodo-converts` becomes a `skip:` pointing there.
+# Spec: agents/chunks/09-convert/notes/convert.md, email.md, sale-line.md, after-conversion.md.
+fixtures: board
+vars:
+  plumber: { record: todo, id: 137 }
+
+scenarios:
+
+  converted-in-odoo:
+    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-11-29T05:00:00Z
+    steps:
+      - step: Mitchell converts Call the plumber into a task of Research & Development in Odoo
+        # The rows Odoo's conversion wrote on to-do 226 (notes/convert.md): project, its first
+        # stage, the stage-entry stamps; company stays empty (the project has none).
+        before: |
+          set(plumber, #{ project_id: 2, stage_id: 1, date_last_stage_update: "2026-11-29T05:00:00Z", write_uid: 2 });
+        assert:
+          - plumber.project_id == 2
+          - 'table("todo_user").get(106).stage_id == 6'
+        # nodo-4's own conversion (what-if `nodo-converts`) joins with convert_to_task in the
+        # next pull request; naming it before it is written turns the strict CI run yellow.
+
+      - step: A client still sends toggle_done for it
+        do: { record: $plumber, action: toggle_done }
+        fails: "Only to-dos can be changed here, not project tasks"
+
+      - step: Or moves it to another column
+        do: { record: $plumber, action: move_card, args: { stage_id: 7 } }
+        fails: "Only to-dos can be changed here, not project tasks"
+
+      - step: Or renames it
+        do: { record: $plumber, action: rename, args: { name: "Call the plumber today" } }
+        fails: "Only to-dos can be changed here, not project tasks"
+
+      - step: Or saves the form it had open before the conversion
+        do: { record: $plumber, action: save_todo, args: { priority: "2" } }
+        fails: "Only to-dos can be changed here, not project tasks"
+
+      - step: Or deletes it
+        do: |
+          actions.delete_todo(plumber)
+        fails: "Only to-dos can be changed here, not project tasks"
+
+      - step: The task and Mitchell's row are as Odoo left them
+        assert:
+          - plumber != ()
+          - plumber.project_id == 2
+          - plumber.priority == "0"
+          - plumber.write_uid == 2
+          - 'table("todo_user").get(106).stage_id == 6'

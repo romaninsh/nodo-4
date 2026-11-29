@@ -11,7 +11,9 @@ import {
 } from "@/lib/chatter";
 import { useConfirm } from "@/components/Confirm";
 import { useToast } from "@/components/Toast";
+import { canSendAgain, type EmailState } from "@/lib/email";
 import { Avatar, Sheet, SheetItem } from "./bits";
+import { EmailEnvelope, EmailFailure } from "./EmailStatus";
 import type { ChatterActions } from "./types";
 
 const BUBBLE = { mine: "bg-green-50 border-green-200", other: "bg-sky-50 border-sky-200", me: "bg-orange-50 border-orange-200" } as const;
@@ -26,7 +28,8 @@ export type ItemProps = {
   unread: boolean;
   read?: boolean; // it notified me and I read it: Mark as Unread
   colleagues: Person[];
-  actions?: Pick<ChatterActions, "edit" | "remove" | "pin" | "react" | "bookmark" | "markRead" | "markUnread">; // none in search results
+  actions?: Pick<ChatterActions, "edit" | "remove" | "pin" | "react" | "bookmark" | "markRead" | "markUnread" | "sendAgain">; // none in search results
+  email?: EmailState; // chunk 09: the message's email envelope, when it was emailed
   onReply?: (author: { partner_id: string; name: string }) => void;
   phone: boolean;
   term?: string; // search words to mark
@@ -88,6 +91,15 @@ export function MessageItem(p: ItemProps) {
   const copyText = () => void navigator.clipboard?.writeText(editableText(m.body)).then(() => toast("Text copied"));
   const copyLink = () => void navigator.clipboard?.writeText(messageLink(location.origin, p.todoId, m.id)).then(() => toast("Message link copied"));
   const reply = () => p.onReply?.({ partner_id: String(m.author_id), name: m.author_name });
+  // Send again (Q-V6): the author's own failed email; success says so in a toast.
+  const sendAgain =
+    a?.sendAgain && canSendAgain(p.email, m.author_id, p.me.partner_id)
+      ? async () => {
+          const out = await a.sendAgain!(m.id);
+          if (out.ok) toast(out.text);
+          return out;
+        }
+      : undefined;
 
   const menuItems = a && [
     mine && { key: "edit", icon: <Pencil className="size-4" />, label: "Edit", on: () => setEditing(true) },
@@ -136,6 +148,7 @@ export function MessageItem(p: ItemProps) {
           <time dateTime={m.date} title={fullDate(m.date)} className="text-xs text-muted-foreground">
             {timeLabel(m.date)}
           </time>
+          {p.email && <EmailEnvelope state={p.email} phone={p.phone} />}
           {m.pinned_at && <Pin aria-label="Pinned" className="size-3.5 self-center text-primary" />}
           {p.bookmarked && <Bookmark aria-label="Bookmarked" className="size-3.5 self-center fill-current text-amber-500" />}
           {p.unread && <span className="rounded bg-primary px-1 text-[10px] text-primary-foreground">new</span>}
@@ -190,6 +203,7 @@ export function MessageItem(p: ItemProps) {
             ))}
           </div>
         )}
+        {p.email?.status === "failed" && !editing && <EmailFailure state={p.email} onSendAgain={sendAgain} phone={p.phone} />}
         {p.onJump && (
           <Button size="sm" variant="outline" className={cn("mt-1", p.phone && "h-11")} onClick={p.onJump}>
             Jump

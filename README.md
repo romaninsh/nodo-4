@@ -19,7 +19,10 @@ working with Odoo stopped.
   Odoo's formatting and version history, and saves only when you press Save.
 - **Chatter**: messages and notes with @mentions, edits and deletes of your own, pins, reactions,
   bookmarks, read/unread, search, followers and their notifications, and the to-do's files
-  (list and remove). Notices go to Odoo's inbox, never by email.
+  (list and remove). Notices go to Odoo's inbox.
+- **Email**: nodo-4 sends email itself, through an HTTP email API (never SMTP or Odoo's mail
+  queue). A message whose email failed shows a red envelope, the reason and **Send again** for
+  its author; a sent one a green envelope. Every send is in the audit log (`action_log`).
 - **Activities**: schedule, edit, cancel with Undo and mark done (with feedback and "schedule
   next") from the chatter or the card. Also an activity view, a header badge, and "Add a To-Do"
   from anywhere (Alt+Shift+T).
@@ -29,14 +32,22 @@ working with Odoo stopped.
 - **Admin pages** on the Vantage desktop over every table it uses.
 
 Still to come, in this order: tags, your columns, the calendar, converting a to-do to a project
-task, and card colours. Adding and opening files waits for Vantage. `PROGRESS.md` says where the
+task (its customer email uses the email service above), and card colours. Adding and opening files waits for Vantage. `PROGRESS.md` says where the
 build is, and `agents/` holds the specs, decisions and reviews.
 
 ## Running it
 
 Open this folder in Vantage. It needs `SECRET_ODOO_URL` in `.env`, a `postgres://` URL to the Odoo
 database. Vantage asks for it. The web board runs at the `todo` API's address once its dev
-container is started. `ingress.sh` builds the local session store (`data/sessions.db`).
+container is started. `ingress.sh` builds the local session store and the email audit log
+(`data/sessions.db`).
+
+Email goes to a local mail catcher while developing: `scripts/mailpit.sh` starts Mailpit in
+Docker (container `nodo-mailpit`, UI and API on <http://127.0.0.1:8025>; `scripts/mailpit.sh
+stop` stops it, which is also how to try a failed send). The profile needs `SECRET_MAILER_URL`
+(`http://127.0.0.1:8025`) and `SECRET_MAILER_TOKEN` (any word for Mailpit), set through
+Vantage's Project Secrets, never in a committed file. For a real email provider, set its URL
+and API key there and change the request body in `table/email_out.yaml` (one expression).
 
 ## Live demo
 

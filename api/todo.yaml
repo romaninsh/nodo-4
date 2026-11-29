@@ -24,7 +24,8 @@ entities:
     # too); every other action stays on `todos` (assignees only).
     params:
       columns: [name, description, revisions, create_date, priority, state, active, date_deadline, tag_ids, tag_names, assignee_ids]
-      row_actions: [post_message, react, toggle_bookmark, mark_read, mark_unread, unfollow]
+      # Chunk 09: send_again, on my own message whose email failed (the author, as Odoo's Retry).
+      row_actions: [post_message, react, toggle_bookmark, mark_read, mark_unread, unfollow, send_again]
     api: { list: false }
   - name: my_assignments
     observe: todo_user
@@ -109,13 +110,14 @@ entities:
       columns: [login, partner_id, partner.name, active, share, is_regular, is_tag_manager]
       filter: [active, share, is_regular]
       default_sort: login
-  # My inbox notifications on the chatter's messages ("Mark as Read").
+  # My inbox notifications on the chatter's messages ("Mark as Read"), and (chunk 09) the email
+  # ones: their status and failure reason, for the envelope and "Send again".
   - name: notices
     observe: notification
     deny: { actions: [insert, update, delete] }
     params:
-      columns: [mail_message_id, res_partner_id, is_read, notification_type]
-      filter: [mail_message_id, res_partner_id, is_read, notification_type]
+      columns: [mail_message_id, res_partner_id, recipient_name, is_read, notification_type, notification_status, failure_type, failure_reason]
+      filter: [mail_message_id, res_partner_id, is_read, notification_type, notification_status]
   # Chunk 05 (Q-S2 A): my unread assignment notices, for "New · shared by <name>" on cards and
   # list rows; the panel marks one read with todo_detail.mark_read when it opens.
   - name: shared_notices

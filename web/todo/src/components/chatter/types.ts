@@ -1,4 +1,5 @@
 import type { ChatFile, ChatMessage, Person, Reaction, SearchFilter } from "@/lib/chatter";
+import type { EmailState, SendOutcome } from "@/lib/email";
 
 export type Follower = { id: string; partner_id: string; name: string; subtypes: number[] };
 export type Subtype = { id: number; label: string };
@@ -25,6 +26,8 @@ export type ChatterData = {
   // A follower who isn't an assignee (chunk 05, Q-S1 A): posts, reacts, bookmarks, marks read
   // and unfollows; no edit, delete, pin, follower changes, file removal or activities.
   follower?: boolean;
+  // Chunk 09: the email envelope per message id (sent / sending / failed, with reasons).
+  emails?: Record<string, EmailState>;
 };
 
 // Every write; each resolves to the server's refusal, or undefined when it went through.
@@ -44,6 +47,8 @@ export type ChatterActions = {
   removeFollower: (followerId: string) => Act;
   setSubtypes: (followerId: string, subtypeIds: number[]) => Act;
   deleteFile: (id: string) => Act;
+  // Chunk 09 (Q-V6): resend a failed email; the toast's words, ok false when it failed again.
+  sendAgain?: (id: string) => Promise<SendOutcome>;
   loadMore: () => void;
   retry: () => void;
   search: (s: { term: string; filter: SearchFilter } | undefined) => void;

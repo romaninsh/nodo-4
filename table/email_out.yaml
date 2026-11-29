@@ -1,0 +1,47 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# One outgoing email, posted to the provider's send API; lists nothing. Only action
+# deliver_email inserts here (called by send_email). The insert waits for the provider and
+# throws when it refuses, so send_email knows the outcome.
+#
+# THE PROVIDER-SPECIFIC PART is `api.endpoint` and `api.insert.body` below (plus the URL and key
+# in the profile's secrets, datasource/mailer.yaml). Today: Mailpit's POST /api/v1/send. For
+# another HTTP email API, change these two keys and the secrets; nothing else in nodo-4 changes.
+# Spec: agents/chunks/09-convert/notes/email.md, "The provider".
+datasource: mailer
+title: Outgoing email
+columns:
+  # "<mail_message.message_id>:<partner id>": one email per message and recipient.
+  - { name: id, type: string, flags: [id] }
+  - { name: from_email, type: string }
+  - { name: from_name, type: string }
+  - { name: to_email, type: string }
+  - { name: to_name, type: string }
+  - { name: reply_to, type: string }
+  - { name: subject, type: string, flags: [title] }
+  - { name: html, type: string }
+  - { name: text, type: string }
+  # The Message-Id header: the chatter message's own, as Odoo sends it.
+  - { name: message_id, type: string }
+  - { name: references, type: string }
+api:
+  read: false
+  endpoint: /api/v1/send
+  insert:
+    method: POST
+    accept: [200]
+    # Not idempotent: a send that timed out may have gone, so it isn't repeated on its own.
+    idempotent: false
+    body: |
+      #{
+        From: #{ Email: record.from_email, Name: record.from_name ?? "" },
+        To: [#{ Email: record.to_email, Name: record.to_name ?? "" }],
+        ReplyTo: if record.reply_to == () || record.reply_to == "" { [] } else { [#{ Email: record.reply_to }] },
+        Subject: record.subject ?? "",
+        HTML: record.html ?? "",
+        Text: record.text ?? "",
+        Headers: if record.references == () || record.references == "" {
+          #{ "Message-Id": record.message_id }
+        } else {
+          #{ "Message-Id": record.message_id, "References": record.references }
+        }
+      }
