@@ -24,7 +24,8 @@ swipe, one column at a time, 44 px targets).
 - The pill strip ends with a "+ Column" pill that opens the add input (full width, at the top
   of the board; Enter adds and selects the new column).
 - The shown column's header has the "⋯" menu with Edit…, Move left, Move right, Delete… (no
-  Fold: one column is shown anyway). Edit and the delete confirmation open as bottom sheets
+  Fold: one column is shown anyway). A double-tap on the column name renames in place (Q-C3),
+  with ✓ and × buttons big enough to tap. Wireframe: mockups/columns.html section 8. Edit and the delete confirmation open as bottom sheets
   (the existing dialog component in its phone form).
 - The pill order follows `sequence`, so a move shows at once.
 

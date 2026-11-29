@@ -2,6 +2,10 @@
 
 ## Open
 
+(none)
+
+## Asked
+
 - Q-C1 (Delete a column: confirm?): open http://localhost:8070/odoo/to-do, hover a column
   header, ⋮ → Delete. Odoo deletes the column at once, with no question, and quietly moves its
   to-dos into the column before it (or the next one if it was the first). Ours: ask first,
@@ -33,5 +37,23 @@
   browser until you unfold it? Recommended: remember it in this browser.
 
 ## Answered
+
+- Wireframe mockups/columns.html approved by the user on 2026-11-29, unchanged
+  (columns.approved.png).
+
+Answered by the user on 2026-11-29 with the Odoo column menu open (Q-C4 not asked; decided as
+Odoo, leave out):
+
+- Q-C1: **ask first**: "Delete column "<name>"? Its N to-dos move to "<neighbour>"." Delete /
+  Cancel. (A small dialog.)
+- Q-C2: **A**: a delete also moves my own placement rows (`project_task_user_rel.stage_id`) of
+  my Project tasks in that column, to the same neighbour, as Odoo does. Never the task row, never
+  other people's rows. A narrow exception to the guard on todo_user rows of project tasks, for
+  `delete_column` only.
+- Q-C3: **rename on the header** (not the recommendation): double-click (or Enter on a focused
+  header) to rename in place, Enter/✓ saves, Esc discards. "Fold by default" stays in a small
+  Edit dialog (Name + Fold by default; no "Rotting in").
+- Q-C4: **leave out** the move-or-archive wizard and archiving a column, as in Odoo.
+- Q-C5: **remember folded columns in this browser**; "Fold by default" is the saved one.
 
 ## Postponed

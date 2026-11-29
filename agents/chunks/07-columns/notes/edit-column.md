@@ -30,21 +30,30 @@ the board reloaded with the column folded. Sequence unchanged. No other row.
 
 ## Anti-patterns
 - A field that does nothing: "Rotting in" on a personal column. Ours leaves it out (Q-C3).
+- A dialog for a one-word change: ours renames in place on the header (Q-C3).
 
 ## What Vantage already does
 - Explicit save (binding rule): the dialog is a form with Save / Discard; nothing to invent.
 - The write under the row rule (only my own columns) and the audit stamps (`normalise`).
 - Translated names: chunk 06's `lib/tags.rhai:renamed` and `name_local` expression column.
 
-## Our design
+## Our design (Q-C3 answered 2026-11-29: rename in place, plus a small Edit dialog)
 - Action `save_column` (row action on `personal_stage`, params `label: string`,
-  `fold: bool`): trims; empty → `fail("Give the column a name")`; `name` =
+  `fold: bool` **optional**): trims; empty → `fail("Give the column a name")`; `name` =
   `renamed(row.name, label, session.lang)` (move `renamed`/`lang_of` into a shared
-  `lib/names.rhai`, or import `tags`); `fold` written as true/false (Odoo writes false on
-  untick, NULL only on create). One patch. Returns `#{ id, name, fold }`.
-- Dialog **"Edit column"** (NEW SCREEN, needs a wireframe; Q-C3): Name, "Fold by default"
-  switch with the hint "Starts folded when you open the board", Save (Ctrl/Alt+S) / Discard;
-  closing with changes asks Save / Discard / Keep editing (binding rule).
+  `lib/names.rhai`, or import `tags`); `fold`, only when sent, written as true/false (Odoo
+  writes false on untick, NULL only on create). One patch. Returns `#{ id, name, fold }`.
+  A name another column already has is accepted (Odoo has no unique rule on stage names).
+- **Rename in place** on the header (ours, the user's choice): double-click the name, or
+  Enter on the focused header, turns it into an input with the name selected and a ✓; Enter
+  or ✓ saves (`save_column` with `label` only), Esc discards, a click elsewhere saves when
+  changed (a one-field edit, like Odoo's quick create; the "forms save explicitly" rule is
+  about forms and dialogs). Empty name: the input stays open with "Give the column a name"
+  under it. Wireframe mockups/columns.html section 2.
+- Dialog **"Edit column"** (⋮ → Edit…; mockups/columns.html section 3): Name, "Fold by
+  default" switch with the hint "Starts folded when you open the board", Save (Ctrl/Alt+S) /
+  Discard; closing with changes asks Save / Discard / Keep editing (binding rule). No
+  "Rotting in".
 - **Names in my language** (chunk 06's Q-T7 decision): add `name_local` to
   `table/personal_stage.yaml` (same `sql::coalesce(sql::json(name, lang), sql::json(name,
   "en_US"))` as `tag.name_local`), expose it in the api's `stages` columns, and show it on
@@ -54,6 +63,7 @@ the board reloaded with the column folded. Sequence unchanged. No other row.
   `with_context(lang=…)`. Only English is installed, so this changes nothing now).
 
 ## How it is checked
-- Scenarios: columns.yaml `edit-column`, `edit-empty`, `edit-column-french`.
+- Scenarios: columns.yaml `rename-in-place`, `edit-column`, `edit-empty`,
+  `edit-column-french`, `column-actions-leave-project-tasks-alone`.
 - Access: personal_stage.yaml (Marc can't rename Mitchell's Inbox: row rule).
 - Display of `name_local`: read through `run_data_script` with a fr_FR session.

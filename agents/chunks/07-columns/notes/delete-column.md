@@ -37,7 +37,8 @@ Column 41 with to-do 220 "Analyst7: card in a column to delete" (rel 221), delet
 - **A destructive action without a word**: a mis-click on Delete removes the column and
   silently pours its cards into another one. Ours asks first, saying where they go (Q-C1).
 - **The other app's records move unseen**: the cards of Project tasks in that column move too,
-  and To-do never showed them. Our rule never writes project tasks (Q-C2).
+  and To-do never showed them. Kept, as Odoo does (Q-C2: otherwise almost no default column
+  could be deleted), limited to my own placement rows.
 
 ## What Vantage already does
 - The delete under my row rule; add `before_delete` to the `personal_stage` branch of
@@ -50,19 +51,30 @@ Column 41 with to-do 220 "Analyst7: card in a column to delete" (rel 221), delet
   1. my other active columns; none → `fail("You need at least one column. Add another one
      first, for its to-dos to move to.")`;
   2. the target: the highest `sequence` below this one's (ties by id), else the lowest;
-  3. every `todo_user` row with `stage_id` = this column (they are all mine): patch
+  3. every `todo_user` row with `stage_id` = this column and `user_id` = me: patch
      `stage_id` to the target (normalise stamps write_uid/date). Archived to-dos included.
-     Rows of Project tasks: per Q-C2 (recommended: move my own row too, which is not a write
-     to the task; needs a narrow exception in `todo_user`'s hooks for this action, e.g. a
-     `stage_only` flag the hook accepts when only `stage_id` changes on my own row);
-  4. delete the column. No to-do row written, no message.
+     **Rows of my Project tasks move too** (Q-C2 answered A, agents/README.md decisions):
+     the one exception to "never write project tasks". Only my own row, only `stage_id`
+     (plus the stamps); never the `project_task` row, never another person's row. In
+     `table/todo_user.yaml`'s `validate` hook: allow a project task's row when the running
+     action is `delete_column`, `record.user_id == session.uid`, and the only change is
+     `stage_id` (compare with the stored row); everything else keeps throwing "Only to-dos can
+     be changed here, not project tasks". The `before_delete` guard is unchanged;
+  4. delete the column. No to-do or task row written, no message.
   Returns `#{ moved: n, to: target_id }`.
-- Confirmation (per Q-C1, recommended): "Delete column "This Week"? Its 3 to-dos move to
-  "Today"." Delete / Cancel. The count is my active to-dos in it (what the board shows);
-  archived ones move silently. NEW SCREEN (small dialog), needs a wireframe.
-- A disabled Delete with the tooltip "You need at least one column" on the last one.
+- Confirmation (Q-C1 answered: ask first): "Delete column "This Week"? Its 3 to-dos move to
+  "Today"." Delete / Cancel. N = my active, open to-dos in it as the board counts them (0:
+  "It has no to-dos."); archived to-dos and Project tasks move without being counted.
+  mockups/columns.html section 4.
+- The last column: Delete stays in the menu but opens "You can't delete your only column" with
+  the reason and an "Add a column" button (mockups/columns.html section 5); the action refuses
+  too.
+- Q-C4 answered: no move-or-archive choice and no archiving a column, as in Odoo.
 
 ## How it is checked
-- Scenarios: columns.yaml `delete-column`, `delete-first-column`, `delete-last-column`.
+- Scenarios: columns.yaml `delete-column`, `delete-first-column`, `delete-last-column`,
+  `delete-moves-my-project-task-rows` (my row 120 moves; task 200 and Marc's row 121
+  untouched), `column-actions-leave-project-tasks-alone`.
+- tests/scenarios/project_tasks.yaml stays as it is: every other action still refuses or
+  skips project-task rows.
 - Access: add "Marc can't delete Mitchell's Inbox" to tests/access/personal_stage.yaml.
-- tests/scenarios/project_tasks.yaml: extend with what Q-C2 decides (the task row unchanged).

@@ -25,7 +25,9 @@ Nothing (a menu).
 In `Board.tsx:ColumnView` header, after the name, a "⋯" button (aria-label "Column
 actions for <name>") with: **Fold** (desktop), **Edit…** (notes/edit-column.md), **Move
 left** / **Move right** (ours, notes/reorder.md; disabled at the ends), a divider, **Delete…**
-(red; disabled with a tooltip on my only column; notes/delete-column.md). Shown only when the
+(red; on my only column it opens the "can't delete" notice; notes/delete-column.md).
+Renaming is on the header itself (double-click / Enter), not in the menu. Wireframe:
+mockups/columns.html section 1. Shown only when the
 board is grouped by my columns (not by priority, deadline or tag). The "+" quick add, the
 progress bar and the count stay as built.
 

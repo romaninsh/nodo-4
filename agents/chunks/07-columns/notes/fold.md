@@ -20,7 +20,7 @@ reload Inbox was open again.
 
 ## Anti-patterns
 - Folding is forgotten on every reload, so a person who folds "Later" each morning does it
-  again tomorrow. Whether to remember it per browser is the user's call (Q-C5).
+  again tomorrow. Ours remembers it in the browser (Q-C5).
 
 ## What Vantage already does
 - Nothing to write: a web view state. (Remembering per browser would sit beside the list's
@@ -34,9 +34,11 @@ link to fold it again. An open column (Inbox…Later) **can't** be folded.
 - The column menu's **Fold** (notes/column-menu.md) folds any open column; the strip's click
   unfolds. Board state: one `folded` override map (column id → true/false) over the saved
   `fold`, replacing the `unfolded` set. Drop the separate "fold" link.
-- Per Q-C5: either forget on reload (Odoo), or keep the override map in localStorage per
-  person (recommended in the question).
+- Q-C5 answered: **remember** the override map in this browser (localStorage, keyed by the
+  person's uid, beside the list's optional columns in `lib/settings.ts`). An entry is dropped
+  when its column is deleted, or when it equals the saved `fold` (so a later "Fold by
+  default" change shows). "Fold by default" (Edit dialog) is the saved one.
 - No action, no scenario.
 
 ## How it is checked
-Web check: fold Inbox, reload; the result matches Q-C5's answer; `project_task_type` unchanged.
+Web check: fold Inbox, reload; Inbox is still folded; `project_task_type` unchanged.

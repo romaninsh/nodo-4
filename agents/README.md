@@ -188,6 +188,9 @@ Records added or changed in the Odoo demo while studying features (and by our pr
 - side rows: mail_message 5015-5025, mail_followers 556-560, mail_notification 268-271, mail_mail 259-262 (failed sends, no SMTP)
 
 ## Decisions
+- 2026-11-29, the user (chunk 07 Q-C2): one narrow exception to "never write project tasks":
+  `delete_column` may move **my own** `project_task_user_rel.stage_id` rows of my Project tasks
+  out of the deleted column, as Odoo does. Never the project_task row, never anyone else's rows.
 - **Standing workflow (the user, 2026-11-29)**: every part on its own branch (`part-NN-<name>`),
   committed as we go; a pull request when the part is done, or earlier near 50 changed files.
   Every PR shows the feature side by side, Odoo on the left and nodo-4 on the right, as the
