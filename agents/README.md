@@ -177,6 +177,14 @@ Records added or changed in the Odoo demo while studying features (and by our pr
   Discard used after each); list multi-edit on to-dos 138 + 211: Home (14) added to both, then
   removed from both (links back as before; both to-dos' write_uid 2 / write_date changed; no
   messages). The list's optional Tags column switched on and off again (as it was)
+- chunk 07 analyst round 1 (2026-11-29 02:40-02:45), through Odoo's UI as Mitchell: Inbox (5)
+  folded from the menu (view only, nothing written); project.task.type 41 "Analyst7: Waiting"
+  added, renamed "Analyst7: Waiting on others" with Fold by Default, dragged before Later,
+  then deleted (gone ✓); the add and the drag renumbered Mitchell's stages 5-11 (1..7 → 0..6),
+  put back to 1..7 with the Edit dialog's Sequence in debug mode ✓ (5-11 now write_uid 2,
+  write_date 2026-11-29; was OdooBot 2026-11-28). project.task 220 "Analyst7: card in a column
+  to delete" (quick add in 41; rel 221 moved 41 → 8 by the delete; message 5282 Task Created),
+  then deleted in Odoo (task, message and follower gone ✓). Tab 0 back on /odoo/to-do without debug
 - side rows: mail_message 5015-5025, mail_followers 556-560, mail_notification 268-271, mail_mail 259-262 (failed sends, no SMTP)
 
 ## Decisions

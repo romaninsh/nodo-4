@@ -1,0 +1,47 @@
+{
+  "partner": [
+    { "id": 3, "name": "Mitchell Admin", "email": "admin@example.com", "active": true, "lang": "en_US" },
+    { "id": 6, "name": "Marc Demo", "email": "mark.brown23@example.com", "active": true, "lang": "en_US" },
+    { "id": 9, "name": "Sam Newman", "email": "sam@example.com", "active": true, "lang": "en_US" }
+  ],
+  "person": [
+    { "id": 2, "login": "admin", "partner_id": 3, "partner.name": "Mitchell Admin", "partner.email": "admin@example.com", "active": true, "share": false, "company_id": 1, "notification_type": "email", "is_regular": true },
+    { "id": 5, "login": "demo", "partner_id": 6, "partner.name": "Marc Demo", "partner.email": "mark.brown23@example.com", "active": true, "share": false, "company_id": 1, "notification_type": "email", "is_regular": true },
+    { "id": 8, "login": "sam", "partner_id": 9, "partner.name": "Sam Newman", "partner.email": "sam@example.com", "active": true, "share": false, "company_id": 1, "notification_type": "inbox", "is_regular": true }
+  ],
+  "personal_stage": [
+    { "id": 5,  "name": { "en_US": "Inbox" },      "label": "Inbox",      "sequence": 1, "user_id": 2, "active": true, "create_uid": 1, "write_uid": 1, "create_date": "2026-11-28T00:44:20Z", "write_date": "2026-11-28T00:44:20Z" },
+    { "id": 6,  "name": { "en_US": "Today" },      "label": "Today",      "sequence": 2, "user_id": 2, "active": true, "create_uid": 1, "write_uid": 1, "create_date": "2026-11-28T00:44:20Z", "write_date": "2026-11-28T00:44:20Z" },
+    { "id": 7,  "name": { "en_US": "This Week" },  "label": "This Week",  "sequence": 3, "user_id": 2, "active": true, "create_uid": 1, "write_uid": 1, "create_date": "2026-11-28T00:44:20Z", "write_date": "2026-11-28T00:44:20Z" },
+    { "id": 8,  "name": { "en_US": "This Month" }, "label": "This Month", "sequence": 4, "user_id": 2, "active": true, "create_uid": 1, "write_uid": 1, "create_date": "2026-11-28T00:44:20Z", "write_date": "2026-11-28T00:44:20Z" },
+    { "id": 9,  "name": { "en_US": "Later" },      "label": "Later",      "sequence": 5, "user_id": 2, "active": true, "create_uid": 1, "write_uid": 1, "create_date": "2026-11-28T00:44:20Z", "write_date": "2026-11-28T00:44:20Z" },
+    { "id": 10, "name": { "en_US": "Done" },       "label": "Done",       "sequence": 6, "fold": true, "user_id": 2, "active": true, "create_uid": 1, "write_uid": 1, "create_date": "2026-11-28T00:44:20Z", "write_date": "2026-11-28T00:44:20Z" },
+    { "id": 11, "name": { "en_US": "Cancelled" },  "label": "Cancelled",  "sequence": 7, "fold": true, "user_id": 2, "active": true, "create_uid": 1, "write_uid": 1, "create_date": "2026-11-28T00:44:20Z", "write_date": "2026-11-28T00:44:20Z" },
+    { "id": 12, "name": { "en_US": "Inbox" },      "label": "Inbox",      "sequence": 1, "user_id": 5, "active": true },
+    { "id": 13, "name": { "en_US": "Today" },      "label": "Today",      "sequence": 2, "user_id": 5, "active": true },
+    { "id": 14, "name": { "en_US": "This Week" },  "label": "This Week",  "sequence": 3, "user_id": 5, "active": true },
+    { "id": 17, "name": { "en_US": "Done" },       "label": "Done",       "sequence": 6, "fold": true, "user_id": 5, "active": true },
+    { "id": 50, "name": { "en_US": "Inbox" },      "label": "Inbox",      "sequence": 1, "user_id": 8, "active": true }
+  ],
+  "todo": [
+    { "id": 68,  "name": "Change left screen cable", "priority": "0", "state": "01_in_progress", "active": true,  "sequence": 10, "create_uid": 2, "write_uid": 2, "create_date": "2026-11-28T00:45:07Z", "write_date": "2026-11-28T00:45:07Z" },
+    { "id": 73,  "name": "Empty Trash Bins",         "priority": "0", "state": "01_in_progress", "active": true,  "sequence": 10, "create_uid": 2, "write_uid": 2, "create_date": "2026-11-28T00:45:07Z", "write_date": "2026-11-28T00:45:07Z" },
+    { "id": 77,  "name": "Fix the gate",             "priority": "3", "state": "01_in_progress", "active": true,  "sequence": 10, "create_uid": 2, "write_uid": 2, "create_date": "2026-11-28T00:45:07Z", "write_date": "2026-11-28T00:45:07Z" },
+    { "id": 92,  "name": "Old errand (archived)",    "priority": "0", "state": "01_in_progress", "active": false, "sequence": 10, "create_uid": 2, "write_uid": 2, "create_date": "2026-11-28T00:45:07Z", "write_date": "2026-11-28T00:45:07Z" },
+    { "id": 95,  "name": "Marc's private errand",    "priority": "0", "state": "01_in_progress", "active": true,  "sequence": 10, "create_uid": 5, "write_uid": 5, "create_date": "2026-11-28T00:45:07Z", "write_date": "2026-11-28T00:45:07Z" },
+    { "id": 137, "name": "Call the plumber",         "priority": "0", "state": "01_in_progress", "active": true,  "sequence": 10, "create_uid": 2, "write_uid": 2, "create_date": "2026-11-28T08:00:00Z", "write_date": "2026-11-28T08:00:00Z" },
+    { "id": 140, "name": "Sam's first to-do",        "priority": "0", "state": "01_in_progress", "active": true,  "sequence": 10, "create_uid": 8, "write_uid": 8, "create_date": "2026-11-28T08:00:00Z", "write_date": "2026-11-28T08:00:00Z" },
+    { "id": 200, "name": "Pour the foundations", "project_id": 7, "priority": "3", "state": "01_in_progress", "active": true, "sequence": 10, "create_uid": 1, "write_uid": 1, "create_date": "2026-11-27T10:00:00Z", "write_date": "2026-11-27T10:00:00Z" }
+  ],
+  "todo_user": [
+    { "id": 101, "task_id": 68,  "user_id": 2, "stage_id": 7, "write_uid": 2, "write_date": "2026-11-28T00:45:07Z" },
+    { "id": 102, "task_id": 73,  "user_id": 2, "stage_id": 7, "write_uid": 2, "write_date": "2026-11-28T00:45:07Z" },
+    { "id": 103, "task_id": 73,  "user_id": 5, "stage_id": 14, "write_uid": 2, "write_date": "2026-11-28T00:45:07Z" },
+    { "id": 104, "task_id": 77,  "user_id": 2, "stage_id": 7, "write_uid": 2, "write_date": "2026-11-28T00:45:07Z" },
+    { "id": 105, "task_id": 92,  "user_id": 2, "stage_id": 7, "write_uid": 2, "write_date": "2026-11-28T00:45:07Z" },
+    { "id": 106, "task_id": 137, "user_id": 2, "stage_id": 5, "write_uid": 2, "write_date": "2026-11-28T08:00:00Z" },
+    { "id": 107, "task_id": 95,  "user_id": 5, "stage_id": 12, "write_uid": 5, "write_date": "2026-11-28T00:45:07Z" },
+    { "id": 108, "task_id": 140, "user_id": 8, "stage_id": 50, "write_uid": 8, "write_date": "2026-11-28T08:00:00Z" },
+    { "id": 120, "task_id": 200, "user_id": 2, "stage_id": 7, "write_uid": 1, "write_date": "2026-11-27T10:00:00Z" }
+  ]
+}
