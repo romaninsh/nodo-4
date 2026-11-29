@@ -152,3 +152,25 @@ scenarios:
         assert:
           - pt.sequence == 10
           - 'table("todo_user").get(120).stage_id == 7'
+
+  # Chunk 07 (Q-C2): delete_column's exception is the only way a Project task's row moves: my
+  # own row, only stage_id, out of my column being deleted (archived in that transaction). The
+  # same move made any other way is refused by todo_user's hook. Run as the desktop (full
+  # access, no row rules: the rules' SQL doesn't run in the tests' store), so only the hook decides.
+  project-task-placement-only-by-delete-column:
+    session: desktop
+    steps:
+      - step: The desktop moves Mitchell's row of the project task out of This Week, now archived
+        before: |
+          set("personal_stage", 7, #{ active: false });
+        do: |
+          table("todo_user").patch(120, #{ stage_id: 8 })
+        fails: "Only to-dos can be changed here, not project tasks"
+      - step: Or into Marc's column
+        do: |
+          table("todo_user").patch(120, #{ stage_id: 14 })
+        fails: "Only to-dos can be changed here, not project tasks"
+      - step: Nothing changed
+        assert:
+          - 'table("todo_user").get(120).stage_id == 7'
+          - pt.write_uid == 1

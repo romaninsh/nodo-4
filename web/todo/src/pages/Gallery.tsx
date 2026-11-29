@@ -10,6 +10,7 @@ import { SaveChangesPrompt } from "@/components/form/SaveChangesPrompt";
 import { ChatterGallery } from "./ChatterGallery";
 import { ActivityGallery } from "./ActivityGallery";
 import { TagsGallery } from "./TagsGallery";
+import { ColumnsGallery } from "./ColumnsGallery";
 import { AssigneeCell } from "@/components/AssigneeCell";
 import { SharedMark } from "@/components/TodoCard";
 
@@ -233,6 +234,7 @@ export function Gallery() {
       <ChatterGallery />
       <ActivityGallery />
       <TagsGallery />
+      <ColumnsGallery />
     </div>
   );
 }

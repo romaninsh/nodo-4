@@ -31,3 +31,42 @@ cases:
     record: { id: 5 }
     patch: { label: Inbox }
     expect: { allowed: true, then: { visible: true } }
+
+  # Chunk 07, my columns. A column goes only through delete_column (which moves its cards
+  # first); its body and the scenarios in tests/scenarios/columns.yaml cover the rest.
+  # "Marc can't delete Mitchell's Inbox": the Inbox is outside Marc's rows (user_id = 5), so his
+  # delete matches nothing and the row stays, but this Vantage reports it neither `refused`
+  # ("the write was allowed") nor `allowed` ("the record is still there"), so the case is left
+  # out (FEEDBACK.md, "A write to a row outside the rule's set"). `deny: delete` can't be the
+  # workaround here: delete_column deletes. Marc can't see it (above), the rule's before_delete
+  # refuses anyone else's column, and delete_column's body checks the owner
+  # (tests/scenarios/columns.yaml).
+
+  - name: Mitchell can't delete his own Inbox directly, only from its menu
+    as: users.admin
+    record: { id: 5 }
+    delete: true
+    expect: refused
+
+  - name: Mitchell is offered Add column
+    as: users.admin
+    action: add_column
+    expect: offered
+
+  - name: Mitchell is offered Edit column on his Inbox
+    as: users.admin
+    record: { id: 5 }
+    action: save_column
+    expect: offered
+
+  - name: Mitchell is offered Move column on his Inbox
+    as: users.admin
+    record: { id: 5 }
+    action: move_column
+    expect: offered
+
+  - name: Mitchell is offered Delete column on his Inbox (the body checks the rest)
+    as: users.admin
+    record: { id: 5 }
+    action: delete_column
+    expect: offered

@@ -13,6 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { stageName } from "@/lib/columns";
 import { PRIORITY_LABELS, idList, initials, relativeDeadline, tagClass } from "@/lib/format";
 import type { Stages, Todos } from "../vantage.gen";
 import { deleteText, useConfirm } from "./Confirm";
@@ -219,7 +220,7 @@ export const TodoCard = observer(({ todo, stageId, lookups, onDropAfter, focused
                         key={s.id}
                         onSelect={() => void run(todo.move_card({ stage_id: Number(s.id), include_closed: lookups.showClosed }))}
                       >
-                        {s.label}
+                        {stageName(s)}
                       </DropdownMenuItem>
                     ))}
                 </DropdownMenuContent>

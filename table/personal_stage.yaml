@@ -6,7 +6,16 @@ title: Personal stage
 columns:
   - { name: id, type: int, flags: [id, auto] }
   - { name: name, type: json, flags: [hidden] }
-  - { name: label, type: string, label: Name, flags: [title, searchable], nested_path: name.en_US }
+  # The English name (Odoo's fallback, on every column): the create paths and lookups by name.
+  - { name: label, type: string, label: English name, flags: [searchable], nested_path: name.en_US }
+  # Chunk 07 (chunk 06's Q-T7 decision): the name in the reader's language (session.lang),
+  # falling back to English. Computed, never written. Spec: notes/edit-column.md.
+  - name: name_local
+    type: string
+    label: Name
+    flags: [title, searchable]
+    expr: >-
+      sql::coalesce(sql::json(sql::ident("name"), if session.lang == () || session.lang == "" { "en_US" } else { session.lang }), sql::json(sql::ident("name"), "en_US"))
   - { name: sequence, type: int }
   - { name: fold, type: bool, label: Folded }
   - { name: active, type: bool }

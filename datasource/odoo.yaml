@@ -23,6 +23,9 @@ invariants:
         table.where("user_id", me);
         table.before_insert(|record| if record.user_id != me { throw "You can only add your own columns" });
         table.before_update(|record, stored| if record.user_id != me || stored.user_id != me { throw "You can only change your own columns" });
+        // Chunk 07: a column is deleted only by delete_column (excepted below), which moves its
+        // cards first and checks the owner itself.
+        table.before_delete(|id, row| if row.user_id != me { throw "You can only delete your own columns" } else { throw "Delete a column from its menu, so its to-dos move to another column" });
       } else {
         throw `table ${table_name} has a user_id that means something else here; give it its own rule in table/${table_name}.yaml`;
       }
@@ -68,6 +71,10 @@ invariants:
       - { type: action, name: restore_activity, when: 'session.uid != ()' }
       - { type: action, name: mark_activity_done, when: 'session.uid != ()' }
       - { type: action, name: create_todo_from_anywhere, when: 'session.uid != ()' }
+      # Chunk 07: delete_column moves my rows of the column, Project tasks' included (Q-C2), so
+      # it reads todo_user past the to-dos-only condition; its body checks the column's owner
+      # and moves only my rows (todo_user's validate hook guards the Project-task rows).
+      - { type: action, name: delete_column, when: 'session.uid != ()' }
       # sign_in runs signed out: it writes only the default columns of the person whose
       # password it has just checked (Q12).
       - { type: action, name: sign_in }

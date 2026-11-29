@@ -35,9 +35,12 @@ entities:
   - name: stages
     observe: personal_stage
     deny: { actions: [insert, update, delete] }
+    # Chunk 07: name_local is the column's name in the reader's language, label the English
+    # one. Rename/fold by default, reorder and delete are row actions; add_column is top level.
     params:
-      columns: [label, sequence, fold]
+      columns: [name_local, label, sequence, fold]
       default_sort: sequence
+      row_actions: [save_column, move_column, delete_column]
     api: { load: instant, sortable: [sequence, label] }
   - name: activities
     observe: todo_activity
@@ -171,7 +174,7 @@ entities:
     params:
       columns: [mail_message_id, res_partner_id]
       filter: [mail_message_id]
-actions: [sign_in, sign_out, quick_add, multi_edit, ensure_my_columns, create_todo, create_todo_from_anywhere]
+actions: [sign_in, sign_out, quick_add, multi_edit, ensure_my_columns, create_todo, create_todo_from_anywhere, add_column]
 auth:
   local:
     session:

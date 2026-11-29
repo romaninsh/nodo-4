@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# My columns (chunk 07): rename a column in place on its header (label only), or save the Edit
+# dialog (Name + Fold by default). The name is written in my language's key, the other
+# languages kept (Odoo's write on a translated field); fold true or false when sent (Odoo
+# writes false on untick, NULL only on create). Odoo has no unique rule on column names: the
+# only refusal is an empty name. One patch of the column row: no to-do, no message.
+# Spec: agents/chunks/07-columns/notes/edit-column.md; Q-C3.
+kind: script
+label: Edit column
+table: personal_stage
+params:
+  label: { type: string }
+  # Not sent by the header's rename: fold stays as it is.
+  fold: { type: bool, required: false }
+body: |
+  import "tags" as tg;
+  let me = session.uid;
+  if me == () { fail("Sign in first"); }
+  if row.user_id != me { fail("You can only change your own columns"); }
+  let label = if args.label == () { "" } else { `${args.label}` };
+  label.trim();
+  if label == "" { fail("Give the column a name"); }
+  let id = parse_int(`${row.id}`);
+  let names = tg::renamed(table("personal_stage").get(id).name, label, session.lang);
+  let patch = #{ name: names };
+  if args.fold != () { patch.fold = args.fold == true; }
+  table("personal_stage").patch(id, patch);
+  #{ id: id, name: names, fold: if args.fold != () { args.fold == true } else { row.fold } }

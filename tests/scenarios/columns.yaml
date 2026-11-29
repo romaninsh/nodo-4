@@ -82,7 +82,32 @@ scenarios:
           # after his Done (6), his highest
           - 'table("personal_stage").get(result.id).sequence == 7'
 
-  # ---------------------------------------------------------------- edit (rename, fold by default)
+  # ---------------------------------------------------------------- rename in place, Edit dialog
+  # Q-C3: rename in place on the header (save_column with `label` only: `fold` untouched), and
+  # the Edit dialog (Name + Fold by default: save_column with both). Odoo has no unique rule on
+  # stage names, so a name another column has is accepted.
+  rename-in-place:
+    session: { app: todo, uid: 2, name: "Mitchell Admin", lang: en_US }
+    clock: 2026-11-29T02:42:10Z
+    steps:
+      - step: Mitchell double-clicks Done, types "Finished" and presses Enter
+        do: { record: $done, action: save_column, args: { label: "Finished" } }
+        assert:
+          - 'done.name == #{ en_US: "Finished" }'
+          # fold not sent, not changed
+          - 'done.fold == true'
+          - 'done.sequence == 6'
+          - 'done.write_uid == 2'
+      - step: He renames Later "Today", a name his Today column already has; Odoo allows it
+        do: { record: $later, action: save_column, args: { label: "Today" } }
+        assert:
+          - 'later.name == #{ en_US: "Today" }'
+          - 'today.name == #{ en_US: "Today" }'
+          - 'later.fold == ()'
+      - step: He clears the name on the header and presses Enter
+        do: { record: $later, action: save_column, args: { label: "" } }
+        fails: "Give the column a name"
+
   edit-column:
     session: { app: todo, uid: 2, name: "Mitchell Admin", lang: en_US }
     clock: 2026-11-29T02:42:20Z
@@ -188,9 +213,9 @@ scenarios:
           - 'mine.where("task_id", 77).first().stage_id == 6'
           - 'mine.where("task_id", 92).first().stage_id == 6'
           - 'mine.where("task_id", 68).first().write_uid == 2'
-          # Q-C2 (recommended A): my own row on a Project task moves too; the task is not written
+          # Q-C2 answered A: my own row on a Project task moves too (scenario
+          # delete-moves-my-project-task-rows has the details)
           - 'mine.where("task_id", 200).first().stage_id == 6'
-          - 'table("todo").get(200).write_uid == 1'
           # Marc's row on the shared to-do stays in his column
           - 'marcs.where("task_id", 73).first().stage_id == 14'
           # Odoo writes no to-do and no message (to-do 220: write_date unchanged)
@@ -217,6 +242,52 @@ scenarios:
 
   # Someone else's column: the personal_stage row rule hides it, so there is no record to act
   # on; checked in tests/access/personal_stage.yaml (add "Marc can't delete Mitchell's Inbox").
+
+  # Q-C2 (the user, 2026-11-29): the one exception to "nodo-4 never writes project tasks".
+  # delete_column moves MY placement row of my Project task "Pour the foundations" (200) out of
+  # the deleted column, as Odoo does; the task row and Marc's placement row stay as they were.
+  delete-moves-my-project-task-rows:
+    session: { app: todo, uid: 2, name: "Mitchell Admin", lang: en_US }
+    clock: 2026-11-29T02:43:20Z
+    steps:
+      - step: Mitchell deletes This Week, where his Project task also sits
+        do: { record: $week, action: delete_column }
+        assert:
+          # my placement row: only stage_id and the audit stamps change
+          - 'table("todo_user").get(120).stage_id == 6'
+          - 'table("todo_user").get(120).task_id == 200'
+          - 'table("todo_user").get(120).user_id == 2'
+          - 'table("todo_user").get(120).write_uid == 2'
+          # the project task itself: untouched
+          - 'table("todo").get(200).write_uid == 1'
+          - 'table("todo").get(200).write_date == date("2026-11-27T10:00:00Z")'
+          - 'table("todo").get(200).sequence == 10'
+          - 'table("todo").get(200).priority == "3"'
+          - 'table("todo").get(200).active == true'
+          # Marc's placement row on the same task: untouched
+          - 'table("todo_user").get(121).stage_id == 14'
+          - 'table("todo_user").get(121).write_uid == 1'
+          - 'table("todo_user").get(121).write_date == date("2026-11-27T10:00:00Z")'
+          - 'table("message").where("res_id", 200).count() == 0'
+
+  # The other column actions never touch a Project task's rows (the exception is
+  # delete_column's alone; tests/scenarios/project_tasks.yaml keeps the guards for every
+  # board, form and list action).
+  column-actions-leave-project-tasks-alone:
+    session: { app: todo, uid: 2, name: "Mitchell Admin", lang: en_US }
+    clock: 2026-11-29T02:42:00Z
+    steps:
+      - step: Mitchell renames This Week "Soon" on its header
+        do: { record: $week, action: save_column, args: { label: "Soon" } }
+        assert:
+          - 'table("todo_user").get(120).stage_id == 7'
+          - 'table("todo_user").get(120).write_uid == 1'
+      - step: He drags it to the front
+        do: { record: $week, action: move_column, args: {} }
+        assert:
+          - 'table("todo_user").get(120).stage_id == 7'
+          - 'table("todo_user").get(120).write_uid == 1'
+          - 'table("todo").get(200).write_uid == 1'
 
   delete-last-column:
     session: { app: todo, uid: 8, name: "Sam Newman", lang: en_US }

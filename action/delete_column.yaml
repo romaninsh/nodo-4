@@ -1,0 +1,49 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# My columns (chunk 07): delete one of my columns, after the board's "Delete column …?"
+# question (Q-C1). As Odoo's _unlink_if_remaining_personal_stages: my last active column can't
+# go; every placement row on it moves to my column with the highest sequence below it (ties by
+# id), else my lowest one. Open, done and archived to-dos move, and, by the user's narrow
+# exception (Q-C2, agents/README.md decisions), MY OWN placement rows of my Project tasks: only
+# their stage_id (plus the stamps), never the project_task row, never anyone else's row. No
+# to-do row and no message is written.
+# The exception's guard: table/todo_user.yaml's validate hook lets a project task's row move
+# only out of one of my columns that is archived, into one of my active columns. This body
+# archives the column first, in the same transaction, then moves the rows, then deletes it.
+# Spec: agents/chunks/07-columns/notes/delete-column.md.
+# atomic: the archive, the moves and the delete land together, or none does.
+kind: script
+label: Delete column
+table: personal_stage
+atomic: true
+params: {}
+body: |
+  let me = session.uid;
+  if me == () { fail("Sign in first"); }
+  // The row rules are lifted in this action (it moves my rows of Project tasks): check here.
+  if row.user_id != me { fail("You can only delete your own columns"); }
+  let id = parse_int(`${row.id}`);
+  let seq = if row.sequence == () { 0 } else { row.sequence };
+
+  // The neighbour Odoo picks: the highest (sequence, id) below this one's sequence, else the
+  // lowest of my other active columns.
+  let before = ();
+  let lowest = ();
+  for s in table("personal_stage").where("user_id", me).list() {
+    let sid = parse_int(`${s.id}`);
+    if sid == id || s.active == false { continue; }
+    let c = #{ id: sid, sequence: if s.sequence == () { 0 } else { s.sequence } };
+    if lowest == () || c.sequence < lowest.sequence || (c.sequence == lowest.sequence && c.id < lowest.id) { lowest = c; }
+    if c.sequence < seq && (before == () || c.sequence > before.sequence || (c.sequence == before.sequence && c.id > before.id)) { before = c; }
+  }
+  if lowest == () { fail("You need at least one column. Add another one first, for its to-dos to move to."); }
+  let target = if before != () { before.id } else { lowest.id };
+
+  // Only my rows can point at my column; anyone else's would stay, so refuse rather than move it.
+  let rows = table("todo_user").where("stage_id", id).list();
+  for r in rows {
+    if r.user_id != me { fail("Someone else's card is in this column; it can't be deleted"); }
+  }
+  table("personal_stage").patch(id, #{ active: false });
+  for r in rows { table("todo_user").patch(r.id, #{ stage_id: target }); }
+  table("personal_stage").delete(id);
+  #{ moved: rows.len(), to: target }

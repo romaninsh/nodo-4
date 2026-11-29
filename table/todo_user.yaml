@@ -15,9 +15,27 @@ columns:
 hook:
   # project_task_user_rel also holds project tasks' assignees (with personal stages): this key
   # writes to-do rows only, whatever lifts the row rules.
+  # The one exception (chunk 07 Q-C2, the user, 2026-11-29): delete_column moves MY OWN row of a
+  # project task out of the column it deletes. A hook can't name the running action, so the
+  # exception is the shape of that write: a patch of my row that changes only stage_id, from
+  # one of my columns that is archived (delete_column archives it first, in its transaction,
+  # and deletes it at the end) into one of my active columns. Nothing else archives a column.
   validate: |
     let t = table("todo").get(record.task_id);
-    if t != () && (t.project_id != () || t.parent_id != ()) { throw "Only to-dos can be changed here, not project tasks"; }
+    if t != () && (t.project_id != () || t.parent_id != ()) {
+      let me = if session == () { () } else { session.uid };
+      let ok = op != "insert" && stored != () && me != ()
+        && record.user_id == me && stored.user_id == me
+        && record.task_id == stored.task_id
+        && record.stage_id != () && stored.stage_id != () && record.stage_id != stored.stage_id;
+      if ok {
+        let from = table("personal_stage").get(stored.stage_id);
+        let to = table("personal_stage").get(record.stage_id);
+        ok = from != () && from.user_id == me && from.active == false
+          && to != () && to.user_id == me && to.active != false;
+      }
+      if !ok { throw "Only to-dos can be changed here, not project tasks"; }
+    }
   before_delete: |
     let t = table("todo").get(row.task_id);
     if t != () && (t.project_id != () || t.parent_id != ()) { throw "Only to-dos can be changed here, not project tasks"; }

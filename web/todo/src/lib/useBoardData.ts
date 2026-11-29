@@ -11,6 +11,7 @@ import { matchesActFilter } from "@/lib/activities";
 import { useSeen } from "@/lib/seen";
 import type { TagOption } from "@/lib/tags";
 import { toTagOption } from "@/components/tags/useTagOptions";
+import { stageName } from "@/lib/columns";
 
 export type Column = {
   key: string;
@@ -118,7 +119,7 @@ export function useBoardData(
       if (s !== undefined) by.set(s, [...(by.get(s) ?? []), t]);
     });
     stages.items.forEach((s) =>
-      columns.push({ key: s.id, label: s.label ?? "", fold: !!s.fold, cards: by.get(s.id) ?? [], stage: s }),
+      columns.push({ key: s.id, label: stageName(s), fold: !!s.fold, cards: by.get(s.id) ?? [], stage: s }),
     );
   } else if (filters.group === "priority") {
     for (const g of PRIORITY_GROUPS) {

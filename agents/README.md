@@ -185,6 +185,10 @@ Records added or changed in the Odoo demo while studying features (and by our pr
   write_date 2026-11-29; was OdooBot 2026-11-28). project.task 220 "Analyst7: card in a column
   to delete" (quick add in 41; rel 221 moved 41 → 8 by the delete; message 5282 Task Created),
   then deleted in Odoo (task, message and follower gone ✓). Tab 0 back on /odoo/to-do without debug
+- chunk 07 implementer (2026-11-29 ~03:11), by nodo-4 in its own browser tab as Mitchell: a
+  project.task.type "Impl7 Waiting" added (last), renamed "Impl7 On hold", Move left then Move
+  right (Cancelled 11 rewritten with its own sequence back, write_date now), then deleted (empty,
+  gone). Inbox folded and unfolded in the browser only (nothing written)
 - side rows: mail_message 5015-5025, mail_followers 556-560, mail_notification 268-271, mail_mail 259-262 (failed sends, no SMTP)
 
 ## Decisions

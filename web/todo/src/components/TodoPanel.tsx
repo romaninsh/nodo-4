@@ -23,6 +23,7 @@ function saveDraft(id: string | undefined, d: Draft) {
   else localStorage.removeItem(DRAFT_KEY(id));
 }
 import { cn } from "@/lib/utils";
+import { stageName } from "@/lib/columns";
 import { idList } from "@/lib/format";
 import { EMPTY, changed, unsaved, fieldOf, revisionsOf, same, toArgs, type Edits, type Field, type FormValues, type Revision, type SaveState } from "@/lib/todoForm";
 import { TodoFormView, TodoGone, TodoLoading } from "@/components/form/TodoFormView";
@@ -518,7 +519,7 @@ export const TodoPanel = observer(({ id, uid, order, onOpenId, onClose, focus: f
             values={values}
             archived={src?.active === false}
             save={save}
-            stages={stages.items.map((s) => ({ id: s.id, label: s.label ?? "", fold: !!s.fold }))}
+            stages={stages.items.map((s) => ({ id: s.id, label: stageName(s), fold: !!s.fold }))}
             people={peopleOpts.length ? peopleOpts : allPeople}
             tags={tags.options}
             meId={me}
