@@ -192,6 +192,13 @@ Records added or changed in the Odoo demo while studying features (and by our pr
   project.task.type "Impl7 Waiting" added (last), renamed "Impl7 On hold", Move left then Move
   right (Cancelled 11 rewritten with its own sequence back, write_date now), then deleted (empty,
   gone). Inbox folded and unfolded in the browser only (nothing written)
+- chunk 08 analyst round 1 (2026-11-29 03:19-03:26), through Odoo's calendar as Mitchell:
+  project.task 221 "Analyst8: month quick create #AnalystNewTag" (month quick create on Dec 1 →
+  19:00; user_rel 222 Inbox, follower 683, message 5283; dragged twice in month: 5286, 5287;
+  popover star priority 0 → 1: 5288) and 222 "Analyst8: week slot" (week slot 16:15, user_rel
+  223, message 5284; dragged to 11:00: 5285). Both deleted from the popover's Delete: task,
+  rel, follower and message rows all gone ✓. The browser viewport went 390×844 and back to
+  1294×901; tab 0 left on /odoo/to-do (kanban). Calendar scale left on Month
 - side rows: mail_message 5015-5025, mail_followers 556-560, mail_notification 268-271, mail_mail 259-262 (failed sends, no SMTP)
 
 ## Decisions

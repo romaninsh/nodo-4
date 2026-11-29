@@ -1,0 +1,106 @@
+# Calendar (chunk 08): what quick create and moving a to-do write, on Odoo's own tables.
+# Specs: agents/chunks/08-calendar/notes/quick-create.md, move.md. No new actions: the
+# calendar calls quick_add (parse: false, a deadline) and set_deadline (a full timestamp).
+# The expected rows were read from Odoo 20 on 2026-11-29 (to-dos 221/222, messages 5283-5287).
+# Mitchell's time zone is Europe/London (GMT+00:00 in December); the deadline_label query table
+# is empty in a test, so labels use the UTC form, which is the same words.
+fixtures: board
+vars:
+  plumber:   { record: todo, id: 137 }
+  errand:    { record: todo, id: 95 }
+  mine:      { vista: todo_user, where: { user_id: 2 } }
+  marcs:     { vista: todo_user, where: { user_id: 5 } }
+  followers: { vista: follower, where: { res_model: "project.task" } }
+  messages:  { vista: message, where: { model: "project.task" } }
+
+scenarios:
+
+  # ---------------------------------------------------------------- quick create
+  quick-create:
+    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-11-29T03:20:36Z
+    steps:
+      - step: Mitchell clicks Tuesday 1 December in the month and adds a to-do
+        # Odoo keeps the title as typed (no keyword parsing) and puts a day click at 19:00 (Q-K1, Q-K5)
+        do: { action: quick_add, args: { name: "Call the dentist #home @Marc !", stage_id: 5, date_deadline: "2026-12-01T19:00:00Z", parse: false } }
+        assert:
+          - result.id != ()
+          - 'table("todo").get(result.id).name == "Call the dentist #home @Marc !"'
+          - 'table("todo").get(result.id).date_deadline == date("2026-12-01T19:00:00Z")'
+          - 'table("todo").get(result.id).priority == "0"'
+          - 'table("todo").get(result.id).state == "01_in_progress"'
+          - 'table("todo").get(result.id).date_assign == ()'
+          # no tag, no Marc: the words stay in the title
+          - 'table("todo_tag").where("project_task_id", result.id).count() == 0'
+          - 'marcs.where("task_id", result.id).count() == 0'
+          # me, in my first column (Inbox 5)
+          - 'mine.where("task_id", result.id).count() == 1'
+          - 'mine.where("task_id", result.id).first().stage_id == 5'
+          # one follower (me, partner 3) and only "Task Created": no Deadline tracking on create
+          - 'followers.where("res_id", result.id).count() == 1'
+          - 'followers.where("res_id", result.id).first().partner_id == 3'
+          - 'messages.where("res_id", result.id).count() == 1'
+          - 'messages.where("res_id", result.id).first().subtype_id == 29'
+          - 'messages.where("res_id", result.id).first().body == "<div><p>This new task is not part of any project.</p></div>"'
+        what_if: [empty-title, impossible-deadline]
+
+      - step: Mitchell clicks the 4:15 PM slot on Wednesday 2 December in the week and adds a to-do
+        do: { action: quick_add, args: { name: "Analyst slot", stage_id: 5, date_deadline: "2026-12-02T16:15:00Z", parse: false } }
+        assert:
+          - 'table("todo").get(result.id).name == "Analyst slot"'
+          - 'table("todo").get(result.id).date_deadline == date("2026-12-02T16:15:00Z")'
+          - 'mine.where("task_id", result.id).first().stage_id == 5'
+          - 'messages.where("res_id", result.id).count() == 1'
+
+  empty-title:
+    steps:
+      - step: Mitchell presses Add with only spaces as the title
+        do: { action: quick_add, args: { name: "   ", stage_id: 5, date_deadline: "2026-12-01T19:00:00Z", parse: false } }
+        fails: "Give the to-do a title"
+
+  # Ours (quick-create.md, "Action change"): quick_add checks the deadline like set_deadline.
+  impossible-deadline:
+    steps:
+      - step: A client sends a six-digit year as the deadline
+        do: { action: quick_add, args: { name: "Far away", stage_id: 5, date_deadline: "122026-12-01T19:00:00Z", parse: false } }
+        fails: "Pick a date between 1900 and 2100"
+
+  # ---------------------------------------------------------------- move (drag)
+  move:
+    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-11-29T03:22:24Z
+    steps:
+      - step: Mitchell drags Call the plumber from Wednesday 4:15 PM to 11:00 AM in the week
+        before: |
+          set(plumber, #{ date_deadline: date("2026-12-02T16:15:00Z") })
+        do: { record: $plumber, action: set_deadline, args: { date_deadline: "2026-12-02T11:00:00Z" } }
+        assert:
+          - 'plumber.date_deadline == date("2026-12-02T11:00:00Z")'
+          - plumber.write_uid == 2
+          - 'messages.where("res_id", 137).where("message_type", "tracking").count() == 1'
+          - 'messages.where("res_id", 137).where("message_type", "tracking").first().body == "<div>Dec 2, 2026, 4:15 PM (GMT+00:00) → <b>Dec 2, 2026, 11:00 AM (GMT+00:00)</b> <i>(Deadline)</i>\n</div>"'
+          - 'messages.where("res_id", 137).where("message_type", "tracking").first().subtype_id == 2'
+          # nothing else: no follower or assignee row changes
+          - 'followers.where("res_id", 137).count() == 0'
+          - 'mine.where("task_id", 137).count() == 1'
+        what_if: [not-mine]
+
+      - step: Mitchell drags it to Monday 30 November in the month; the time of day stays 11:00
+        # Odoo adds an hour on each month move (move.md); ours sends the old time of day
+        do: { record: $plumber, action: set_deadline, args: { date_deadline: "2026-11-30T11:00:00Z" } }
+        assert:
+          - 'plumber.date_deadline == date("2026-11-30T11:00:00Z")'
+          - 'messages.where("res_id", 137).where("message_type", "tracking").count() == 2'
+          - 'messages.where("res_id", 137).where("body", "<div>Dec 2, 2026, 11:00 AM (GMT+00:00) → <b>Nov 30, 2026, 11:00 AM (GMT+00:00)</b> <i>(Deadline)</i>\n</div>").count() == 1'
+
+      - step: Mitchell drops it back on the same day and time
+        do: { record: $plumber, action: set_deadline, args: { date_deadline: "2026-11-30T11:00:00Z" } }
+        assert:
+          - 'plumber.date_deadline == date("2026-11-30T11:00:00Z")'
+          - 'messages.where("res_id", 137).where("message_type", "tracking").count() == 2'
+
+  not-mine:
+    steps:
+      - step: Mitchell's calendar still shows Marc's errand (removed meanwhile) and he drags it
+        do: { record: $errand, action: set_deadline, args: { date_deadline: "2026-12-02T11:00:00Z" } }
+        fails: "You are not on this to-do"
