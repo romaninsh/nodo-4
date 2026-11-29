@@ -1,5 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { bubbleOf, canEdit, dayLabel, editableText, headerOf, highlight, isEmpty, mentionQuery, mentionedIn, mentionsOf, safeBody, sizeLabel, withDays, type ChatMessage } from "./chatter";
+import { bubbleOf, canEdit, chatterPerms, dayLabel, editableText, headerOf, highlight, isEmpty, mentionQuery, mentionedIn, mentionsOf, safeBody, sizeLabel, withDays, type ChatMessage } from "./chatter";
+
+describe("chatter permissions (chunks 05 and 09)", () => {
+  it("a to-do's follower keeps the list and Unfollow only", () => {
+    expect(chatterPerms("follower")).toEqual({ follow: false, ownPrefs: false, manageFollowers: false, editOwn: false, pin: false, files: false, activities: false });
+  });
+  it("a project task's reader follows, pins and edits own messages; others' followers need a Project user", () => {
+    const reader = chatterPerms("task-reader");
+    expect(reader).toMatchObject({ follow: true, ownPrefs: true, editOwn: true, pin: true, manageFollowers: false });
+    expect(chatterPerms("task-writer").manageFollowers).toBe(true);
+    // files and activities on tasks come with the Project area
+    expect(chatterPerms("task-writer")).toMatchObject({ files: false, activities: false });
+  });
+  it("a to-do's assignee has everything", () => {
+    expect(Object.values(chatterPerms("assignee")).every(Boolean)).toBe(true);
+  });
+});
 
 const MENTION = `<a href="/odoo/res.partner/9" class="o_mail_redirect" data-oe-id="9" data-oe-model="res.partner" target="_blank">@Sam Newman</a>`;
 const msg = (p: Partial<ChatMessage>): ChatMessage => ({

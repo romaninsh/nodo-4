@@ -1,4 +1,4 @@
-import type { ChatFile, ChatMessage, Person, Reaction, SearchFilter } from "@/lib/chatter";
+import type { ChatFile, ChatMessage, ChatterPerms, Person, Reaction, SearchFilter } from "@/lib/chatter";
 import type { EmailState, SendOutcome } from "@/lib/email";
 
 export type Follower = { id: string; partner_id: string; name: string; subtypes: number[] };
@@ -26,6 +26,10 @@ export type ChatterData = {
   // A follower who isn't an assignee (chunk 05, Q-S1 A): posts, reacts, bookmarks, marks read
   // and unfollows; no edit, delete, pin, follower changes, file removal or activities.
   follower?: boolean;
+  // Chunk 09: what is offered (lib/chatter.ts chatterPerms); without it, from `follower`.
+  perms?: ChatterPerms;
+  // "to-do" or "task", for the followers menu's words.
+  noun?: string;
   // Chunk 09: the email envelope per message id (sent / sending / failed, with reasons).
   emails?: Record<string, EmailState>;
 };

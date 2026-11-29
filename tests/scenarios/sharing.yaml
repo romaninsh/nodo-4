@@ -186,8 +186,16 @@ scenarios:
         do: { action: multi_edit, args: { ids: [195], field: priority, value: "3" } }
         fails: "To-do 195 can't be changed: it is not one of yours"
       - step: Sam tries to add a follower
-        do: { record: $chatter_todo, action: add_followers, args: { user_ids: [5] } }
-        fails: "You are not on this to-do"
+        do: { record: $chatter_detail, action: add_followers, args: { user_ids: [5] } }
+        fails: "Only its assignees can change this to-do"
+      # Chunk 09: the follower actions moved to todo_detail; a to-do still keeps them for its
+      # assignees (To-do privacy unchanged).
+      - step: Sam tries to follow it again through Follow
+        do: { record: $chatter_detail, action: follow }
+        fails: "Only its assignees can change this to-do"
+      - step: Sam tries to pin a message on it
+        do: { record: $chatter_detail, action: pin_message, args: { message_id: 5202 } }
+        fails: "Only its assignees can change this to-do"
       - step: Sam logs a note on it
         do: { record: $chatter_detail, action: post_message, args: { body: "Seen, thanks", note: true } }
         assert:

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { plainError } from "@/lib/errors";
 import { observer, useCollection, useWindow } from "@vantage-ui/client/react";
-import { filterWhere, type ChatFile, type ChatMessage, type Person, type Reaction, type SearchFilter } from "@/lib/chatter";
+import { chatterPerms, filterWhere, type ChatFile, type ChatMessage, type Person, type Reaction, type SearchFilter } from "@/lib/chatter";
 import { idList } from "@/lib/format";
 import { useDb } from "../../db";
 import type { Chatter as ChatterRow } from "../../vantage.gen";
@@ -14,10 +14,16 @@ import type { ChatterActions, ChatterData, Draft, Follower, Subtype } from "./ty
 
 const PAGE = 30; // Odoo loads 30 messages at a time
 const NONE = [-1]; // an `in` list that matches nothing
-const DETAIL_ACTIONS = new Set(["post_message", "react", "toggle_bookmark", "mark_read", "mark_unread", "unfollow", "send_again"]);
+// The chatter actions on `todo_detail`, the record to-dos and project tasks share (chunks 05
+// and 09); files and activities stay on `todos` (to-dos only).
+const DETAIL_ACTIONS = new Set([
+  "post_message", "react", "toggle_bookmark", "mark_read", "mark_unread", "unfollow", "send_again",
+  "follow", "add_followers", "remove_follower", "set_follower_subtypes", "edit_message", "delete_message", "pin_message", "unpin_message",
+]);
 
-// follower: I follow it but am not an assignee (chunk 05, Q-S1 A).
-type Props = { todoId: string; uid: number; draft: Draft; onDraft: (d: Draft) => void; phone: boolean; follower?: boolean };
+// follower: I follow the to-do but am not an assignee (chunk 05, Q-S1 A). task: a project
+// task's chatter (chunk 09); canWrite = Odoo lets me write it (a Project user).
+type Props = { todoId: string; uid: number; draft: Draft; onDraft: (d: Draft) => void; phone: boolean; follower?: boolean; task?: { canWrite: boolean } };
 type Search = { term: string; filter: SearchFilter };
 
 const toChat = (r: ChatterRow): ChatMessage => ({
@@ -57,8 +63,11 @@ const SearchResults = observer(({ todoId, search, children }: { todoId: string; 
   return <>{children({ term: search.term, filter: search.filter, results: found.items.map(toChat), loading: found.loadState === "loading" })}</>;
 });
 
-const Core = observer(({ todoId, uid, draft, onDraft, phone, follower, search, onSearch }: Props & { search?: ChatterData["search"]; onSearch: (s: Search | undefined) => void }) => {
+const Core = observer(({ todoId, uid, draft, onDraft, phone, follower: todoFollower, task, search, onSearch }: Props & { search?: ChatterData["search"]; onSearch: (s: Search | undefined) => void }) => {
   const db = useDb();
+  const perms = chatterPerms(task ? (task.canWrite ? "task-writer" : "task-reader") : todoFollower ? "follower" : "assignee");
+  // No activities or file changes from here: a to-do's follower, or any project task (Project area).
+  const follower = !perms.activities;
   const hub = useActivityHub();
   const tid = Number(todoId);
   const [count, setCount] = useState(PAGE);
@@ -131,7 +140,9 @@ const Core = observer(({ todoId, uid, draft, onDraft, phone, follower, search, o
     colleagues,
     pinned: pinned.items.map(toChat),
     search,
-    follower,
+    follower: todoFollower,
+    perms,
+    noun: task ? "task" : "to-do",
     emails: emailStates(emailRows.items),
   };
 
@@ -162,10 +173,11 @@ const Core = observer(({ todoId, uid, draft, onDraft, phone, follower, search, o
     }
   });
 
-  // Posting, reactions, bookmarks, read marks and Unfollow run on the panel's record
-  // (`todo_detail`), which a follower reads too (chunk 05, Q-S1); the rest on `todos`.
+  // The chatter's actions run on the panel's record (`todo_detail`), which a follower and a
+  // task's reader read too (chunks 05, 09); file removal and activities on `todos`.
   async function call(action: string, args: Record<string, unknown>): Promise<string | undefined> {
     const onDetail = DETAIL_ACTIONS.has(action);
+    if (!onDetail && task) return "Files and activities on project tasks come with the Project area";
     if (!onDetail && follower) return "Only its assignees can change this to-do";
     const ref = onDetail ? db.todo_detail.ref(todoId) : db.todos.ref(todoId);
     const model = ref.value ?? (await ref.load());

@@ -87,6 +87,18 @@ body: |
     }
     let c = b::apply_users(old_ids, args.user_ids, people);
     if c.refuse != () { fail(c.refuse); }
+    // Odoo's Assignees field offers only active internal users of the task's company
+    // (project_task.py user_ids domain: company_id =? task.company_id OR company_ids in it;
+    // portal users only as project-sharing editors, which apply_users already refuses with all
+    // portal users). Odoo's write doesn't check it again, so a new assignee outside it is
+    // refused here rather than written; existing ones stay, as in Odoo.
+    for id in c.add {
+      let p = people[`${id}`];
+      let same = p.company_id != () && parse_int(`${p.company_id}`) == parse_int(`${t.company_id}`);
+      if t.company_id != () && !same && !acc::has_id(p.company_ids, t.company_id) {
+        fail(`${b::person_name(p)} can't be assigned: not in this task's company`);
+      }
+    }
     remove = c.remove;
     if c.line != () { lines.push(c.line); }
     for id in c.add {

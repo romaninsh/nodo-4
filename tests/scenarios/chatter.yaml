@@ -41,7 +41,7 @@ scenarios:
     clock: 2026-11-28T12:08:43Z
     steps:
       - step: Mitchell adds Marc as a follower without a notice
-        do: { record: $chat, action: add_followers, args: { user_ids: [5], notify: false } }
+        do: { record: $chat_detail, action: add_followers, args: { user_ids: [5], notify: false } }
         assert:
           - followers.count() == 3
           - 'table("follower_subtype").where("mail_followers_id", followers.where("partner_id", 6).first().id).count() == 1'
@@ -126,7 +126,7 @@ scenarios:
       - step: Mitchell edits his earlier note
         clock: +1m
         do:
-          record: $chat
+          record: $chat_detail
           action: edit_message
           args:
             message_id: $my_note
@@ -144,7 +144,7 @@ scenarios:
 
       - step: Mitchell pins his note
         clock: +1m
-        do: { record: $chat, action: pin_message, args: { message_id: $my_note } }
+        do: { record: $chat_detail, action: pin_message, args: { message_id: $my_note } }
         assert:
           - 'my_note.pinned_at == date("2026-11-28T12:12:43Z")'
           # a pin doesn't write the row's dates (Odoo updates pinned_at with plain SQL)
@@ -167,14 +167,14 @@ scenarios:
 
       - step: Mitchell unpins it again
         clock: +1m
-        do: { record: $chat, action: unpin_message, args: { message_id: $my_note } }
+        do: { record: $chat_detail, action: unpin_message, args: { message_id: $my_note } }
         assert:
           - my_note.pinned_at == ()
           - 'my_note.write_date == date("2026-11-28T12:11:43Z")'
 
       - step: Mitchell deletes his earlier message
         clock: +1m
-        do: { record: $chat, action: delete_message, args: { message_id: $my_message } }
+        do: { record: $chat_detail, action: delete_message, args: { message_id: $my_message } }
         assert:
           - 'my_message.body == "<span class=\"o-mail-Message-edited\" data-o-datetime=\"2026-11-28 12:14:43\"></span>"'
           # Odoo's delete also clears the subject (else Odoo shows an empty "(edited)" message
@@ -226,25 +226,25 @@ scenarios:
   edit-someone-elses:
     steps:
       - step: Mitchell edits Marc's note
-        do: { record: $chat, action: edit_message, args: { message_id: $marcs_note, body: "Changed" } }
+        do: { record: $chat_detail, action: edit_message, args: { message_id: $marcs_note, body: "Changed" } }
         fails: "You can only edit your own messages"
 
   edit-tracking:
     steps:
       - step: Mitchell edits a tracking line he caused
-        do: { record: $chat, action: edit_message, args: { message_id: $tracking_line, body: "Changed" } }
+        do: { record: $chat_detail, action: edit_message, args: { message_id: $tracking_line, body: "Changed" } }
         fails: "Only messages and notes can be edited"
 
   edit-to-empty:
     steps:
       - step: Mitchell clears his note's text and saves
-        do: { record: $chat, action: edit_message, args: { message_id: $my_note, body: " " } }
+        do: { record: $chat_detail, action: edit_message, args: { message_id: $my_note, body: " " } }
         fails: "Write a message first"
 
   edit-drops-mention:
     steps:
       - step: Mitchell edits his note and removes the mention
-        do: { record: $chat, action: edit_message, args: { message_id: $my_note, body: "Internal: check later", mention_ids: [] } }
+        do: { record: $chat_detail, action: edit_message, args: { message_id: $my_note, body: "Internal: check later", mention_ids: [] } }
         assert:
           - 'table("message_partner").where("mail_message_id", 5202).count() == 0'
           # the notification already sent stays
@@ -262,7 +262,7 @@ scenarios:
   delete-someone-elses:
     steps:
       - step: Mitchell deletes Marc's note
-        do: { record: $chat, action: delete_message, args: { message_id: $marcs_note } }
+        do: { record: $chat_detail, action: delete_message, args: { message_id: $marcs_note } }
         fails: "You can only delete your own messages"
 
   # ---------------------------------------------------------------- followers
@@ -272,7 +272,7 @@ scenarios:
     steps:
       - step: Mitchell adds Marc and notifies him
         do:
-          record: $chat
+          record: $chat_detail
           action: add_followers
           args: { user_ids: [5], notify: true, message: "Please follow this one" }
         assert:
@@ -297,7 +297,7 @@ scenarios:
 
       - step: Mitchell ticks Notes and Task Done for Sam
         clock: +1m
-        do: { record: $chat, action: set_follower_subtypes, args: { follower_id: $sam_f, subtype_ids: [1, 2, 35] } }
+        do: { record: $chat_detail, action: set_follower_subtypes, args: { follower_id: $sam_f, subtype_ids: [1, 2, 35] } }
         assert:
           - 'table("follower_subtype").where("mail_followers_id", 650).count() == 3'
           - 'table("follower_subtype").where("mail_followers_id", 650).where("mail_message_subtype_id", 35).count() == 1'
@@ -309,7 +309,7 @@ scenarios:
 
       - step: Mitchell removes Sam
         clock: +1m
-        do: { record: $chat, action: remove_follower, args: { follower_id: $sam_f } }
+        do: { record: $chat_detail, action: remove_follower, args: { follower_id: $sam_f } }
         assert:
           - sam_f == ()
           - 'table("follower_subtype").where("mail_followers_id", 650).count() == 0'
@@ -328,7 +328,7 @@ scenarios:
 
       - step: Mitchell follows again
         clock: +1m
-        do: { record: $chat, action: follow }
+        do: { record: $chat_detail, action: follow }
         assert:
           - followers.where("partner_id", 3).count() == 1
           # a new row, not the old one back
@@ -339,19 +339,19 @@ scenarios:
   add-portal-user:
     steps:
       - step: Mitchell adds Joel Willis, a portal user
-        do: { record: $chat, action: add_followers, args: { user_ids: [7] } }
+        do: { record: $chat_detail, action: add_followers, args: { user_ids: [7] } }
         fails: "Joel Willis can't follow this to-do"
 
   add-light-user:
     steps:
       - step: Mitchell adds Monica Light, who has no To-do
-        do: { record: $chat, action: add_followers, args: { user_ids: [6] } }
+        do: { record: $chat_detail, action: add_followers, args: { user_ids: [6] } }
         fails: "Monica Light can't follow this to-do"
 
   add-nobody:
     steps:
       - step: Mitchell clicks Add Followers with nobody picked
-        do: { record: $chat, action: add_followers, args: { user_ids: [] } }
+        do: { record: $chat_detail, action: add_followers, args: { user_ids: [] } }
         fails: "Pick someone to add"
 
   # Sam follows already: no second row, and no notice to him (Odoo notifies all picked
@@ -359,7 +359,7 @@ scenarios:
   add-existing-follower:
     steps:
       - step: Mitchell adds Sam, who already follows, with a notice
-        do: { record: $chat, action: add_followers, args: { user_ids: [8], notify: true, message: "Hi" } }
+        do: { record: $chat_detail, action: add_followers, args: { user_ids: [8], notify: true, message: "Hi" } }
         assert:
           - followers.where("partner_id", 9).count() == 1
           - 'messages.where("message_type", "user_notification").count() == 0'
@@ -368,7 +368,7 @@ scenarios:
   no-subtypes-left:
     steps:
       - step: Mitchell unticks every notification for Sam
-        do: { record: $chat, action: set_follower_subtypes, args: { follower_id: $sam_f, subtype_ids: [] } }
+        do: { record: $chat_detail, action: set_follower_subtypes, args: { follower_id: $sam_f, subtype_ids: [] } }
         assert:
           - sam_f == ()
           - followers.where("partner_id", 9).count() == 0
@@ -376,19 +376,19 @@ scenarios:
   unknown-subtype:
     steps:
       - step: Mitchell ticks the hidden Task Created type for Sam
-        do: { record: $chat, action: set_follower_subtypes, args: { follower_id: $sam_f, subtype_ids: [29] } }
+        do: { record: $chat_detail, action: set_follower_subtypes, args: { follower_id: $sam_f, subtype_ids: [29] } }
         fails: "That notification type isn't available"
 
   follower-of-another-todo:
     steps:
       - step: Mitchell changes a follower of Marc's errand through his own to-do
-        do: { record: $chat, action: set_follower_subtypes, args: { follower_id: 640, subtype_ids: [1, 2] } }
+        do: { record: $chat_detail, action: set_follower_subtypes, args: { follower_id: 640, subtype_ids: [1, 2] } }
         fails: "That follower isn't on this to-do"
 
   already-following:
     steps:
       - step: Mitchell clicks Follow although he follows
-        do: { record: $chat, action: follow }
+        do: { record: $chat_detail, action: follow }
         assert:
           - followers.where("partner_id", 3).count() == 1
           - followers.where("partner_id", 3).first().id == 632

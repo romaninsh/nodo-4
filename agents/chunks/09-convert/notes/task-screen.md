@@ -69,6 +69,14 @@ readable (they are an assignee).
   allowed when the `task` table shows me the task (read access), as Odoo lets any reader post
   and follow. What they write is the same rows (subtypes, followers, inbox notifications), so
   no new rule.
+- **Built (follow-up, 2026-11-29)**, from Odoo's mail code: every chatter action runs on
+  `todo_detail` and asks `lib/task_access.rhai:chatter_may(t, person, assignee, follower,
+  need)`. `need = "read"`: Follow / Unfollow myself, my own notification preferences, edit or
+  delete my own comment (`_can_edit_message`: the author), Pin / Unpin any message
+  (`set_message_pin` has no write check). `need = "write"`: Add Followers, remove or change
+  someone else (`message_subscribe` / `message_unsubscribe` of others check write). A to-do
+  keeps "assignees only" for all of these. The web chatter takes `task={{ canWrite }}` and
+  `lib/chatter.ts:chatterPerms` decides what it offers. Files and activities on tasks: Project area.
 - Access tests: `tests/access/task.yaml`: Mitchell (manager) reads every project task; Marc
   reads 224 (assignee), 225 (AGR is `portal` visibility) and 226 (assignee), but not a
   Research & Development task he neither follows nor is assigned to (R&D is team-members-only,

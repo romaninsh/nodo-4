@@ -87,6 +87,16 @@ invariants:
       - { type: action, name: mark_read, when: 'session.uid != ()' }
       - { type: action, name: mark_unread, when: 'session.uid != ()' }
       - { type: action, name: unfollow, when: 'session.uid != ()' }
+      # Chunk 09: the rest of the chatter moved here so it also runs on project tasks; each
+      # body asks lib/task_access.rhai:chatter_may (a to-do: its assignees only, as before).
+      - { type: action, name: follow, when: 'session.uid != ()' }
+      - { type: action, name: add_followers, when: 'session.uid != ()' }
+      - { type: action, name: remove_follower, when: 'session.uid != ()' }
+      - { type: action, name: set_follower_subtypes, when: 'session.uid != ()' }
+      - { type: action, name: edit_message, when: 'session.uid != ()' }
+      - { type: action, name: delete_message, when: 'session.uid != ()' }
+      - { type: action, name: pin_message, when: 'session.uid != ()' }
+      - { type: action, name: unpin_message, when: 'session.uid != ()' }
 hook:
   # Same guard as `todo`: this key never touches project tasks.
   validate: |

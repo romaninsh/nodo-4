@@ -227,6 +227,11 @@ Records added or changed in the Odoo demo while studying features (and by our pr
   order the screws @Marc Demo" posted through Odoo's UI as Mitchell; Odoo's send failed
   (notifications 330 Marc, 331 Monica, `exception`, mail_mail 296-297); then nodo-4's Send again
   sent both to Mailpit (330, 331 now `sent`, mail_mail removed)
+- chunk 09 task chatter follow-up (2026-11-29), as Marc on task 227 (he follows, isn't assigned):
+  follower 697 removed by nodo-4's Unfollow; 702 written by nodo-4's Follow, removed by Odoo's
+  Unfollow; 703 written by Odoo's Follow (stays); message 5321 "Impl9b: note by Marc, a follower
+  (edited)" posted, edited, pinned and unpinned from nodo-4. Odoo's Discuss welcome 5322 on
+  channel 14 appeared when Marc signed in to Odoo
 - chunk 09 implementer, conversion (2026-11-29 06:01-06:05), by nodo-4 as Mitchell (to-dos
   created with create_todo, then converted in nodo-4's web dialog in an isolated tab; now project
   tasks, kept as nodo-4's reference conversions beside the analyst's 224-226):

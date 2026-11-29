@@ -263,9 +263,10 @@ const TaskCore = observer(({ uid }: { uid: number }) => {
           <h2 className="mx-4 mt-4 border-b text-sm font-semibold">Description</h2>
           <DescriptionEditor key={`${id}-${editorKey}`} value={values.description} onChange={(html) => change({ description: html })} phone={phone} readOnly={!canEdit} />
           <div className="mt-4 border-t-2">
-            {/* Ours (chunk 03): messages, notes, reactions, read marks, Unfollow, Send again.
-                Follow, editing messages and followers on project tasks come next. */}
-            <Chatter todoId={id} uid={uid} draft={draft} onDraft={setDraft} phone={phone} follower />
+            {/* Ours (chunk 03) on the task, for anyone Odoo lets read it: messages, notes,
+                reactions, read marks, Follow / Unfollow, my preferences, editing and pinning;
+                other followers for Project users. Activities and files come with Project. */}
+            <Chatter todoId={id} uid={uid} draft={draft} onDraft={setDraft} phone={phone} task={{ canWrite: canEdit }} />
           </div>
         </div>
       </div>

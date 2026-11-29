@@ -6,7 +6,8 @@
 # atomic: the body and the file removals land together.
 kind: script
 label: Delete message
-table: todo
+# Chunk 09: on `todo_detail`, the record to-dos and project tasks share.
+table: todo_detail
 atomic: true
 params:
   message_id: { type: int }
@@ -15,10 +16,14 @@ body: |
   let me = session.uid;
   if me == () { fail("Sign in first"); }
   let tid = parse_int(`${row.id}`);
-  if table("todo_user").where("task_id", tid).where("user_id", me).count() == 0 { fail("You are not on this to-do"); }
-  let t = table("todo").get(tid);
-  if t == () { fail("You are not on this to-do"); }
-  if t.project_id != () || t.parent_id != () { fail("Only to-dos can be changed here, not project tasks"); }
+  // A to-do: its assignees only (chunk 03). Chunk 09: a project task as Odoo's mail lets its
+  // readers (lib/task_access.rhai:chatter_may); the row rules are lifted, so asked here.
+  import "task_access" as acc;
+  let me_p = table("person").get(me);
+  let t = table("todo_detail").get(tid);
+  let on_it = table("todo_user").where("task_id", tid).where("user_id", me).count() > 0;
+  let following = me_p != () && table("follower").where("res_model", "project.task").where("res_id", tid).where("partner_id", me_p.partner_id).count() > 0;
+  if !acc::chatter_may(t, me_p, on_it, following, "read") { fail(acc::chatter_refusal(t, me_p, on_it, following)); }
   let author = table("person").get(me);
 
   let msg = table("message").get(args.message_id);
@@ -39,7 +44,10 @@ body: |
     for l in table("message_attachment").where("attachment_id", aid).list() { table("message_attachment").delete(l.id); }
     let a = table("attachment").get(aid);
     if a != () {
-      if t.displayed_image_id != () && parse_int(`${t.displayed_image_id}`) == parse_int(`${aid}`) {
+      // A to-do's cover goes with its file (chunk 03). On a project task the database's own
+      // ON DELETE SET NULL clears it, as when Odoo removes the file.
+      let cover = if t.project_id == () { table("todo").get(tid) } else { () };
+      if cover != () && cover.displayed_image_id != () && parse_int(`${cover.displayed_image_id}`) == parse_int(`${aid}`) {
         table("todo").patch(tid, #{ displayed_image_id: () });
       }
       table("attachment").delete(aid);

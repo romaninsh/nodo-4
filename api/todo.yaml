@@ -9,8 +9,7 @@ entities:
       filter: [state, active, name, tag_names, date_deadline, date_last_stage_update, priority]
       default_sort: board_rank
       row_actions: [toggle_done, move_card, set_priority, rename, set_deadline, archive, unarchive, duplicate, delete_todo, save_todo, description_version, convert_to_task,
-        edit_message, delete_message, pin_message, unpin_message,
-        follow, add_followers, remove_follower, set_follower_subtypes, delete_attachment,
+        delete_attachment,
         schedule_activity, edit_activity, cancel_activity, restore_activity, mark_activity_done]
     api: { sortable: [board_rank, state, priority, date_deadline, sequence, name] }
   # The form's own read: one to-do's description and its versions, by id only (the board's
@@ -27,7 +26,11 @@ entities:
       # Chunk 09: send_again, on my own message whose email failed (the author, as Odoo's Retry).
       # Chunk 09: the same record serves a project task's chatter for anyone Odoo's task rules let
       # read it (the task screen), and a converted to-do's old link (project_id).
-      row_actions: [post_message, react, toggle_bookmark, mark_read, mark_unread, unfollow, send_again]
+      # Chunk 09 (follow-up): Follow, followers and preferences, editing, deleting and pinning
+      # messages run here too, so they work on project tasks (each body checks Odoo's rules).
+      row_actions: [post_message, react, toggle_bookmark, mark_read, mark_unread, unfollow, send_again,
+        follow, add_followers, remove_follower, set_follower_subtypes,
+        edit_message, delete_message, pin_message, unpin_message]
     api: { list: false }
   # Chunk 09: the projects "Convert to Task" offers (Odoo's list and order, per person).
   - name: projects
