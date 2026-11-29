@@ -223,6 +223,10 @@ Records added or changed in the Odoo demo while studying features (and by our pr
   removed). Odoo now shows green envelopes on those three. Audit rows in data/sessions.db
   `action_log`. Mailpit (container `nodo-mailpit`) holds the caught emails in memory only.
   Secrets SECRET_MAILER_URL / SECRET_MAILER_TOKEN set in `.env` (local) by the user's secure card
+- PR pictures for the email service (2026-11-29 05:29-05:31): on to-do 195, message 5306 "Please
+  order the screws @Marc Demo" posted through Odoo's UI as Mitchell; Odoo's send failed
+  (notifications 330 Marc, 331 Monica, `exception`, mail_mail 296-297); then nodo-4's Send again
+  sent both to Mailpit (330, 331 now `sent`, mail_mail removed)
 
 ## Decisions
 - **Scope: all of Odoo (the user, 2026-11-29, on chunk 09 Q-V1).** nodo-4 is no longer only the
