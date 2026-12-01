@@ -247,6 +247,12 @@ Records added or changed in the Odoo demo while studying features (and by our pr
   No mail_mail rows. Mailpit holds the two Reception emails (memory only). Opened in Odoo
   (isolated context, admin): 227 shows as 224 does
 
+- chunk 10 analyst (2026-11-29 15:09-15:12), through Odoo's UI as Mitchell in an isolated tab:
+  project.task 230 "Analyst10: card colour" (quick add in Inbox; Task Created message 5323 and
+  user_rel 234 in Inbox (5), follower 704); colour Teal (7) → No color (0) → No color again → Raspberry (9);
+  only `color`, write_uid, write_date changed, no messages. Kept (Raspberry) for Q-L1..L3.
+  Viewport went 390×844 and back to 1294×901 in that tab only
+
 ## Decisions
 - **Scope: all of Odoo (the user, 2026-11-29, on chunk 09 Q-V1).** nodo-4 is no longer only the
   To-do app: the goal is to migrate all of Odoo into Vantage, one app at a time. The rule

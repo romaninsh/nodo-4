@@ -1,0 +1,108 @@
+# Chunk 10: card colour. What Odoo writes when a colour is picked from a card's menu, and that
+# the to-do actions which already exist carry the colour the way Odoo does.
+# Spec: agents/chunks/10-colour/notes/colour-picker.md, notes/colour-elsewhere.md.
+# Seen in Odoo 20 on 2026-11-29 on to-do 230 "Analyst10: card colour": quick add leaves
+# `color` NULL; Teal writes 7, "No color" writes 0, Raspberry 9; each pick writes only
+# color, write_uid and write_date; no message, no tracking, no follower, no notification.
+#
+# The root `set-colour` names the action `set_color`, which chunk 10's implementer builds
+# (notes/colour-picker.md, "Our design"). Until then it is skipped so CI stays strict-green;
+# the implementer removes its `skip:` line, and the what-ifs below it then run too.
+fixtures: board
+vars:
+  bins:     { record: todo, id: 73 }
+  plumber:  { record: todo, id: 137 }
+  messages: { vista: message, where: { model: "project.task" } }
+
+scenarios:
+
+  # ---------------------------------------------------------------- built in earlier chunks
+  # Odoo's `color` is a plain Integer (copy=True, no tracking): a duplicate keeps it, and the
+  # other to-do actions leave it alone.
+  colour-carried:
+    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-11-29T15:10:00Z
+    steps:
+      - step: Empty Trash Bins is Teal
+        before: 'set(bins, #{ color: 7 })'
+        assert:
+          - bins.color == 7
+      - step: Mitchell duplicates it and the copy is Teal too
+        do: { record: $bins, action: duplicate }
+        assert:
+          - 'table("todo").get(result.id).color == 7'
+          - bins.color == 7
+      - step: Renaming it keeps its colour
+        do: { record: $bins, action: rename, args: { name: "Empty all trash bins" } }
+        assert:
+          - bins.name == "Empty all trash bins"
+          - bins.color == 7
+      - step: Starring it keeps its colour
+        do: { record: $bins, action: set_priority, args: { priority: "1" } }
+        assert:
+          - bins.color == 7
+      - step: Ticking it done keeps its colour
+        do: { record: $bins, action: toggle_done }
+        assert:
+          - bins.state == "1_done"
+          - bins.color == 7
+
+  # ---------------------------------------------------------------- the card menu's colours
+  set-colour:
+    skip: "set_color is built by chunk 10's implementer; remove this line when it exists"
+    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-11-29T15:10:22Z
+    steps:
+      - step: Call the plumber has no colour yet (Odoo leaves it NULL on create)
+        assert:
+          - plumber.color == ()
+      - step: Mitchell picks Teal from the card's menu
+        do: { record: $plumber, action: set_color, args: { color: 7 } }
+        assert:
+          - result.color == 7
+          - plumber.color == 7
+          - plumber.write_uid == 2
+          - '`${plumber.write_date}`.contains("2026-11-29")'
+          # a colour is not tracked: no chatter line at all
+          - 'messages.where("res_id", 137).count() == 0'
+        what_if: [colour-out-of-range, colour-not-mine, colour-project-task]
+      - step: Mitchell picks No color, which Odoo stores as 0, not NULL
+        clock: +1m
+        do: { record: $plumber, action: set_color, args: { color: 0 } }
+        assert:
+          - result.color == 0
+          - plumber.color == 0
+          - 'messages.where("res_id", 137).count() == 0'
+      - step: Picking the colour it already has writes nothing
+        clock: +1m
+        before: 'set(plumber, #{ write_date: "2026-11-29T15:00:00Z" })'
+        do: { record: $plumber, action: set_color, args: { color: 0 } }
+        assert:
+          - result.color == 0
+          - '`${plumber.write_date}`.contains("15:00:00")'
+      - step: Mitchell picks Raspberry
+        clock: +1m
+        do: { record: $plumber, action: set_color, args: { color: 9 } }
+        assert:
+          - plumber.color == 9
+          - 'messages.where("res_id", 137).count() == 0'
+
+  colour-out-of-range:
+    steps:
+      - step: A client sends colour 12
+        do: { record: $plumber, action: set_color, args: { color: 12 } }
+        fails: "Colour is 0 to 11"
+
+  colour-not-mine:
+    steps:
+      - step: Marc tries to colour Mitchell's own to-do
+        as: { app: todo, uid: 5, name: "Marc Demo" }
+        do: { record: $plumber, action: set_color, args: { color: 3 } }
+        fails: "You are not on this to-do"
+
+  colour-project-task:
+    steps:
+      - step: The to-do became a project task before the click landed
+        before: 'set(plumber, #{ project_id: 1 })'
+        do: { record: $plumber, action: set_color, args: { color: 3 } }
+        fails: "Only to-dos can be changed here, not project tasks"
