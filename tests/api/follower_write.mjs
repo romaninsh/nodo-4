@@ -57,6 +57,7 @@ const checks = [
   // the board's and the form's actions, by id on `todos` (the follower can't see the row)
   ["todos.toggle_done", {}, todoId],
   ["todos.set_priority", { priority: "3" }, todoId],
+  ["todos.set_color", { color: 3 }, todoId],
   ["todos.rename", { name: "Follower probe" }, todoId],
   ["todos.set_deadline", { date_deadline: "2026-12-24T09:00:00Z" }, todoId],
   ["todos.archive", {}, todoId],

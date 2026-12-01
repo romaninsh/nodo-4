@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Plus, Star } from "lucide-react";
 import { addDays, isWeekend, sameDay, shortDay, startOfWeek, timeText, ymd, type CalEvent } from "@/lib/calendar";
 import { tagClass } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { CardColorDot } from "@/components/ColorGrid";
 
 const HEAD = ["S", "M", "T", "W", "T", "F", "S"];
 
@@ -122,7 +123,10 @@ export function PhoneDayList({
                   <button type="button" className="flex min-w-0 flex-1 items-center gap-3 py-2 text-left" onClick={(e) => onOpen(r, e.currentTarget)}>
                     <span className={cn("w-16 shrink-0 text-xs", late ? "font-semibold text-red-600" : "text-muted-foreground")}>{timeText(r.start)}</span>
                     <span className="min-w-0 flex-1">
-                      <span className={cn("block truncate font-medium", r.closed && "line-through opacity-60")}>{r.title}</span>
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        <CardColorDot hex={r.cardColor} />
+                        <span className={cn("block truncate font-medium", r.closed && "line-through opacity-60")}>{r.title}</span>
+                      </span>
                       <span className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
                         {r.column}
                         {r.tags.map((t) => (

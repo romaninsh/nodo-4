@@ -34,6 +34,7 @@
 - **Wanted**: `db.run.multi_edit.start({ ids: [68, 77], … })` type-checked.
 - **Happened**: `/v1/schema` lists `ids` as `"type": "array"`, but `vantage.gen.ts` types it `string`; passing an array is a type error, though the server takes it.
 - **Workaround**: a cast (`as unknown as string`) in `web/todo/src/pages/TodoList.tsx`.
+- **Fixed** (2026-12-01, client 0.7.4 in web-dev 1.16): the regenerated binding types array params `unknown[]` and json columns `unknown`; the casts are gone.
 
 ## A record opened by id doesn't follow live changes
 

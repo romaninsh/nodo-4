@@ -111,6 +111,8 @@ invariants:
       # on the scenario tests' in-memory store); the API only offers them on visible rows.
       - { type: action, name: toggle_done, when: 'session.uid != ()' }
       - { type: action, name: set_priority, when: 'session.uid != ()' }
+      # Chunk 10: the card colour (checks "I am an assignee" in its body).
+      - { type: action, name: set_color, when: 'session.uid != ()' }
       - { type: action, name: move_card, when: 'session.uid != ()' }
       - { type: action, name: archive, when: 'session.uid != ()' }
       - { type: action, name: unarchive, when: 'session.uid != ()' }

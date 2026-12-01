@@ -5,10 +5,10 @@ entities:
     observe: todo
     deny: { actions: [insert, update, delete] }
     params:
-      columns: [name, priority, state, active, sequence, date_deadline, date_last_stage_update, tag_ids, tag_names, assignee_ids, board_rank]
+      columns: [name, priority, state, active, sequence, color, date_deadline, date_last_stage_update, tag_ids, tag_names, assignee_ids, board_rank]
       filter: [state, active, name, tag_names, date_deadline, date_last_stage_update, priority]
       default_sort: board_rank
-      row_actions: [toggle_done, move_card, set_priority, rename, set_deadline, archive, unarchive, duplicate, delete_todo, save_todo, description_version, convert_to_task,
+      row_actions: [toggle_done, move_card, set_priority, set_color, rename, set_deadline, archive, unarchive, duplicate, delete_todo, save_todo, description_version, convert_to_task,
         delete_attachment,
         schedule_activity, edit_activity, cancel_activity, restore_activity, mark_activity_done]
     api: { sortable: [board_rank, state, priority, date_deadline, sequence, name] }

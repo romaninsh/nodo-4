@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import type { Person } from "@/lib/keywords";
 import { DEFAULT } from "@/lib/filters";
 import { useBoardData, type Column } from "@/lib/useBoardData";
-import { TodoCard, type Lookups } from "@/components/TodoCard";
+import { TodoCard, openCardColours, type Lookups } from "@/components/TodoCard";
 import { QuickAdd } from "@/components/QuickAdd";
 import { useToast } from "@/components/Toast";
 import { useMedia } from "@/lib/useMedia";
@@ -123,6 +123,10 @@ export const Board = observer(({ uid, filters, searchRef, onError, onHelp, newSi
       document.querySelector<HTMLButtonElement>(`[data-card-id="${todo.id}"] button[aria-label^="Mark as"]`)?.click();
     } else if (["0", "1", "2", "3"].includes(k) && todo) {
       void run(todo.set_priority({ priority: k, exact: true }));
+    } else if ((k === "c" || k === "C") && todo) {
+      // Chunk 10: the card's menu opens with the focus on its current colour.
+      e.preventDefault();
+      openCardColours(todo.id);
     }
   };
   useEffect(() => {

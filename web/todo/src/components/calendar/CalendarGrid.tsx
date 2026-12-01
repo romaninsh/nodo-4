@@ -5,6 +5,7 @@ import timeGridPlugin from "@fullcalendar/timegrid";
 import interactionPlugin from "@fullcalendar/interaction";
 import type { EventDropArg, EventInput } from "@fullcalendar/core";
 import { addDays, isWeekend, isoWeek, timeText, ymd, type CalEvent } from "@/lib/calendar";
+import { CardColorDot } from "@/components/ColorGrid";
 
 const VIEW = { day: "timeGridDay", week: "timeGridWeek", month: "dayGridMonth" } as const;
 
@@ -51,7 +52,7 @@ export function CalendarGrid({
     borderColor: e.strong,
     textColor: "#1f1f1f",
     classNames: [e.past ? "cal-past" : "", e.closed ? "cal-closed" : "", e.id === freshId ? "cal-fresh" : ""].filter(Boolean),
-    extendedProps: { strong: e.strong },
+    extendedProps: { strong: e.strong, cardColor: e.cardColor },
   }));
 
   return (
@@ -86,8 +87,9 @@ export function CalendarGrid({
         dayHeaderFormat={scale === "month" ? { weekday: "short" } : { weekday: "short", day: "numeric" }}
         events={input}
         eventContent={(arg) => (
-          <span className="block truncate px-1 text-xs" title={`${timeText(arg.event.start!)} · ${arg.event.title}`}>
-            {arg.event.title}
+          <span className="flex min-w-0 items-center gap-1 px-1 text-xs" title={`${timeText(arg.event.start!)} · ${arg.event.title}`}>
+            <CardColorDot hex={arg.event.extendedProps.cardColor as string | undefined} />
+            <span className="truncate">{arg.event.title}</span>
           </span>
         )}
         eventClick={(arg) => {
