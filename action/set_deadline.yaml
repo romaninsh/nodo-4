@@ -9,12 +9,13 @@ atomic: true
 params:
   date_deadline: { type: string, required: false }
 body: |
+  import "task_access" as acc;
   import "board" as b;
   import "odoo_mail" as m;
   let me = session.uid;
   let tid = parse_int(`${row.id}`);
   // The row rules are lifted in this action: only an assignee may change it.
-  if table("todo_user").where("task_id", tid).where("user_id", me).count() == 0 { fail("You are not on this to-do"); }
+  acc::require_on_todo(table("todo_user"), tid, me);
   let author = table("person").get(me);
   let tz = author["partner.tz"];
   // Odoo's words for a deadline in the author's time zone; "None" when empty.

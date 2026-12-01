@@ -325,7 +325,7 @@ scenarios:
           - cable.sequence == 12
           - plumber.sequence == 13
           - 'messages.where("res_id", 137).count() == 1'
-        what_if: [other-users-column]
+        what_if: [other-users-column, move-not-mine]
 
       - step: Mitchell drags it up, just below Fix the gate
         do: { record: $plumber, action: move_card, args: { stage_id: 7, after_id: 77 } }
@@ -390,6 +390,13 @@ scenarios:
       - step: Mitchell tries to move his card into Marc's This Week column
         do: { record: $plumber, action: move_card, args: { stage_id: 14 } }
         fails: "That column is not one of yours"
+
+  move-not-mine:
+    steps:
+      - step: Marc drags Mitchell's card into his own This Week column
+        as: { app: todo, uid: 5, name: "Marc Demo" }
+        do: { record: $plumber, action: move_card, args: { stage_id: 14 } }
+        fails: "You are not on this to-do"
 
   bad-priority:
     steps:

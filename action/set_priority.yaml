@@ -14,13 +14,14 @@ params:
   after_id: { type: int, required: false }
   include_closed: { type: bool, required: false }
 body: |
+  import "task_access" as acc;
   import "odoo_mail" as m;
   import "board" as b;
   if !["0", "1", "2", "3"].contains(args.priority) { fail("Priority is 0 to 3"); }
   let me = session.uid;
   let tid = parse_int(`${row.id}`);
   // The row rules are lifted in this action: only an assignee may change it.
-  if table("todo_user").where("task_id", tid).where("user_id", me).count() == 0 { fail("You are not on this to-do"); }
+  acc::require_on_todo(table("todo_user"), tid, me);
   let old = if row.priority == () { "0" } else { row.priority };
   let next = if args.exact == true { args.priority } else if old == args.priority { "0" } else { args.priority };
 

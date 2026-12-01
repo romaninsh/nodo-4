@@ -19,14 +19,11 @@ body: |
   if mp == () { fail("You are not on this to-do"); }
   // Chunk 09: an assignee or follower of the to-do, or anyone Odoo's task rules let read the
   // project task (lib/task_access.rhai).
-  let acc_person = table("person").get(me);
-  let t = table("todo_detail").get(tid);
-  let acc_assignee = table("todo_user").where("task_id", tid).where("user_id", me).count() > 0;
-  let acc_follower = acc_person != () && table("follower").where("res_model", "project.task").where("res_id", tid).where("partner_id", acc_person.partner_id).count() > 0;
-  if acc::chatter_level(t, acc_person, acc_assignee, acc_follower) == () { fail(acc::not_on_it(t)); }
+  let ctx = acc::chatter_context(table("todo_detail"), table("todo_user"), table("follower"), table("person"), "project.task", tid, me);
+  acc::require_chatter(ctx, "see");
+  let t = ctx.t;
   if args.message_id == () { fail("Which message?"); }
-  let msg = table("message").get(args.message_id);
-  if msg == () || msg.model != "project.task" || parse_int(`${msg.res_id}`) != tid { fail("That message isn't on this to-do"); }
+  let msg = acc::message_on(table("message"), args.message_id, "project.task", tid);
   if msg.author_id == () || parse_int(`${msg.author_id}`) != mp.partner_id { fail("Only its author can send this email again"); }
   let failed = table("notification").where("mail_message_id", parse_int(`${msg.id}`)).where("notification_type", "email").where("notification_status", "exception").count();
   if failed == 0 { fail("This message has no failed email"); }

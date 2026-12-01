@@ -1,7 +1,8 @@
 // Who may open and change a record's chatter, and a project task, as Odoo's rules decide
 // (chunk 09). The row rules on `task` and `todo_detail` say the same in SQL; the actions lift
-// them (scenario tests can't run SQL) and ask here instead. Helpers read no tables: the action
-// passes the rows. Spec: agents/chunks/09-convert/notes/task-screen.md, "Who may open it".
+// them (scenario tests can't run SQL) and ask here instead. The level functions read no
+// tables: the action passes the rows. The guards at the end take table handles and refuse
+// with the actions' texts. Spec: agents/chunks/09-convert/notes/task-screen.md, "Who may open it".
 
 fn has_id(list, id) {
     if list == () { return false; }
@@ -70,4 +71,76 @@ fn chatter_refusal(t, person, assignee, follower) {
 // The refusal for a chatter action on a record I can't read.
 fn not_on_it(t) {
     if t != () && t.project_id != () { "You can't open this task" } else { "You are not on this to-do" }
+}
+
+// ---- Guards the actions call (architecture review #3). They take table handles, as a lib/
+// helper has no table() of its own, and refuse with the actions' own texts.
+
+// Am I an assignee of record `res_id`? `assignees` is a link table handle with `task_id` and
+// `user_id` (todo_user, task_user).
+fn is_assignee(assignees, res_id, uid) {
+    assignees.where("task_id", res_id).where("user_id", uid).count() > 0
+}
+
+// The row rules are lifted in the board actions: only an assignee may change a to-do.
+fn require_on_todo(assignees, tid, uid) {
+    if !is_assignee(assignees, tid, uid) { fail("You are not on this to-do"); }
+}
+
+// As require_on_todo, returning my assignee row (its personal column, `stage_id`).
+fn require_assignment(assignees, tid, uid) {
+    let mine = assignees.where("task_id", tid).where("user_id", uid).first();
+    if mine == () { fail("You are not on this to-do"); }
+    mine
+}
+
+// The to-do `tid` (a `todo` handle), refused when it is gone or is a project task or
+// sub-task. Returns its row.
+fn todo_only(todos, tid) {
+    let t = todos.get(tid);
+    if t == () { fail("You are not on this to-do"); }
+    if t.project_id != () || t.parent_id != () { fail("Only to-dos can be changed here, not project tasks"); }
+    t
+}
+
+// require_on_todo, then todo_only: the activity and file actions.
+fn require_todo(assignees, todos, tid, uid) {
+    require_on_todo(assignees, tid, uid);
+    todo_only(todos, tid)
+}
+
+// Who I am on a record's chatter: `#{ t, person, assignee, follower }`. `records` is the
+// record table (todo_detail for project.task), `followers` the follower table, `people` the
+// person table, `model` the Odoo model of `res_id`.
+fn chatter_context(records, assignees, followers, people, model, res_id, uid) {
+    let person = people.get(uid);
+    let t = records.get(res_id);
+    let assignee = is_assignee(assignees, res_id, uid);
+    let follower = person != () && followers.where("res_model", model).where("res_id", res_id).where("partner_id", person.partner_id).count() > 0;
+    #{ t: t, person: person, assignee: assignee, follower: follower }
+}
+
+// Refuse a chatter action the context doesn't allow. `need` is "see" (read the chatter, post,
+// react: chatter_level) or "read" / "write" (chatter_may). Returns the context.
+fn require_chatter(ctx, need) {
+    if need == "see" {
+        if chatter_level(ctx.t, ctx.person, ctx.assignee, ctx.follower) == () { fail(not_on_it(ctx.t)); }
+    } else if !chatter_may(ctx.t, ctx.person, ctx.assignee, ctx.follower, need) {
+        fail(chatter_refusal(ctx.t, ctx.person, ctx.assignee, ctx.follower));
+    }
+    ctx
+}
+
+// The message `mid` (a `messages` handle), refused unless it is on record (model, res_id).
+fn message_on(messages, mid, model, res_id) {
+    let msg = messages.get(mid);
+    if msg == () || msg.model != model || parse_int(`${msg.res_id}`) != parse_int(`${res_id}`) { fail("That message isn't on this to-do"); }
+    msg
+}
+
+// The follower `fid` (a `followers` handle), refused unless it is on record (model, res_id).
+fn follower_on(followers, fid, model, res_id) {
+    let f = followers.get(fid);
+    if f == () || f.res_model != model || parse_int(`${f.res_id}`) != parse_int(`${res_id}`) { fail("That follower isn't on this to-do"); }
+    f
 }

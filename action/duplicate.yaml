@@ -10,14 +10,13 @@ label: Duplicate
 table: todo
 atomic: true
 body: |
+  import "task_access" as acc;
   import "odoo_mail" as m;
   let me = session.uid;
   let tid = parse_int(`${row.id}`);
   // The row rules are lifted in this action: only an assignee may copy it.
   let rels = table("todo_user").where("task_id", tid).list();
-  let mine = false;
-  for r in rels { if r.user_id == me { mine = true; } }
-  if !mine { fail("You are not on this to-do"); }
+  acc::require_on_todo(table("todo_user"), tid, me);
   let author = table("person").get(me);
   let at = now();
   let t = table("todo").get(tid);

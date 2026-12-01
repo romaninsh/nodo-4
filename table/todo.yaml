@@ -149,6 +149,8 @@ hook:
        || record.project_id != () || record.parent_id != () {
       throw "Only to-dos can be changed here, not project tasks";
     }
+    // Odoo's 12 card colours, 0 ("No color") to 11; NULL on a to-do never coloured.
+    if record.color != () && (record.color < 0 || record.color > 11) { throw "Colour is 0 to 11"; }
   before_delete: |
     if row.project_id != () || row.parent_id != () { throw "Only to-dos can be changed here, not project tasks"; }
   normalise: |
