@@ -258,6 +258,16 @@ Records added or changed in the Odoo demo while studying features (and by our pr
   (tracking message 5327)
 
 ## Decisions
+- **Architecture review (the user, 2026-12-02):** an architect (vantage-rebuild 7b) reviews every
+  part before its PR, and the whole app once before each new area. Before Project: the whole
+  To-do app (agents/architecture-review.md); its fixes go in their own PR(s) (branch
+  `arch-01-shared`), so Project builds on shared pieces rather than copies. Known: the Odoo colour
+  palette in three places, ColorGrid vs TagColorPopover, the 0-11 range checked by hand three
+  times, the assignee check copied into ~20 actions.
+  Answers to the review's questions (2026-12-02): group membership is read once at sign-in into
+  the session (a change applies at the next sign-in); one staff app named **nodo** (`api/nodo.yaml`,
+  `web/nodo/`) with To-do, Project and CRM as sections, renamed in a rename-only PR; **"No colour"**
+  (British spelling) everywhere on screen. PRs A-E as in architecture-review.md, plus the rename.
 - **Scope: all of Odoo (the user, 2026-11-29, on chunk 09 Q-V1).** nodo-4 is no longer only the
   To-do app: the goal is to migrate all of Odoo into Vantage, one app at a time. The rule
   "nodo-4 never writes project tasks" is retired, not given an exception. nodo-4 may read and

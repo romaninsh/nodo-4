@@ -1,7 +1,8 @@
 // The calendar view (chunk 08): scales and ranges, the address, colours by column, moves and
 // quick-create times. Pure functions, unit-tested in calendar.test.ts.
 // Spec: agents/chunks/08-calendar/notes/calendar-view.md, move.md, quick-create.md, phone.md.
-import { cardColorHex } from "./cardColors";
+import { ODOO_COLORS, colorHex } from "./palette";
+import { CLOSED_STATES } from "./task";
 
 export type Scale = "day" | "week" | "month" | "year" | "list"; // list: the phone's day list
 export const SCALES: Scale[] = ["day", "week", "month", "year", "list"];
@@ -117,9 +118,9 @@ export const isWeekend = (d: Date) => d.getDay() === 0 || d.getDay() === 6;
 
 // Odoo's calendar palette (strong, light) by colour number 0..55 (calendar-view.md).
 const PALETTE: [string, string][] = [
-  ["#a2a2a2", "#d5d5d5"], ["#ee2d2d", "#f7a1a1"], ["#dc8534", "#efc8a4"], ["#e8bb1d", "#f5e099"], ["#5794dd", "#b3cff0"],
-  ["#9f628f", "#d4b8cd"], ["#db8865", "#efc9ba"], ["#41a9a2", "#aad8d5"], ["#304be0", "#a2aef1"], ["#ee2f8a", "#f7a1ca"],
-  ["#61c36e", "#b8e4be"], ["#9872e6", "#d1c0f4"], ["#aa4b6b", "#d9aebc"], ["#30C381", "#a2e4c6"], ["#97743a", "#d0c0a6"],
+  // 0-11: Odoo's colour list (0 is a grey in the calendar).
+  ...ODOO_COLORS.map((c): [string, string] => [c.hex ?? "#a2a2a2", c.light]),
+  ["#aa4b6b", "#d9aebc"], ["#30C381", "#a2e4c6"], ["#97743a", "#d0c0a6"],
   ["#F7CD1F", "#fbe99a"], ["#4285F4", "#aac8fa"], ["#8E24AA", "#cc9cd9"], ["#D6145F", "#ed95b7"], ["#173e43", "#97a8aa"],
   ["#348F50", "#a4cdb0"], ["#AA3A38", "#d9a6a5"], ["#795548", "#c3b3ad"], ["#5e0231", "#b78da2"], ["#6be585", "#bcf3c8"],
   ["#999966", "#d1d1ba"], ["#e9d362", "#f5ebb8"], ["#b56969", "#debcbc"], ["#bdc3c7", "#e1e4e6"], ["#649173", "#b9cec0"],
@@ -155,11 +156,10 @@ export type CalEvent = {
   light: string;
   past: boolean;
   closed: boolean;
-  cardColor?: string; // chunk 10 (Q-L3): the dot before the title; none for "No color"
+  cardColor?: string; // chunk 10 (Q-L3): the dot before the title; none for "No colour"
 };
 
 const HOUR = 3_600_000;
-const CLOSED = ["1_done", "1_canceled"];
 
 // One one-hour event per to-do with a deadline; past when its hour is over.
 export function eventsFrom(todos: readonly CalTodo[], stageOf: Map<string, string>, now = new Date()): CalEvent[] {
@@ -170,7 +170,7 @@ export function eventsFrom(todos: readonly CalTodo[], stageOf: Map<string, strin
     if (Number.isNaN(start.getTime())) continue;
     const end = new Date(start.getTime() + HOUR);
     const stageId = stageOf.get(t.id);
-    out.push({ id: t.id, title: t.name ?? "", start, end, stageId, ...stageColor(stageId), past: end.getTime() <= now.getTime(), closed: CLOSED.includes(t.state ?? ""), cardColor: cardColorHex(t.color) });
+    out.push({ id: t.id, title: t.name ?? "", start, end, stageId, ...stageColor(stageId), past: end.getTime() <= now.getTime(), closed: CLOSED_STATES.includes(t.state ?? ""), cardColor: colorHex(t.color) });
   }
   return out.sort((a, b) => a.start.getTime() - b.start.getTime() || a.title.localeCompare(b.title));
 }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { plainError } from "@/lib/errors";
 import { observer } from "@vantage-ui/client/react";
-import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Columns3, EllipsisVertical, Star, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Columns3, EllipsisVertical, X } from "lucide-react";
 import { ColorGrid } from "@/components/ColorGrid";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,11 +14,14 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { stageName } from "@/lib/columns";
-import { PRIORITY_LABELS, deadlineLabel, idList, initials, relativeDeadline, tagClass } from "@/lib/format";
+import { PRIORITY_LABELS, deadlineLabel, idList, relativeDeadline } from "@/lib/format";
+import { tagClass } from "@/lib/palette";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { DeadlinePicker } from "@/components/form/DeadlineField";
 import { useBoardData, type Column } from "@/lib/useBoardData";
-import { CLOSED, ColorLine, useColorPick, type Lookups } from "@/components/TodoCard";
+import { ColorLine, useColorPick, type Lookups } from "@/components/TodoCard";
+import { PriorityStars } from "@/components/PriorityStars";
+import { isClosed } from "@/lib/task";
 import { deleteText, useConfirm } from "@/components/Confirm";
 import { useToast } from "@/components/Toast";
 import { useDuplicated } from "@/lib/duplicated";
@@ -494,7 +497,7 @@ const Row = observer(({ todo, ...p }: GroupProps & { todo: Todos }) => {
   }, [todo.state, stateOverride]);
   const state = stateOverride ?? todo.state;
   const done = state === "1_done";
-  const dim = CLOSED.includes(state ?? "");
+  const dim = isClosed(state);
   async function toggleDone() {
     p.lookups.keep?.(todo.id);
     setStateOverride(done ? "01_in_progress" : "1_done");
@@ -568,23 +571,11 @@ const Row = observer(({ todo, ...p }: GroupProps & { todo: Todos }) => {
         </td>
       )}
       <td className="px-2">
-        <div className="flex">
-          {[1, 2, 3].map((n) => (
-            <button
-              key={n}
-              className="p-0.5"
-              aria-label={PRIORITY_LABELS[n]}
-              aria-pressed={n <= priority}
-              title={PRIORITY_LABELS[n]}
-              onClick={() => {
-                const next = n === priority ? "0" : String(n);
-                void p.edit(todo, "priority", next, PRIORITY_LABELS[Number(next)]!, () => todo.set_priority({ priority: String(n) }));
-              }}
-            >
-              <Star className={cn("size-4", n <= priority ? "fill-amber-400 text-amber-400" : "text-muted-foreground/50")} />
-            </button>
-          ))}
-        </div>
+        <PriorityStars
+          value={priority}
+          buttonClassName="p-0.5"
+          onChange={(next, star) => void p.edit(todo, "priority", String(next), PRIORITY_LABELS[next]!, () => todo.set_priority({ priority: String(star) }))}
+        />
       </td>
       {p.optional.includes("activities") && (
         <td className={cn("px-2 text-xs", activity?.state === "overdue" ? "text-red-600" : activity?.state === "today" ? "text-amber-600" : "text-green-700")}>

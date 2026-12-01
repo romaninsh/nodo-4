@@ -9,7 +9,7 @@ import { plainError } from "@/lib/errors";
 import { EMPTY, changed, same, toArgs, unsaved, type Edits, type FormValues, type SaveState } from "@/lib/todoForm";
 import { stagesOf, stateLabel, timeInStage } from "@/lib/task";
 import { useMedia } from "@/lib/useMedia";
-import { Stars } from "@/components/form/TitleRow";
+import { PriorityStars } from "@/components/PriorityStars";
 import { AssigneeField, FieldRow, TagField } from "@/components/form/ChipFields";
 import { DeadlineField } from "@/components/form/DeadlineField";
 import { DescriptionEditor } from "@/components/form/DescriptionEditor";
@@ -19,6 +19,7 @@ import { NO_DRAFT, type Draft } from "@/components/chatter/types";
 import { TagsProvider } from "@/components/tags/TagsProvider";
 import { useTagOptions } from "@/components/tags/useTagOptions";
 import { useDb } from "../db";
+import { colleagueOptions } from "@/lib/people";
 
 // The first task screen (/task/:id, chunk 09): where a conversion lands, and the seed of the
 // Project area. Title, stars, assignees, tags, deadline and description are edited with the
@@ -80,9 +81,7 @@ const TaskCore = observer(({ uid }: { uid: number }) => {
   const liveDirty = useRef(dirty);
   liveDirty.current = dirty;
 
-  const peopleOpts = people.items
-    .filter((p) => p.active !== false && p.share === false && p.is_regular === true)
-    .map((p) => ({ id: p.id, name: p["partner.name"] ?? p.login ?? p.id, login: p.login ?? "" }));
+  const peopleOpts = colleagueOptions(people.items);
 
   const change = (patch: Partial<FormValues>) => {
     setEdits((cur) => ({ ...cur, ...patch }));
@@ -232,7 +231,7 @@ const TaskCore = observer(({ uid }: { uid: number }) => {
                 onChange={(e) => change({ name: e.target.value })}
                 className={cn("w-full min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-2 py-1 font-semibold outline-none hover:border-border focus:border-ring", phone ? "text-xl" : "text-2xl")}
               />
-              <Stars value={values.priority} onChange={(p) => change({ priority: p })} big={phone} />
+              <PriorityStars value={values.priority} onChange={(p) => change({ priority: String(p) })} hover buttonClassName={phone ? "p-2.5" : "p-1"} starClassName={phone ? "size-6" : "size-5"} />
               <span className="flex items-center gap-1 rounded-full border px-3 py-1 text-xs" title="The task's state (read-only until the Project area)">
                 {stateLabel(t.state)} <Lock className="size-3 text-muted-foreground" aria-label="read-only" />
               </span>

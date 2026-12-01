@@ -3,6 +3,7 @@
 // The server filters (where tuples); the page only groups the rows it is sent.
 
 import type { ActFilter } from "./activities";
+import { CLOSED_STATES } from "./task";
 
 export type PeriodKind = "day" | "week" | "month" | "quarter" | "year";
 export type Period = { kind: PeriodKind; start: string }; // start: local date YYYY-MM-DD
@@ -97,7 +98,6 @@ export function periodChoices(): { label: string; period: Period }[] {
 
 type Op = "eq" | "ne" | "gt" | "gte" | "lt" | "lte" | "in" | "not_in" | "like";
 type Where = [string, Op, unknown];
-const CLOSED = ["1_done", "1_canceled"];
 
 // The server conditions for these filters. Open and Closed are one group (both on = all);
 // Archived (ours, Q7) shows archived to-dos only, open or closed; a period ANDs.
@@ -106,9 +106,9 @@ export function toWhere(f: Filters): Where[] {
   const open = f.open && !f.closedOn && !f.archived;
   const closed = (f.closed || !!f.closedOn) && !f.archived;
   w.push(["active", "eq", !f.archived]);
-  if (f.closedOn) w.push(["state", "in", CLOSED]);
-  else if (open && !closed) w.push(["state", "not_in", CLOSED]);
-  else if (closed && !open) w.push(["state", "in", CLOSED]);
+  if (f.closedOn) w.push(["state", "in", CLOSED_STATES]);
+  else if (open && !closed) w.push(["state", "not_in", CLOSED_STATES]);
+  else if (closed && !open) w.push(["state", "in", CLOSED_STATES]);
   if (f.closedOn) {
     const [s, e] = periodRange(f.closedOn);
     w.push(["date_last_stage_update", "gte", s.toISOString()], ["date_last_stage_update", "lt", e.toISOString()]);

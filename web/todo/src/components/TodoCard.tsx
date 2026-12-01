@@ -1,7 +1,7 @@
 import { useEffect, useState, type DragEvent } from "react";
 import { plainError } from "@/lib/errors";
 import { observer } from "@vantage-ui/client/react";
-import { Archive, ArchiveRestore, Check, Copy, EllipsisVertical, Trash2, MoveRight, Star } from "lucide-react";
+import { Archive, ArchiveRestore, Check, Copy, EllipsisVertical, Trash2, MoveRight } from "lucide-react";
 import { ActivityBadge } from "./activities/live";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -14,15 +14,17 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { stageName } from "@/lib/columns";
-import { PRIORITY_LABELS, idList, initials, relativeDeadline, tagClass } from "@/lib/format";
+import { idList, initials, relativeDeadline } from "@/lib/format";
+import { colorHex, tagClass } from "@/lib/palette";
+import { isClosed } from "@/lib/task";
 import type { Stages, Todos } from "../vantage.gen";
 import { deleteText, useConfirm } from "./Confirm";
 import { useToast } from "./Toast";
 import { useDuplicated } from "@/lib/duplicated";
 import { useMedia } from "@/lib/useMedia";
 import { useLongPress } from "@/lib/useLongPress";
-import { cardColorHex } from "@/lib/cardColors";
 import { ColorGrid } from "./ColorGrid";
+import { PriorityStars } from "./PriorityStars";
 import { Sheet, SheetItem } from "./chatter/bits";
 import { sharedLabel } from "@/lib/seen";
 import { cardTags, type TagOption } from "@/lib/tags";
@@ -51,8 +53,6 @@ export function SharedMark({ name, className }: { name: string; className?: stri
 }
 
 
-export const CLOSED = ["1_done", "1_canceled"];
-
 // Key C on a focused card (Board) asks that card to open its colours.
 export const COLOUR_EVENT = "nodo:card-colour";
 export function openCardColours(id: string) {
@@ -77,9 +77,9 @@ export function useColorPick(todo: Todos, onError: (msg: string) => void) {
 }
 
 // The card colour as a 4 px line down the left edge, inside the rounded corner (none for
-// "No color"). Its parent is `relative overflow-hidden`.
+// "No colour"). Its parent is `relative overflow-hidden`.
 export function ColorLine({ color, className }: { color: number | null | undefined; className?: string }) {
-  const hex = cardColorHex(color);
+  const hex = colorHex(color);
   if (!hex) return null;
   return <span aria-hidden data-color-line className={cn("pointer-events-none absolute inset-y-0 left-0 w-1", className)} style={{ backgroundColor: hex }} />;
 }
@@ -130,7 +130,6 @@ type CardProps = {
 };
 
 export const TodoCard = observer(({ todo, stageId, lookups, onDropAfter, focused, onFocusCard, onOpen }: CardProps) => {
-    const [hover, setHover] = useState(0);
     const [over, setOver] = useState(false);
     const confirm = useConfirm();
     const toast = useToast();
@@ -161,7 +160,7 @@ export const TodoCard = observer(({ todo, stageId, lookups, onDropAfter, focused
     }
     const state = stateOverride ?? todo.state;
     const done = state === "1_done";
-    const dim = CLOSED.includes(state ?? "");
+    const dim = isClosed(state);
     const priority = Number(todo.priority ?? "0");
     // A-Z; a tag not loaded yet shows as "…" in grey.
     const tags = idList(todo.tag_ids)
@@ -366,25 +365,9 @@ export const TodoCard = observer(({ todo, stageId, lookups, onDropAfter, focused
 
         </div>
         <div className="mt-2 flex items-center gap-1">
-          <div className={cn("flex items-center", dim && "opacity-50")} onMouseLeave={() => setHover(0)}>
-            {[1, 2, 3].map((n) => (
-              <button
-                key={n}
-                className="p-2 md:p-1"
-                aria-label={PRIORITY_LABELS[n]}
-                aria-pressed={n <= priority}
-                title={PRIORITY_LABELS[n]}
-                onMouseEnter={() => setHover(n)}
-                onClick={() => void run(todo.set_priority({ priority: String(n) }))}
-              >
-                <Star
-                  className={cn(
-                    "size-4",
-                    n <= (hover || priority) ? "fill-amber-400 text-amber-400" : "text-muted-foreground/50",
-                  )}
-                />
-              </button>
-            ))}
+          <div className={cn("flex items-center", dim && "opacity-50")}>
+            {/* set_priority gets the clicked star; the server clears the lit top one. */}
+            <PriorityStars value={priority} hover buttonClassName="p-2 md:p-1" onChange={(_, star) => void run(todo.set_priority({ priority: String(star) }))} />
             {/* Chunk 04: a click opens the activity popover. */}
             <ActivityBadge todoId={todo.id} title={todo.name ?? ""} state={activity?.state ?? null} icon={activity?.icon ?? null} label={activity?.title} className="ml-1" />          </div>
           <div className="ml-auto flex items-center gap-1">

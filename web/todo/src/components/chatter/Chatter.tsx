@@ -11,6 +11,7 @@ import { ChatterActivities } from "../activities/live";
 import { isMac } from "@/lib/activities";
 import { emailStates, sendAgainOutcome, type SendOutcome } from "@/lib/email";
 import type { ChatterActions, ChatterData, Draft, Follower, Subtype } from "./types";
+import { COLLEAGUE_WHERE } from "@/lib/people";
 
 const PAGE = 30; // Odoo loads 30 messages at a time
 const NONE = [-1]; // an `in` list that matches nothing
@@ -80,7 +81,7 @@ const Core = observer(({ todoId, uid, draft, onDraft, phone, follower: todoFollo
   const ids = rows.length ? rows.map((r) => Number(r.id)) : NONE;
   const pinned = useCollection(db.chatter.where({ res_id: tid, pinned_at: { gt: "1970-01-01T00:00:00Z" } } as never).sort("pinned_at", "desc"));
 
-  const people = useCollection(db.people.where({ active: true, share: false, is_regular: true }).sort("login", "asc"));
+  const people = useCollection(db.people.where(COLLEAGUE_WHERE).sort("login", "asc"));
   const colleagues: Person[] = people.items.map((x) => ({ id: x.id, partner_id: String(x.partner_id), name: x["partner.name"] ?? x.login ?? x.id, login: x.login ?? "" }));
   const me = colleagues.find((c) => c.id === String(uid));
   const myPartner = me?.partner_id ?? "";

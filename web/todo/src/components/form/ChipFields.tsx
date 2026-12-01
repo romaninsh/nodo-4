@@ -5,11 +5,13 @@ import { useToast } from "@/components/Toast";
 import { TagColorPopover } from "@/components/tags/TagColorPopover";
 import { useTagsApi } from "@/components/tags/TagsContext";
 import { cn } from "@/lib/utils";
-import { initials, tagClass } from "@/lib/format";
+import { initials } from "@/lib/format";
+import { tagClass } from "@/lib/palette";
 import { noColleague } from "@/lib/chatter";
 import { canChange, lockReason, pickerOrder, restoreColor, type NewTag, type TagOption } from "@/lib/tags";
+import type { PersonOption } from "@/lib/people";
 
-export type PersonOption = { id: string; name: string; login: string };
+export type { PersonOption };
 export type { NewTag, TagOption };
 
 // `heading`: a small divider label shown before the option ("Other tags"); `separated`: a

@@ -4,7 +4,6 @@ import { useCollection } from "@vantage-ui/client/react";
 import type { Stages, Todos } from "../vantage.gen";
 import { useDb } from "../db";
 import type { Activity, Lookups } from "@/components/TodoCard";
-import type { Person } from "@/lib/keywords";
 import { deadlineGroup, toWhere, type Filters } from "@/lib/filters";
 import { idList } from "@/lib/format";
 import { matchesActFilter } from "@/lib/activities";
@@ -12,6 +11,7 @@ import { useSeen } from "@/lib/seen";
 import type { TagOption } from "@/lib/tags";
 import { toTagOption } from "@/components/tags/useTagOptions";
 import { stageName } from "@/lib/columns";
+import { colleaguePeople } from "./people";
 
 export type Column = {
   key: string;
@@ -63,12 +63,9 @@ export function useBoardData(
   const tagById = new Map<string, TagOption>();
   tags.items.forEach((t) => tagById.set(t.id, toTagOption(t)));
   const nameById = new Map<string, string | null>();
-  const internal: Person[] = [];
-  people.items.forEach((p) => {
-    nameById.set(p.id, p["partner.name"]);
-    // Colleagues only (chunk 05): the quick add's @user matches the server's list.
-    if (p.active && p.share === false && p.is_regular === true) internal.push({ id: p.id, login: p.login, name: p["partner.name"] });
-  });
+  people.items.forEach((p) => nameById.set(p.id, p["partner.name"]));
+  // The quick add's @user matches the server's list.
+  const internal = colleaguePeople(people.items);
   // "New · shared by <name>" (chunk 05, Q-S2 A): my unread assignment notices, minus the
   // to-dos opened here since.
   const notices = useCollection(db.shared_notices.where({ unread: true }));

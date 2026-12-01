@@ -1,7 +1,8 @@
 import { useRef } from "react";
-import { ChevronLeft, ChevronRight, Plus, Star } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { PriorityStars } from "@/components/PriorityStars";
 import { addDays, isWeekend, sameDay, shortDay, startOfWeek, timeText, ymd, type CalEvent } from "@/lib/calendar";
-import { tagClass } from "@/lib/format";
+import { tagClass } from "@/lib/palette";
 import { cn } from "@/lib/utils";
 import { CardColorDot } from "@/components/ColorGrid";
 
@@ -136,13 +137,7 @@ export function PhoneDayList({
                         ))}
                       </span>
                     </span>
-                    {r.priority > 0 && (
-                      <span className="flex shrink-0" aria-label={`${r.priority} stars`}>
-                        {Array.from({ length: r.priority }, (_, i) => (
-                          <Star key={i} className="size-3.5 fill-amber-400 text-amber-400" />
-                        ))}
-                      </span>
-                    )}
+                    <PriorityStars value={r.priority} className="shrink-0" starClassName="size-3.5" />
                   </button>
                 </li>
               );
