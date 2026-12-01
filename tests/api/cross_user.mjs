@@ -52,6 +52,7 @@ const show = (f) => f.error?.message ?? f.message ?? (f.result ? `ALLOWED ${JSON
 const checks = [
   ["todos.toggle_done", {}, todoId],
   ["todos.set_priority", { priority: "3" }, todoId],
+  ["todos.set_color", { color: 3 }, todoId],
   ["todos.move_card", { stage_id: Number(stageId) }, todoId],
   ["todos.rename", { name: "Cross-user probe" }, todoId],
   ["todos.set_deadline", { date_deadline: "2026-12-24T09:00:00Z" }, todoId],

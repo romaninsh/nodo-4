@@ -5,9 +5,7 @@
 # `color` NULL; Teal writes 7, "No color" writes 0, Raspberry 9; each pick writes only
 # color, write_uid and write_date; no message, no tracking, no follower, no notification.
 #
-# The root `set-colour` names the action `set_color`, which chunk 10's implementer builds
-# (notes/colour-picker.md, "Our design"). Until then it is skipped so CI stays strict-green;
-# the implementer removes its `skip:` line, and the what-ifs below it then run too.
+# The root `set-colour` runs the action `set_color` (action/set_color.yaml) and its what-ifs.
 fixtures: board
 vars:
   bins:     { record: todo, id: 73 }
@@ -49,13 +47,14 @@ scenarios:
 
   # ---------------------------------------------------------------- the card menu's colours
   set-colour:
-    skip: "set_color is built by chunk 10's implementer; remove this line when it exists"
     session: { app: todo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-11-29T15:10:22Z
     steps:
       - step: Call the plumber has no colour yet (Odoo leaves it NULL on create)
         assert:
           - plumber.color == ()
+          # the fixture's one chatter line on it (Task Created); colour picks add none
+          - 'messages.where("res_id", 137).count() == 1'
       - step: Mitchell picks Teal from the card's menu
         do: { record: $plumber, action: set_color, args: { color: 7 } }
         assert:
@@ -63,8 +62,8 @@ scenarios:
           - plumber.color == 7
           - plumber.write_uid == 2
           - '`${plumber.write_date}`.contains("2026-11-29")'
-          # a colour is not tracked: no chatter line at all
-          - 'messages.where("res_id", 137).count() == 0'
+          # a colour is not tracked: no new chatter line
+          - 'messages.where("res_id", 137).count() == 1'
         what_if: [colour-out-of-range, colour-not-mine, colour-project-task]
       - step: Mitchell picks No color, which Odoo stores as 0, not NULL
         clock: +1m
@@ -72,7 +71,7 @@ scenarios:
         assert:
           - result.color == 0
           - plumber.color == 0
-          - 'messages.where("res_id", 137).count() == 0'
+          - 'messages.where("res_id", 137).count() == 1'
       - step: Picking the colour it already has writes nothing
         clock: +1m
         before: 'set(plumber, #{ write_date: "2026-11-29T15:00:00Z" })'
@@ -85,7 +84,7 @@ scenarios:
         do: { record: $plumber, action: set_color, args: { color: 9 } }
         assert:
           - plumber.color == 9
-          - 'messages.where("res_id", 137).count() == 0'
+          - 'messages.where("res_id", 137).count() == 1'
 
   colour-out-of-range:
     steps:

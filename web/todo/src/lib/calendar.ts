@@ -1,6 +1,7 @@
 // The calendar view (chunk 08): scales and ranges, the address, colours by column, moves and
 // quick-create times. Pure functions, unit-tested in calendar.test.ts.
 // Spec: agents/chunks/08-calendar/notes/calendar-view.md, move.md, quick-create.md, phone.md.
+import { cardColorHex } from "./cardColors";
 
 export type Scale = "day" | "week" | "month" | "year" | "list"; // list: the phone's day list
 export const SCALES: Scale[] = ["day", "week", "month", "year", "list"];
@@ -143,7 +144,7 @@ export function stageColor(stageId: string | number | null | undefined): { stron
 
 // ---------------------------------------------------------------- events
 
-export type CalTodo = { id: string; name: string | null; date_deadline: string | null; state: string | null; priority: string | null; tag_ids?: unknown };
+export type CalTodo = { id: string; name: string | null; date_deadline: string | null; state: string | null; priority: string | null; tag_ids?: unknown; color?: number | null };
 export type CalEvent = {
   id: string;
   title: string;
@@ -154,6 +155,7 @@ export type CalEvent = {
   light: string;
   past: boolean;
   closed: boolean;
+  cardColor?: string; // chunk 10 (Q-L3): the dot before the title; none for "No color"
 };
 
 const HOUR = 3_600_000;
@@ -168,7 +170,7 @@ export function eventsFrom(todos: readonly CalTodo[], stageOf: Map<string, strin
     if (Number.isNaN(start.getTime())) continue;
     const end = new Date(start.getTime() + HOUR);
     const stageId = stageOf.get(t.id);
-    out.push({ id: t.id, title: t.name ?? "", start, end, stageId, ...stageColor(stageId), past: end.getTime() <= now.getTime(), closed: CLOSED.includes(t.state ?? "") });
+    out.push({ id: t.id, title: t.name ?? "", start, end, stageId, ...stageColor(stageId), past: end.getTime() <= now.getTime(), closed: CLOSED.includes(t.state ?? ""), cardColor: cardColorHex(t.color) });
   }
   return out.sort((a, b) => a.start.getTime() - b.start.getTime() || a.title.localeCompare(b.title));
 }

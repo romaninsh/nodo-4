@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { plainError } from "@/lib/errors";
 import { observer } from "@vantage-ui/client/react";
-import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Columns3, Star, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Columns3, EllipsisVertical, Star, X } from "lucide-react";
+import { ColorGrid } from "@/components/ColorGrid";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -17,7 +18,7 @@ import { PRIORITY_LABELS, deadlineLabel, idList, initials, relativeDeadline, tag
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { DeadlinePicker } from "@/components/form/DeadlineField";
 import { useBoardData, type Column } from "@/lib/useBoardData";
-import { CLOSED, type Lookups } from "@/components/TodoCard";
+import { CLOSED, ColorLine, useColorPick, type Lookups } from "@/components/TodoCard";
 import { deleteText, useConfirm } from "@/components/Confirm";
 import { useToast } from "@/components/Toast";
 import { useDuplicated } from "@/lib/duplicated";
@@ -106,8 +107,7 @@ export const TodoList = observer(({ uid, filters, searchRef, onError, onHelp, ne
         cancel: "Discard",
       });
       if (!ok) return;
-      // The schema says `ids` is an array; the generated binding types it as string (FEEDBACK.md).
-      const ids = [...selected].map(Number) as unknown as string;
+      const ids = [...selected].map(Number);
       const r = db.run.multi_edit.start({ ids, field, value });
       const out = await r.done;
       if (!out.ok) onError(plainError(r.error?.message, "Nothing was changed"));
@@ -143,8 +143,7 @@ export const TodoList = observer(({ uid, filters, searchRef, onError, onHelp, ne
         cancel: "Discard",
       });
       if (!ok) return undefined;
-      // The schema says these are arrays; the generated binding types them as string (FEEDBACK.md).
-      const asArg = (xs: (string | number)[]) => xs.map(Number) as unknown as string;
+      const asArg = (xs: (string | number)[]) => xs.map(Number);
       const r = db.run.multi_edit.start({ ids: asArg([...selected]), field: "user_ids", add_user_ids: add.length ? asArg(add) : undefined, remove_user_ids: remove.length ? asArg(remove) : undefined });
       const out = await r.done;
       if (!out.ok) return plainError(r.error?.message, "Nothing was changed");
@@ -202,8 +201,7 @@ export const TodoList = observer(({ uid, filters, searchRef, onError, onHelp, ne
         cancel: "Discard",
       });
       if (!ok) return undefined;
-      // The schema says these are arrays; the generated binding types them as string (FEEDBACK.md).
-      const asArg = (xs: unknown[]) => xs as unknown as string;
+      const asArg = (xs: unknown[]) => xs;
       const r = db.run.multi_edit.start({
         ids: asArg([...selected].map(Number)),
         field: "tag_ids",
@@ -505,6 +503,8 @@ const Row = observer(({ todo, ...p }: GroupProps & { todo: Todos }) => {
   const priority = Number(todo.priority ?? "0");
   const deadline = todo.date_deadline ? relativeDeadline(todo.date_deadline) : undefined;
   const activity = p.lookups.activityById.get(todo.id);
+  const { color, pick } = useColorPick(todo, p.lookups.onError);
+  const [colourMenu, setColourMenu] = useState(false);
 
   function startEdit(kind: "name") {
     setEditing(kind);
@@ -535,7 +535,9 @@ const Row = observer(({ todo, ...p }: GroupProps & { todo: Todos }) => {
         p.focused === todo.id && "ring-2 ring-ring ring-inset",
       )}
     >
-      <td className="px-2">
+      <td className="relative px-2">
+        {/* Chunk 10 (Q-L2): the card colour's line at the row's start. */}
+        <ColorLine color={color} className={cn(dim && "opacity-50")} />
         <input type="checkbox" aria-label={`Select ${todo.name}`} className="size-4" checked={p.selected.has(todo.id)} onChange={() => p.toggleSel(todo.id)} />
       </td>
       <td>
@@ -603,9 +605,30 @@ const Row = observer(({ todo, ...p }: GroupProps & { todo: Todos }) => {
       )}
       {p.optional.includes("stage") && <td className="px-2 text-muted-foreground">{p.stageName(todo.id)}</td>}
       <td className="px-2">
-        <Button variant="ghost" size="sm" onClick={() => p.onOpen(todo.id)}>
-          View
-        </Button>
+        <div className="flex items-center justify-end">
+          <Button variant="ghost" size="sm" onClick={() => p.onOpen(todo.id)}>
+            View
+          </Button>
+          {/* Chunk 10 (Q-L2): the 12 colours in a small menu; one click saves, as on the board. */}
+          <DropdownMenu open={colourMenu} onOpenChange={setColourMenu}>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" className="size-8" aria-label="Colour" title="Colour">
+                <EllipsisVertical className="size-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-0">
+              <DropdownMenuLabel>Colour</DropdownMenuLabel>
+              <ColorGrid
+                value={color}
+                autoFocus
+                onPick={(v) => {
+                  setColourMenu(false);
+                  void pick(v);
+                }}
+              />
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       </td>
     </tr>
   );

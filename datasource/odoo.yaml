@@ -58,6 +58,7 @@ invariants:
       # These bodies check my assignee row and my column's owner themselves.
       - { type: action, name: toggle_done, when: 'session.uid != ()' }
       - { type: action, name: set_priority, when: 'session.uid != ()' }
+      - { type: action, name: set_color, when: 'session.uid != ()' }
       - { type: action, name: move_card, when: 'session.uid != ()' }
       - { type: action, name: archive, when: 'session.uid != ()' }
       - { type: action, name: unarchive, when: 'session.uid != ()' }

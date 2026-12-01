@@ -1,6 +1,7 @@
 import { Plus, X } from "lucide-react";
 import { monthTitle, timeText, type CalEvent } from "@/lib/calendar";
 import { SmallMonth } from "./SmallMonth";
+import { CardColorDot } from "@/components/ColorGrid";
 
 // The year: twelve small months, four per row (two on a phone). A day with to-dos is tinted
 // in its first to-do's column colour; weekends and holidays shaded. Clicking a day opens its
@@ -60,6 +61,7 @@ export function YearDayList({ day, events, holiday, onOpen, onAdd, onClose }: { 
             <button type="button" className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-accent" onClick={() => onOpen(e)}>
               <span className="size-2.5 shrink-0 rounded-sm" style={{ background: e.strong }} aria-hidden />
               <span className="shrink-0 text-xs text-muted-foreground">{timeText(e.start)}</span>
+              <CardColorDot hex={e.cardColor} />
               <span className={e.closed ? "truncate line-through opacity-60" : "truncate"}>{e.title}</span>
             </button>
           </li>

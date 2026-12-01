@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The card's colour (the 12 circles in the board card's menu and the list row's menu).
+# Odoo writes only `color` (0-11, "No color" is 0, not NULL), write_uid and write_date: no
+# tracking, no message. Ours writes nothing when the colour is unchanged.
+# Spec: agents/chunks/10-colour/notes/colour-picker.md.
+kind: script
+label: Set colour
+table: todo
+atomic: true
+params:
+  color: { type: int }
+body: |
+  if args.color == () || args.color < 0 || args.color > 11 { fail("Colour is 0 to 11"); }
+  let me = session.uid;
+  let tid = parse_int(`${row.id}`);
+  // The row rules are lifted in this action: only an assignee may change it.
+  if table("todo_user").where("task_id", tid).where("user_id", me).count() == 0 { fail("You are not on this to-do"); }
+  // NULL (a new to-do) to 0 is a change: Odoo stores "No color" as 0.
+  if row.color != () && row.color == args.color { return #{ color: row.color }; }
+  // The hook stamps write_uid / write_date and refuses a project task.
+  table("todo").patch(tid, #{ color: args.color });
+  #{ color: args.color }

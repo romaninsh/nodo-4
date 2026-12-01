@@ -140,3 +140,12 @@ Measured on 2026-11-29 signed in as Mitchell in an isolated tab, query log on.
 | task screen open (`/task/228`) | one `get` on task (stage bar, sales item label, project and customer names as expr columns), the chatter's own (chatter window, pinned, files, followers, subtypes, reactions, bookmarks, notices ×2), people and tags shared with the board; each once, none per row | 13.1 ms (the chatter window) | settled 0.5 s after navigation; no repeated query |
 | Convert to Task dialog | one `window` on project (Odoo's list and order by the row rule), one preview run per project picked (project, partner, sale lines, template reads; no writes) | preview run under 100 ms | the consequence line appears as the project is picked |
 | `convert_to_task` (Office Design, one recipient) | one atomic block: to-do, assignee and tag links, task patch, followers, 2 messages, partner rel, notification; then send_email (one POST to Mailpit) | not timed exactly: the task screen was showing within about 1 s of the click, email included | the browser lands on `/task/:id` when the run ends. Opening `/todo/:id` cold took up to ~10 s once in the test tab (the board and panel loading together on a fresh connection); not seen again, not caused by this chunk |
+
+### Card colour (chunk 10)
+
+Measured on 2026-12-01 signed in as Mitchell in an isolated tab, query log on.
+
+| screen / action | queries | slowest | notes |
+|---|---|---|---|
+| board open (`/`, warm) | unchanged: `color` is one more column of the existing todo window (27 rows, 20.3 ms); the line, the menu grid, the list picker and the calendar dot read nothing more | 30.1 ms (the subtype window, not this chunk) | no repeated todo query |
+| `set_color` (one pick) | one assignee count and one UPDATE of project_task (color, write_uid, write_date); nothing when the colour is unchanged | the line changes at once (optimistic) | another open board or list follows through the existing NOTIFY without reload (checked between two tabs) |

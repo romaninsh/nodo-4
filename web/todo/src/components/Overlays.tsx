@@ -11,6 +11,7 @@ const KEYS: [string, string][] = [
   ["Enter", "Open the focused card"],
   ["D", "Mark the focused card done / to-do"],
   ["0  1  2  3", "Set the focused card's priority"],
+  ["C", "Colour the focused card (arrows, Enter, Esc)"],
   ["Shift+←  Shift+→", "Move the focused card to the previous / next column"],
   ["Space", "Select the focused row (list)"],
   ["Esc", "Close the quick add, a menu or a dialog"],

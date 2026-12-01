@@ -44,6 +44,26 @@ cases:
     action: description_version
     expect: offered
 
+  # chunk 10, the card colour. Its body checks "I am an assignee" (tests/scenarios/colour.yaml,
+  # colour-not-mine); on someone else's to-do the row isn't readable (todo.yaml).
+  - name: Mitchell is offered the colour on his own to-do
+    as: users.admin
+    record: { id: 67 }
+    action: set_color
+    expect: offered
+
+  - name: Marc is offered the colour on his own to-do
+    as: users.demo
+    record: { id: 69 }
+    action: set_color
+    expect: offered
+
+  - name: Nobody colours a to-do directly, even their own
+    as: users.demo
+    record: { id: 69 }
+    patch: { color: 3 }
+    expect: refused
+
   - name: Nobody deletes a to-do directly, even their own
     as: users.demo
     record: { id: 69 }
