@@ -23,12 +23,10 @@ body: |
   // A to-do: its assignees only (chunk 03). Chunk 09: a project task as Odoo's mail lets its
   // readers (lib/task_access.rhai:chatter_may); the row rules are lifted, so asked here.
   import "task_access" as acc;
-  let me_p = table("person").get(me);
-  let t = table("todo_detail").get(tid);
-  let on_it = table("todo_user").where("task_id", tid).where("user_id", me).count() > 0;
-  let following = me_p != () && table("follower").where("res_model", "project.task").where("res_id", tid).where("partner_id", me_p.partner_id).count() > 0;
-  if !acc::chatter_may(t, me_p, on_it, following, "write") { fail(acc::chatter_refusal(t, me_p, on_it, following)); }
-  let author = table("person").get(me);
+  let ctx = acc::chatter_context(table("todo_detail"), table("todo_user"), table("follower"), table("person"), "project.task", tid, me);
+  acc::require_chatter(ctx, "write");
+  let t = ctx.t;
+  let author = ctx.person;
 
   if args.user_ids == () || args.user_ids.len() == 0 { fail("Pick someone to add"); }
   let people = [];

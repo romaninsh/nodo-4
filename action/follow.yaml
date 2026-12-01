@@ -15,11 +15,9 @@ body: |
   let me = session.uid;
   if me == () { fail("Sign in first"); }
   let tid = parse_int(`${row.id}`);
-  let author = table("person").get(me);
-  let t = table("todo_detail").get(tid);
-  let on_it = table("todo_user").where("task_id", tid).where("user_id", me).count() > 0;
-  let following = author != () && table("follower").where("res_model", "project.task").where("res_id", tid).where("partner_id", author.partner_id).count() > 0;
-  if !acc::chatter_may(t, author, on_it, following, "read") { fail(acc::chatter_refusal(t, author, on_it, following)); }
+  let ctx = acc::chatter_context(table("todo_detail"), table("todo_user"), table("follower"), table("person"), "project.task", tid, me);
+  acc::require_chatter(ctx, "read");
+  let author = ctx.person;
   let have = table("follower").where("res_model", "project.task").where("res_id", tid).where("partner_id", author.partner_id).first();
   if have != () { return #{ id: have.id, followed: false }; }
   let fid = table("follower").insert(m::follower_row(tid, author.partner_id));

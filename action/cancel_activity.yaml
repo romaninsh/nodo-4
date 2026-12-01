@@ -9,13 +9,11 @@ atomic: true
 params:
   activity_id: { type: int, required: false }
 body: |
+  import "task_access" as acc;
   let me = session.uid;
   if me == () { fail("Sign in first"); }
   let tid = parse_int(`${row.id}`);
-  if table("todo_user").where("task_id", tid).where("user_id", me).count() == 0 { fail("You are not on this to-do"); }
-  let t = table("todo").get(tid);
-  if t == () { fail("You are not on this to-do"); }
-  if t.project_id != () || t.parent_id != () { fail("Only to-dos can be changed here, not project tasks"); }
+  let t = acc::require_todo(table("todo_user"), table("todo"), tid, me);
 
   let a = if args.activity_id == () { () } else { table("activity").get(args.activity_id) };
   if a == () || a.res_model != "project.task" || `${a.res_id}` != `${tid}` { fail("That activity is not on this to-do"); }

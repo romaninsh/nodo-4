@@ -8,13 +8,14 @@ label: Mark as done
 table: todo
 atomic: true
 body: |
+  import "task_access" as acc;
   import "odoo_mail" as m;
   import "board" as b;
   let me = session.uid;
   let author = table("person").get(me);
   let tid = parse_int(`${row.id}`);
   // The row rules are lifted in this action: only an assignee may toggle.
-  if table("todo_user").where("task_id", tid).where("user_id", me).count() == 0 { fail("You are not on this to-do"); }
+  acc::require_on_todo(table("todo_user"), tid, me);
   let old = row.state;
   let next = if old == "1_done" { "01_in_progress" } else { "1_done" };
   let at = now();

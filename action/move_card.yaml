@@ -12,14 +12,14 @@ params:
   after_id: { type: int, required: false }
   include_closed: { type: bool, required: false }
 body: |
+  import "task_access" as acc;
   import "board" as b;
   let me = session.uid;
   // The row rules are lifted in this action: check ownership here.
   let target = table("personal_stage").get(args.stage_id);
   if target == () || target.user_id != me { fail("That column is not one of yours"); }
   let tid = parse_int(`${row.id}`);
-  let mine = table("todo_user").where("task_id", tid).where("user_id", me).first();
-  if mine == () { fail("You are not on this to-do"); }
+  let mine = acc::require_assignment(table("todo_user"), tid, me);
   let with_closed = args.include_closed == true;
 
   // The target column as the board shows it, before the drop: one query for its to-dos.

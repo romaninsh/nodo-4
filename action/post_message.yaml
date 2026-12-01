@@ -25,11 +25,10 @@ body: |
   // The row rules are lifted in this action: only an assignee or a follower may post.
   // Q-S1 (chunk 05): an assignee, or a follower who opened the to-do by its link.
   // Chunk 09: or anyone Odoo's task rules let read the project task (lib/task_access.rhai).
-  let author = table("person").get(me);
-  let t = table("todo_detail").get(tid);
-  let assignee = table("todo_user").where("task_id", tid).where("user_id", me).count() > 0;
-  let follower = author != () && table("follower").where("res_model", "project.task").where("res_id", tid).where("partner_id", author.partner_id).count() > 0;
-  if acc::chatter_level(t, author, assignee, follower) == () { fail(acc::not_on_it(t)); }
+  let ctx = acc::chatter_context(table("todo_detail"), table("todo_user"), table("follower"), table("person"), "project.task", tid, me);
+  acc::require_chatter(ctx, "see");
+  let t = ctx.t;
+  let author = ctx.person;
 
   let text = if args.body == () { "" } else { `${args.body}` };
   let check = text;

@@ -15,12 +15,9 @@ body: |
   // Q-S1 (chunk 05): an assignee, or a follower who opened the to-do by its link.
   // Chunk 09: an assignee or follower of the to-do, or anyone Odoo's task rules let read the
   // project task (lib/task_access.rhai).
-  let acc_person = table("person").get(me);
-  let t = table("todo_detail").get(tid);
-  let acc_assignee = table("todo_user").where("task_id", tid).where("user_id", me).count() > 0;
-  let acc_follower = acc_person != () && table("follower").where("res_model", "project.task").where("res_id", tid).where("partner_id", acc_person.partner_id).count() > 0;
-  if acc::chatter_level(t, acc_person, acc_assignee, acc_follower) == () { fail(acc::not_on_it(t)); }
-  let author = table("person").get(me);
+  let ctx = acc::chatter_context(table("todo_detail"), table("todo_user"), table("follower"), table("person"), "project.task", tid, me);
+  acc::require_chatter(ctx, "see");
+  let author = ctx.person;
   let n = 0;
   for f in table("follower").where("res_model", "project.task").where("res_id", tid).where("partner_id", author.partner_id).list() {
     for s in table("follower_subtype").where("mail_followers_id", f.id).list() { table("follower_subtype").delete(s.id); }

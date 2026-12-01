@@ -11,12 +11,13 @@ params:
   revision_id: { type: int, required: false }
   compare: { type: bool, required: false }
 body: |
+  import "task_access" as acc;
   import "html_history" as h;
   let me = session.uid;
   if me == () { fail("Sign in first"); }
   let tid = parse_int(`${row.id}`);
   // The row rules are lifted in this action: only an assignee may read it.
-  if table("todo_user").where("task_id", tid).where("user_id", me).count() == 0 { fail("You are not on this to-do"); }
+  acc::require_on_todo(table("todo_user"), tid, me);
   // The text and its versions (todo_text: the board's `todo` rows don't carry them).
   let t = table("todo_text").get(tid);
   if t == () || t.project_id != () || t.parent_id != () { fail("You are not on this to-do"); }

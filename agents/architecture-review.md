@@ -408,6 +408,42 @@ Web only; no server YAML or Rhai touched. Behaviour and look unchanged except th
 - Left for later: the Rhai side (`lib/odoo_mail.rhai` `colleague`, `lib/board.rhai`
   `assignable`, #11) and the server colour range (#5, PR B/C).
 
+### PR B: done (2026-12-02, branch `arch-02-guards`)
+
+Server only (no web file changed). Refusal texts unchanged, word for word; 37 files.
+- **Guards in `lib/task_access.rhai`** (#3), taking table handles and refusing with `fail()`:
+  `is_assignee(assignees, res_id, uid)`; `require_on_todo(assignees, tid, uid)`;
+  `require_assignment(...)` (returns my `todo_user` row, for move_card); `todo_only(todos, tid)`
+  ("is it a to-do", returns the row); `require_todo(assignees, todos, tid, uid)` (both);
+  `chatter_context(records, assignees, followers, people, model, res_id, uid)` returning
+  `#{ t, person, assignee, follower }`, with `model` a parameter (no `"project.task"` inside);
+  `require_chatter(ctx, need)`, `need` = `"see"` (chatter_level) or `"read"` / `"write"`
+  (chatter_may); `message_on(messages, mid, model, res_id)` and `follower_on(followers, fid,
+  model, res_id)`.
+- **Copies removed: 54.** 17 "I am an assignee" checks (archive, delete_todo,
+  description_version, rename, set_deadline, set_priority, toggle_done, unarchive, set_color,
+  duplicate, move_card, and the 6 below); 7 "is it a to-do" blocks (cancel_activity,
+  delete_attachment, edit_activity, mark_activity_done, restore_activity, schedule_activity via
+  `require_todo`; save_todo via `todo_only`); 15 chatter preambles (mark_read, toggle_bookmark,
+  send_again, unfollow, react, mark_unread, post_message, add_followers, delete_message,
+  edit_message, pin_message, unpin_message, remove_follower, follow, set_follower_subtypes),
+  plus the second "write" check in remove_follower and set_follower_subtypes; 11 "on this
+  record" checks (9 message, 2 follower); 2 colour ranges. The actions that read `person`
+  again after the preamble now take `ctx.person`.
+- **Colour range** (#5 server): `table/todo.yaml` hook `validate` refuses `color` outside 0-11
+  ("Colour is 0 to 11"); the checks in set_color.yaml and set_tag_color.yaml are gone (the tag
+  hook already refused, "Pick one of the 12 colours"). Each action keeps one line refusing a
+  missing colour, as before. `table/task.yaml` has no `color` column, so no hook there.
+  Order change: a non-assignee sending colour 12 now gets "You are not on this to-do" (the
+  guard runs before the write).
+- Left as they were: save_todo and convert_to_task read the assignee list once for
+  `old_ids` and keep their loop; convert_to_task's to-do check has its own text ("Only to-dos
+  can be converted"); the activity and file "is on this to-do" checks (4, not in #3);
+  schedule_activity and edit_activity checking *another* user is an assignee.
+- Tests: scenarios green, 358 steps (357 + new `move-not-mine` in board.yaml, the one helper
+  refusal no scenario reached: `require_assignment`); access tests green (187); `vantage-server
+  test --strict` exit 0.
+
 A and D are independent of the others. B comes before C, because C edits some of the same
 actions. E can go last. The API rename (#13) is a decision for the user, not a batch.
 

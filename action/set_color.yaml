@@ -10,13 +10,15 @@ atomic: true
 params:
   color: { type: int }
 body: |
-  if args.color == () || args.color < 0 || args.color > 11 { fail("Colour is 0 to 11"); }
+  import "task_access" as acc;
+  // The range 0-11 is the `todo` hook's; a missing colour is refused here.
+  if args.color == () { fail("Colour is 0 to 11"); }
   let me = session.uid;
   let tid = parse_int(`${row.id}`);
   // The row rules are lifted in this action: only an assignee may change it.
-  if table("todo_user").where("task_id", tid).where("user_id", me).count() == 0 { fail("You are not on this to-do"); }
+  acc::require_on_todo(table("todo_user"), tid, me);
   // NULL (a new to-do) to 0 is a change: Odoo stores "No color" as 0.
   if row.color != () && row.color == args.color { return #{ color: row.color }; }
-  // The hook stamps write_uid / write_date and refuses a project task.
+  // The hook stamps write_uid / write_date, checks the range and refuses a project task.
   table("todo").patch(tid, #{ color: args.color });
   #{ color: args.color }

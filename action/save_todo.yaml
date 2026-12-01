@@ -27,6 +27,7 @@ params:
   # HTML from the editor; sanitised.
   description: { type: string, required: false }
 body: |
+  import "task_access" as acc;
   import "board" as b;
   import "odoo_mail" as m;
   import "html_history" as h;
@@ -45,9 +46,7 @@ body: |
     if r.user_id == me { mine = r; }
   }
   if mine == () { fail("You are not on this to-do"); }
-  let t = table("todo").get(tid);
-  if t == () { fail("You are not on this to-do"); }
-  if t.project_id != () || t.parent_id != () { fail("Only to-dos can be changed here, not project tasks"); }
+  let t = acc::todo_only(table("todo"), tid);
   let author = table("person").get(me);
   let at = now();
 

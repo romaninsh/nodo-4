@@ -11,10 +11,11 @@ params:
   # Only when another body calls it with a to-do's row map instead of a record.
   id: { type: int, required: false }
 body: |
+  import "task_access" as acc;
   let me = session.uid;
   let tid = parse_int(if is_def_var("row") { `${row.id}` } else { `${args.id}` });
   // The row rules are lifted in this action: only an assignee may delete it.
-  if table("todo_user").where("task_id", tid).where("user_id", me).count() == 0 { fail("You are not on this to-do"); }
+  acc::require_on_todo(table("todo_user"), tid, me);
   if table("attachment").where("res_model", "project.task").where("res_id", tid).count() > 0 {
     fail("This to-do has attachments; delete it in Odoo for now");
   }

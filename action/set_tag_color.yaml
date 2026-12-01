@@ -15,7 +15,8 @@ body: |
   let me = session.uid;
   if me == () { fail("Sign in first"); }
   let color = args.color;
-  if color < 0 || color > 11 { fail("Pick one of the 12 colours"); }
+  // The range 0-11 is the `tag` hook's; a missing colour is refused here.
+  if color == () { fail("Pick one of the 12 colours"); }
   let person = table("person").get(me);
   let no = tg::refusal(row, me, person != () && person.is_tag_manager == true);
   if no == "You can only change tags you created" { no = "You can only change the colour of tags you created"; }
