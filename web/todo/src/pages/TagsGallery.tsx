@@ -5,7 +5,7 @@ import { MyTagsView, type MyTagsMode } from "@/components/tags/MyTagsView";
 import { CardTagChips } from "@/components/TodoCard";
 import { TagCell } from "@/components/TagCell";
 import { TagField } from "@/components/form/ChipFields";
-import { tagClass } from "@/lib/format";
+import { tagClass } from "@/lib/palette";
 import { cn } from "@/lib/utils";
 import type { NewTag, TagOption } from "@/lib/tags";
 

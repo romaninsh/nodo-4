@@ -5,7 +5,8 @@ import { useToast } from "@/components/Toast";
 import { plainError } from "@/lib/errors";
 import { useMedia } from "@/lib/useMedia";
 import { cn } from "@/lib/utils";
-import { COLOR_NAMES, rememberColor, type TagOption } from "@/lib/tags";
+import { colorName } from "@/lib/palette";
+import { rememberColor, type TagOption } from "@/lib/tags";
 import { useDb } from "../../db";
 import { TagsContext, type TagsApi } from "./TagsContext";
 import { MyTagsView, type MyTagsMode } from "./MyTagsView";
@@ -41,7 +42,7 @@ export const TagsProvider = observer(({ uid, children }: { uid: number; children
       const err = await runOn(tag, (m) => m.$run.set_tag_color.start({ color }));
       if (err) return err;
       rememberColor(tag.id, color);
-      toast(color === 0 ? `${tag.label} is now hidden on cards` : `${tag.label} is now ${COLOR_NAMES[color]}`, () => {
+      toast(color === 0 ? `${tag.label} is now hidden on cards` : `${tag.label} is now ${colorName(color)}`, () => {
         void runOn(tag, (m) => m.$run.set_tag_color.start({ color: before })).then((e) => e && toast(e));
       });
       return undefined;

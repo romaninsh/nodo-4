@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useConfirm } from "@/components/Confirm";
 import { cn } from "@/lib/utils";
-import { tagDot } from "@/lib/format";
+import { tagDot } from "@/lib/palette";
 import { canChange, deleteBlock, deleteBody, restoreColor, todosText, type TagOption } from "@/lib/tags";
 import { TagColorPopover } from "./TagColorPopover";
 import { useTagsApi } from "./TagsContext";

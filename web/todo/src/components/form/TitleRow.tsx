@@ -1,30 +1,7 @@
-import { useEffect, useRef, useState } from "react";
-import { Check, Star } from "lucide-react";
+import { useEffect, useRef } from "react";
+import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { PRIORITY_LABELS } from "@/lib/format";
-
-export function Stars({ value, onChange, big, invalid }: { value: string; onChange: (p: string) => void; big?: boolean; invalid?: boolean }) {
-  const [hover, setHover] = useState(0);
-  const n = Number(value || "0");
-  return (
-    <div className={cn("flex items-center", invalid && "rounded ring-2 ring-destructive")} onMouseLeave={() => setHover(0)} role="group" aria-label="Priority">
-      {[1, 2, 3].map((i) => (
-        <button
-          key={i}
-          className={cn(big ? "p-2.5" : "p-1")}
-          aria-label={PRIORITY_LABELS[i]}
-          aria-pressed={i <= n}
-          title={PRIORITY_LABELS[i]}
-          onMouseEnter={() => setHover(i)}
-          // The form sends the exact value; the lit top star clears it, as on the card.
-          onClick={() => onChange(i === n ? "0" : String(i))}
-        >
-          <Star className={cn(big ? "size-6" : "size-5", i <= (hover || n) ? "fill-amber-400 text-amber-400" : "text-muted-foreground/50")} />
-        </button>
-      ))}
-    </div>
-  );
-}
+import { PriorityStars } from "@/components/PriorityStars";
 
 export function DoneCheck({ done, onChange, big }: { done: boolean; onChange: (d: boolean) => void; big?: boolean }) {
   const label = done ? "Mark as to-do" : "Mark as done";
@@ -95,7 +72,7 @@ export function TitleRow({
   );
   const extras = (
     <>
-      <Stars value={priority} onChange={(p) => onChange({ priority: p })} big={phone} invalid={invalidField === "priority"} />
+      <PriorityStars value={priority} onChange={(p) => onChange({ priority: String(p) })} hover buttonClassName={phone ? "p-2.5" : "p-1"} starClassName={phone ? "size-6" : "size-5"} invalid={invalidField === "priority"} />
       <DoneCheck done={done} onChange={(d) => onChange({ done: d })} big={phone} />
     </>
   );

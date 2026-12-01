@@ -17,9 +17,6 @@ export type TagOption = {
 // A tag typed in the Tags field, created by the save (Q-F3); `color` when picked on its chip.
 export type NewTag = { name: string; color?: number };
 
-// Odoo's colour names, by index (ColorList); 0 is "Hide on cards".
-export const COLOR_NAMES = ["No colour", "Red", "Orange", "Yellow", "Cyan", "Purple", "Almond", "Teal", "Blue", "Raspberry", "Green", "Violet"];
-
 // Odoo's tags_own_write_rule / tags_manager_rule: project managers any tag; others only tags
 // they created that no project lists. The server checks the same in every action.
 export function canChange(tag: TagOption, me: string, isManager: boolean): boolean {

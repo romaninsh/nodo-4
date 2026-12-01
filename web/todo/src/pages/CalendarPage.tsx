@@ -42,6 +42,7 @@ import { ordered, stageName } from "@/lib/columns";
 import { changed, fieldOf, toArgs, type Edits } from "@/lib/todoForm";
 import { useMedia } from "@/lib/useMedia";
 import { cn } from "@/lib/utils";
+import { colleaguePeople } from "@/lib/people";
 
 type Anchor = { x: number; y: number; w: number; h: number };
 const rectOf = (el: HTMLElement): Anchor => {
@@ -106,9 +107,7 @@ export const CalendarPage = observer(({ uid, filters, onError, newSignal, onOpen
   const cols = ordered(stages.items).map((s) => ({ id: s.id, name: stageName(s) }));
   const first = firstColumn(stages.items);
   const tagById = new Map(tags.options.map((t) => [t.id, t] as const));
-  const colleagues = people.items
-    .filter((p) => p.active && p.share === false && p.is_regular === true)
-    .map((p) => ({ id: p.id, login: p.login, name: p["partner.name"] }));
+  const colleagues = colleaguePeople(people.items);
   const loaded = (s: string) => s === "complete" || s === "partial";
   const loading = !todos.error && !loaded(todos.loadState);
 

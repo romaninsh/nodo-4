@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { plainError } from "@/lib/errors";
-import { CircleHelp, Star } from "lucide-react";
+import { CircleHelp } from "lucide-react";
+import { PriorityStars } from "@/components/PriorityStars";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -122,13 +123,7 @@ export function QuickAdd({
           <span>“{name}”</span>
           {tags.length > 0 && <span>Tags: {tags.join(", ")}</span>}
           {users.length > 0 && <span>Assign: {users.map((x) => x.u!.name).join(", ")}</span>}
-          {p.priority > 0 && (
-            <span className="flex">
-              {Array.from({ length: p.priority }, (_, i) => (
-                <Star key={i} className="size-3 fill-amber-400 text-amber-400" />
-              ))}
-            </span>
-          )}
+          <PriorityStars value={p.priority} starClassName="size-3" />
         </p>
       )}
       <label className="mt-2 block text-xs font-medium text-muted-foreground">

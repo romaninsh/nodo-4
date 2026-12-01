@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { CARD_COLORS, colorValue, gridMove } from "@/lib/cardColors";
+import { ODOO_COLORS, colorValue, gridMove } from "@/lib/palette";
 
 // The calendar's small dot in the card colour before a title (chunk 10, Q-L3); none for
-// "No color". `hex` is the event's `cardColor`.
+// "No colour". `hex` is the event's `cardColor`.
 export function CardColorDot({ hex, className }: { hex?: string; className?: string }) {
   if (!hex) return null;
-  const name = CARD_COLORS.find((c) => c.hex === hex)?.name;
+  const name = ODOO_COLORS.find((c) => c.hex === hex)?.name;
   return (
     <span
       data-card-dot
@@ -20,37 +20,45 @@ export function CardColorDot({ hex, className }: { hex?: string; className?: str
   );
 }
 
-// Odoo's 12 card colours as round swatches (chunk 10, mockups/colour.html). `menu`: 4 per row,
-// 28 px, inside a card's or a list row's ⋯ menu. `sheet`: the phone's bottom sheet, 6 per row,
-// 40 px with the names under them. The current one carries a ✓ (NULL ticks "No color"). One
-// click picks; arrows move, Enter or Space picks, Esc closes the menu around it.
+// Odoo's colours as round swatches, the one picker for card and tag colours. The current one
+// carries a ✓. One click picks; arrows move, Enter or Space picks.
+// - `menu` (chunk 10, mockups/colour.html): all 12, 4 per row, 28 px, inside a card's or a list
+//   row's ⋯ menu; NULL ticks "No colour"; ↑ from the top row goes back to the menu's items.
+// - `sheet`: the phone's bottom sheet, 6 per row, 40 px with the names under them.
+// - `popover` (chunk 06, recolour.md): a tag's colours 1-11 (no "No colour" swatch; the popover
+//   has "Hide on cards" for that), 3 per row, 32 px (44 px on a phone), radio buttons.
 export function ColorGrid({
   value,
   onPick,
   variant = "menu",
   autoFocus,
+  label = "Colour",
 }: {
   value: number | null | undefined;
   onPick: (value: number) => void;
-  variant?: "menu" | "sheet";
+  variant?: "menu" | "sheet" | "popover";
   autoFocus?: boolean; // focus the current swatch on mount (key C)
+  label?: string; // the group's name ("Colour of Office")
 }) {
+  const popover = variant === "popover";
+  const colors = popover ? ODOO_COLORS.slice(1) : ODOO_COLORS;
   const current = colorValue(value);
-  const cols = variant === "sheet" ? 6 : 4;
-  const [focus, setFocus] = useState(current);
+  const currentIndex = Math.max(0, colors.findIndex((c) => c.value === current));
+  const cols = variant === "sheet" ? 6 : popover ? 3 : 4;
+  const [focus, setFocus] = useState(currentIndex);
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   useEffect(() => {
     if (!autoFocus) return;
     // After the menu's own focus handling on open.
-    const t = window.setTimeout(() => refs.current[current]?.focus(), 0);
+    const t = window.setTimeout(() => refs.current[currentIndex]?.focus(), 0);
     return () => window.clearTimeout(t);
-  }, [autoFocus, current]);
+  }, [autoFocus, currentIndex]);
 
   function onKey(e: KeyboardEvent<HTMLButtonElement>, i: number) {
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
       e.stopPropagation();
-      onPick(CARD_COLORS[i]!.value);
+      onPick(colors[i]!.value);
       return;
     }
     if (!["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
@@ -62,18 +70,21 @@ export function ColorGrid({
       const last = items?.[items.length - 1];
       if (last) return last.focus();
     }
-    const next = gridMove(i, e.key, cols);
+    const next = gridMove(i, e.key, cols, colors.length);
     setFocus(next);
     refs.current[next]?.focus();
   }
 
   return (
     <div
-      role="group"
-      aria-label="Colour"
-      className={cn("grid", variant === "sheet" ? "grid-cols-6 gap-2 px-3 py-2" : "grid-cols-4 gap-2.5 px-2 pt-1 pb-2")}
+      role={popover ? "radiogroup" : "group"}
+      aria-label={label}
+      className={cn(
+        "grid",
+        variant === "sheet" ? "grid-cols-6 gap-2 px-3 py-2" : popover ? "grid-cols-3 gap-2" : "grid-cols-4 gap-2.5 px-2 pt-1 pb-2",
+      )}
     >
-      {CARD_COLORS.map((c, i) => {
+      {colors.map((c, i) => {
         const on = c.value === current;
         return (
           <button
@@ -82,7 +93,7 @@ export function ColorGrid({
               refs.current[i] = el;
             }}
             type="button"
-            role="menuitemradio"
+            role={popover ? "radio" : "menuitemradio"}
             aria-checked={on}
             aria-label={c.name}
             title={c.name}
@@ -102,12 +113,12 @@ export function ColorGrid({
             <span
               className={cn(
                 "flex items-center justify-center rounded-full",
-                variant === "sheet" ? "size-10" : "size-7",
+                variant === "sheet" ? "size-10" : popover ? "size-8 max-md:size-11" : "size-7",
                 c.hex ? "text-white" : "text-foreground shadow-[inset_0_0_0_1px_#adb5bd]",
               )}
               style={c.hex ? { backgroundColor: c.hex } : undefined}
             >
-              {on && <Check className={variant === "sheet" ? "size-5" : "size-4"} strokeWidth={3} aria-hidden />}
+              {on && <Check className={cn(variant === "sheet" ? "size-5" : "size-4", popover && "drop-shadow")} strokeWidth={popover ? 2 : 3} aria-hidden />}
             </span>
             {variant === "sheet" && <span>{c.name}</span>}
           </button>

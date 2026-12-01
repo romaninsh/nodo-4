@@ -11,6 +11,10 @@ export const STATE_LABEL: Record<string, string> = {
   "1_done": "Done",
   "1_canceled": "Cancelled",
 };
+// Done and Cancelled: a closed to-do or task (faded on the board, hidden by the "open" filter).
+export const CLOSED_STATES: readonly string[] = ["1_done", "1_canceled"];
+export const isClosed = (s: string | null | undefined) => CLOSED_STATES.includes(s ?? "");
+
 export const stateLabel = (s: string | null | undefined) => (s ? STATE_LABEL[s] ?? s : "In Progress");
 
 export type Stage = { id: number; name: string; fold: boolean };

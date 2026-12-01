@@ -3,7 +3,7 @@ import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
-import { tagClass } from "@/lib/format";
+import { tagClass } from "@/lib/palette";
 import { TagField } from "@/components/form/ChipFields";
 import type { NewTag, TagOption } from "@/lib/tags";
 

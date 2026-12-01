@@ -1,10 +1,10 @@
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
-import { ChevronLeft, Star, X } from "lucide-react";
+import { ChevronLeft, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FieldRow, TagField, type NewTag, type TagOption } from "@/components/form/ChipFields";
 import { joinDeadline, splitDeadline } from "@/lib/calendar";
-import { PRIORITY_LABELS } from "@/lib/format";
+import { PriorityStars } from "@/components/PriorityStars";
 import { cn } from "@/lib/utils";
 
 // The values the calendar's edit form changes; OK sends the changed ones in one save_todo.
@@ -133,24 +133,16 @@ export function QuickEditForm({
           )}
         </Row>
         <Row label="Priority" phone={phone}>
-          <span className="flex" role="radiogroup" aria-label="Priority">
-            {[1, 2, 3].map((n) => (
-              <button
-                key={n}
-                type="button"
-                role="radio"
-                aria-checked={priority === n}
-                aria-label={PRIORITY_LABELS[n]}
-                title={PRIORITY_LABELS[n]}
-                disabled={saving}
-                className={cn("flex items-center justify-center", phone ? "size-11" : "size-7")}
-                // Clicking the lit star again lowers the priority to none.
-                onClick={() => onChange({ priority: priority === n ? "0" : String(n) })}
-              >
-                <Star className={cn(phone ? "size-6" : "size-5", n <= priority ? "fill-amber-400 text-amber-400" : "text-muted-foreground")} />
-              </button>
-            ))}
-          </span>
+          {/* Clicking the lit star again lowers the priority to none. */}
+          <PriorityStars
+            value={priority}
+            radio
+            disabled={saving}
+            onChange={(p) => onChange({ priority: String(p) })}
+            buttonClassName={cn("flex items-center justify-center", phone ? "size-11" : "size-7")}
+            starClassName={phone ? "size-6" : "size-5"}
+            unlitClassName="text-muted-foreground"
+          />
         </Row>
         <TagField ids={values.tag_ids} newTags={values.new_tags} tags={tags} phone={phone} invalid={bad("tag_ids")} onChange={(ids, newTags) => onChange({ tag_ids: ids, new_tags: newTags })} />
         <Row label="Column" phone={phone}>

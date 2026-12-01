@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { CircleHelp, Star } from "lucide-react";
+import { CircleHelp } from "lucide-react";
+import { PriorityStars } from "@/components/PriorityStars";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -118,13 +119,7 @@ export function QuickCreateDialog({
                 <span>“{name}”</span>
                 {tags.length > 0 && <span>Tags: {tags.join(", ")}</span>}
                 {users.length > 0 && <span>Assign: {users.map((x) => x.u!.name).join(", ")}</span>}
-                {p.priority > 0 && (
-                  <span className="flex" aria-label={`${p.priority} stars`}>
-                    {Array.from({ length: p.priority }, (_, i) => (
-                      <Star key={i} className="size-3 fill-amber-400 text-amber-400" />
-                    ))}
-                  </span>
-                )}
+                <PriorityStars value={p.priority} starClassName="size-3" />
               </p>
             )}
           </div>

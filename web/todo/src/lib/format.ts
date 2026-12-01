@@ -43,39 +43,6 @@ export function deadlineLabel(iso: string) {
   return { ...r, at, label: `${r.text} · ${at}` };
 }
 
-// Odoo's 12-colour tag palette (0 = no colour: a plain grey chip).
-const TAG_COLORS: Record<number, string> = {
-  1: "bg-red-100 text-red-800",
-  2: "bg-orange-100 text-orange-800",
-  3: "bg-yellow-100 text-yellow-800",
-  4: "bg-sky-100 text-sky-800",
-  5: "bg-purple-100 text-purple-800",
-  6: "bg-amber-100 text-amber-900",
-  7: "bg-teal-100 text-teal-800",
-  8: "bg-blue-100 text-blue-800",
-  9: "bg-pink-100 text-pink-800",
-  10: "bg-green-100 text-green-800",
-  11: "bg-violet-100 text-violet-800",
-};
-export const tagClass = (color: number | null) => TAG_COLORS[color ?? 0] ?? "bg-muted text-muted-foreground";
-
-// The palette as solid dots (the colour popover, My tags), Odoo's own swatch colours read from
-// its colour list (Red … Violet); 0 is an empty dashed circle.
-const TAG_DOTS: Record<number, string> = {
-  1: "bg-[#ee2d2d]",
-  2: "bg-[#dc8534]",
-  3: "bg-[#e8bb1d]",
-  4: "bg-[#5794dd]",
-  5: "bg-[#9f628f]",
-  6: "bg-[#db8865]",
-  7: "bg-[#41a9a2]",
-  8: "bg-[#304be0]",
-  9: "bg-[#ee2f8a]",
-  10: "bg-[#61c36e]",
-  11: "bg-[#9872e6]",
-};
-export const tagDot = (color: number | null) => TAG_DOTS[color ?? 0] ?? "border border-dashed border-muted-foreground bg-transparent";
-
 export function idList(v: unknown): string[] {
   if (v == null) return [];
   const arr = typeof v === "string" ? (JSON.parse(v) as unknown) : v;

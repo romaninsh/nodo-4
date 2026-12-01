@@ -37,6 +37,7 @@ import { useTagOptions } from "@/components/tags/useTagOptions";
 import { ConvertDialog } from "@/components/form/ConvertDialog";
 import { convertToast, convertedNote, type ConvertResult } from "@/lib/task";
 import { Button } from "@/components/ui/button";
+import { colleagueOptions, personOption } from "@/lib/people";
 
 
 type Props = {
@@ -212,12 +213,9 @@ export const TodoPanel = observer(({ id, uid, order, onOpenId, onClose, focus: f
 
   const values: FormValues = { ...server, ...echo, ...edits };
   void edits;
-  // Colleagues only (chunk 05): active, internal, with the To-do app.
-  const peopleOpts = people.items
-    .filter((p) => p.active !== false && p.share === false && p.is_regular === true)
-    .map((p) => ({ id: p.id, name: p["partner.name"] ?? p.login ?? p.id, login: p.login ?? "" }));
+  const peopleOpts = colleagueOptions(people.items);
   // Assignees already on it stay shown even when they couldn't be picked now.
-  const allPeople = people.items.map((p) => ({ id: p.id, name: p["partner.name"] ?? p.login ?? p.id, login: p.login ?? "" }));
+  const allPeople = people.items.map(personOption);
 
   // Latest state for the timers and key handlers.
   const live = useRef({ server, isNew, rid, echo, follower });
