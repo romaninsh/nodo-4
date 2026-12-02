@@ -35,7 +35,7 @@ body: |
   import "project/write" as pw;
   import "mail/notify" as nt;
 
-  let c = pj::require_manage(table("project"), table("person"), args.id, session.uid, "change");
+  let c = pj::require_manage(table("project"), table("person"), args.id, session.uid, session.is_project_manager, "change");
   let mail = nt::handles(table("message"), table("message_partner"), table("notification"), table("follower"), table("follower_subtype"), table("person"), table("outbox"), "save_project");
   let h = #{ mail: mail, defaults: table("project_defaults").where("key", "analytic.project_plan").first(),
     projects: table("project"), accounts: table("analytic_account"), collaborators: table("collaborator"),

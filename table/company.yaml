@@ -10,6 +10,8 @@ columns:
   - { name: name, type: string, flags: [title] }
   - { name: email, type: string }
   - { name: phone, type: string }
+  # P06: a new project's alias takes its company's alias domain (mail.alias.mixin).
+  - { name: alias_domain_id, type: int }
   # Odoo's company website is its partner's.
   - name: website
     type: string

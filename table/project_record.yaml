@@ -182,5 +182,7 @@ invariants:
       }
       cond += ")";
       table.with_condition(sql::expr(cond, params));
-    # Body-checked actions read it too (delete_project's blocker; P06): the shared list.
-    exceptions: !include ../lib/access/body_checked_actions.yaml
+    # delete_project reads delete_blocker here (lib/project/lifecycle.rhai); its body checks the
+    # project's read rule itself (pj::require_manage). Nothing else needs it lifted.
+    exceptions:
+      - { type: action, name: delete_project, when: 'session.uid != ()' }

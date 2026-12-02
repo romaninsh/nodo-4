@@ -10,7 +10,8 @@ import "project/account" as acct;
 import "project/visibility" as vis;
 
 // `h` (built by the action): mail (lib/mail/notify.rhai handles), defaults (the project_defaults
-// row), projects, accounts, aliases, collaborators, stages, columns, subtypes (table handles).
+// row), projects, accounts, aliases, collaborators, stages, columns, subtypes, companies (table
+// handles).
 
 // Odoo's model default for a project's first columns (project.project _default_type_ids): four
 // new stages, each its own row, the last folded (the user's Q-P6-1).
@@ -34,15 +35,24 @@ fn default_columns(h, project_id, author, at) {
     }
 }
 
+// Odoo's alias domain for a new alias: the project's company's, else the creator's company's
+// (mail.alias.mixin; none is configured in the demo, so NULL as Odoo's rows).
+fn alias_domain(h, company_id, author) {
+    let cid = if company_id != () { company_id } else { author.company_id };
+    let c = if cid == () { () } else { h.companies.get(cid) };
+    if c == () { () } else { c.alias_domain_id }
+}
+
 // Creates the project. `vals`: name (trimmed, not empty), partner (a `partner` row or ()),
-// date_start, date (ISO dates or ()). The caller has checked them. Returns the project id.
+// company_id (the customer's company, or ()), date_start, date (ISO dates or ()). The caller
+// has checked them. Returns the project id.
 fn create(h, vals, author, at) {
     let d = h.defaults;
     let stamps = #{ create_uid: author.id, write_uid: author.id, create_date: at, write_date: at };
     let partner_id = if vals.partner == () { () } else { parse_int(`${vals.partner.id}`) };
 
     // 1. The analytic account (timesheets are on by default).
-    let account_id = acct::create(h, vals.name, (), partner_id, author, at);
+    let account_id = acct::create(h, vals.name, vals.company_id, partner_id, author, at);
 
     // 2. The alias, written before the project and pointed at it after (Odoo's two steps).
     let alias = #{
@@ -52,6 +62,7 @@ fn create(h, vals, author, at) {
         alias_contact: "everyone",
         alias_status: "not_tested",
         alias_incoming_local: false,
+        alias_domain_id: alias_domain(h, vals.company_id, author),
     };
     alias.mixin(stamps);
     let alias_id = h.aliases.insert(alias);
@@ -78,6 +89,7 @@ fn create(h, vals, author, at) {
         partner_id: partner_id,
         date_start: vals.date_start,
         date: vals.date,
+        company_id: vals.company_id,
     };
     row.mixin(stamps);
     let pid = h.projects.insert(row);

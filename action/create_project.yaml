@@ -19,11 +19,12 @@ params:
 body: |
   import "project/create" as pc;
   import "project/write" as pw;
+  import "task/move" as mv;
   import "mail/notify" as nt;
+  import "project" as pj;
 
-  let me = session.uid;
-  if me == () { fail("Sign in first"); }
-  let author = table("person").get(me);
+  // The session's manager flag, as project_record's can_* columns read it (pj::author_of).
+  let author = pj::author_of(table("person"), session.uid, session.is_project_manager);
   if author == () || author.is_project_manager != true { fail("Only project managers can create projects"); }
   let name = if args.name == () { "" } else { `${args.name}` };
   name.trim();
@@ -34,12 +35,18 @@ body: |
   let pid = pw::picked(args.partner_id);
   let partner = if pid == () { () } else { table("partner").get(pid) };
   if pid != () && partner == () { fail("Pick a customer from the list"); }
+  // The partner rule is lifted here, so the read proves nothing: a customer of a company I don't
+  // work for is refused explicitly (the task form's rule; Decisions "never rely on a lifted read").
+  if !mv::customer_allowed(#{ company_id: () }, partner, author) { fail("That customer belongs to another company"); }
+  // Odoo's project company follows the customer's (checked in Odoo 2026-12-02: a customer of
+  // San Francisco gave the project and its account company 1).
+  let company_id = if partner == () || partner.company_id == () { () } else { parse_int(`${partner.company_id}`) };
   let defaults = table("project_defaults").where("key", "analytic.project_plan").first();
   if defaults == () { fail("Projects can't be created: the project settings are missing"); }
 
   let mail = nt::handles(table("message"), table("message_partner"), table("notification"), table("follower"), table("follower_subtype"), table("person"), table("outbox"), "create_project");
   let h = #{ mail: mail, defaults: defaults, projects: table("project"), accounts: table("analytic_account"),
     aliases: table("alias"), collaborators: table("collaborator"), stages: table("task_stage"),
-    columns: table("project_column"), subtypes: table("subtype") };
-  let id = pc::create(h, #{ name: name, partner: partner, date_start: ds, date: de }, author, now());
+    columns: table("project_column"), subtypes: table("subtype"), companies: table("company") };
+  let id = pc::create(h, #{ name: name, partner: partner, company_id: company_id, date_start: ds, date: de }, author, now());
   #{ id: id }
