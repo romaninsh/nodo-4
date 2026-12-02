@@ -1,0 +1,78 @@
+# P04, My Tasks and All Tasks: who reads which card (work_card's rule: my to-dos plus the
+# project tasks Odoo's task rules let me read) and who is offered the move between personal
+# columns. The move's own checks (my column, my row, Odoo's task rules) are in
+# tests/scenarios/my_tasks.yaml.
+# To-dos: 68 (Mitchell's), 69 (Marc's alone), 74 (Marc's, shared with Mitchell). Tasks: 232 (Office Design, portal; Marc follows it),
+# 60 (Research & Development, team members only: Mitchell), 53 (R&D, Mitchell and Marc assigned).
+app: nodo
+table: work_card
+cases:
+  - name: Mitchell reads his own to-do card
+    as: users.admin
+    record: { id: 68 }
+    read: { visible: true }
+
+  - name: Marc never reads Mitchell's to-do
+    as: users.demo
+    record: { id: 68 }
+    read: { visible: false }
+
+  - name: Marc reads his own to-do card
+    as: users.demo
+    record: { id: 74 }
+    read: { visible: true }
+
+  - name: Mitchell doesn't read Marc's to-do either
+    as: users.admin
+    record: { id: 69 }
+    read: { visible: false }
+
+  - name: A to-do Marc shares with Mitchell is on both their boards
+    as: users.admin
+    record: { id: 74 }
+    read: { visible: true }
+
+  - name: Mitchell, a project manager, reads a team-members-only project's task
+    as: users.admin
+    record: { id: 60 }
+    read: { visible: true }
+
+  - name: Marc reads a portal project's task on All Tasks
+    as: users.demo
+    record: { id: 232 }
+    read: { visible: true }
+
+  - name: Marc doesn't get a team-members-only project's task he isn't on
+    as: users.demo
+    record: { id: 60 }
+    read: { visible: false }
+
+  - name: Marc reads a team-members-only task he is assigned to
+    as: users.demo
+    record: { id: 53 }
+    read: { visible: true }
+
+  - name: Mitchell is offered the move on a project task card
+    as: users.admin
+    record: { id: 53 }
+    action: move_my_card
+    expect: offered
+
+  - name: Marc is offered the move on his to-do card
+    as: users.demo
+    record: { id: 74 }
+    action: move_my_card
+    expect: offered
+
+  - name: Nobody writes a card directly
+    as: users.admin
+    record: { id: 53 }
+    patch: { name: "Card probe" }
+    expect: refused
+
+  - name: Nobody moves a project task's assignee row directly
+    table: task_user
+    as: users.admin
+    record: { id: 21 }
+    patch: { stage_id: 6 }
+    expect: refused

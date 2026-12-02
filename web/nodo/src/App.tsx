@@ -1,14 +1,17 @@
-import { Suspense, lazy, useState } from "react";
+import { Suspense, lazy, useState, type ReactNode } from "react";
 import { Navigate, Route, Routes, useLocation, useParams } from "react-router";
 import { observer, useConnection } from "@vantage-ui/client/react";
 import { auth } from "./auth";
 import { SignIn } from "./pages/SignIn";
 import { Shell } from "./pages/Shell";
-import { PROJECT_HOME, TODO_HOME, lastArea, newTaskPath, projectPath, projectTaskPanelPath, taskPath, viewPath } from "./lib/routes";
+import { ALL_TASKS, MY_TASKS, PROJECT_HOME, TODO_HOME, lastArea, newTaskPath, projectPath, projectTaskPanelPath, taskPath, viewPath, workPanelPath, workPath } from "./lib/routes";
+const MyTasks = lazy(() => import("./pages/MyTasks").then((m) => ({ default: m.MyTasks })));
+const AllTasks = lazy(() => import("./pages/AllTasks").then((m) => ({ default: m.AllTasks })));
 const TaskPage = lazy(() => import("./pages/TaskPage").then((m) => ({ default: m.TaskPage })));
 // The Project area loads only when opened (the To-do board stays light on a phone).
 const ProjectsPage = lazy(() => import("./pages/ProjectsPage").then((m) => ({ default: m.ProjectsPage })));
-const ProjectOnly = lazy(() => import("./pages/ProjectsPage").then((m) => ({ default: m.ProjectOnly })));
+import { ProjectOnly } from "./pages/ProjectOnly";
+import { AREAS } from "./components/AreaSwitcher";
 const ProjectBoard = lazy(() => import("./pages/ProjectBoard").then((m) => ({ default: m.ProjectBoard })));
 const Gallery = lazy(() => import("./pages/Gallery").then((m) => ({ default: m.Gallery })));
 
@@ -39,6 +42,12 @@ export const App = observer(() => {
     const why = status === "refused" && auth.token() ? "Your session ended. Sign in again." : undefined;
     return <SignIn notice={why} onSignedIn={refresh} />;
   }
+  // A Project-area page: loaded on demand, for Project users only (P04, shared-pieces.md #1).
+  const project = (el: ReactNode) => (
+    <Suspense fallback={<p className="p-6">Loading…</p>}>
+      <ProjectOnly uid={uid}>{el}</ProjectOnly>
+    </Suspense>
+  );
   return (
     <Routes>
       <Route path={TODO_HOME} element={<Shell uid={uid} view="board" onSignedOut={refresh} />} />
@@ -56,18 +65,29 @@ export const App = observer(() => {
         }
       />
       {/* P01: the projects overview and a project's board (with a task's side panel). */}
-      <Route path={PROJECT_HOME} element={<Suspense fallback={<p className="p-6">Loading…</p>}><ProjectOnly uid={uid}><ProjectsPage uid={uid} onSignedOut={refresh} /></ProjectOnly></Suspense>} />
-      <Route path={projectPath(":projectId")} element={<Suspense fallback={<p className="p-6">Loading…</p>}><ProjectOnly uid={uid}><ProjectBoard uid={uid} onSignedOut={refresh} /></ProjectOnly></Suspense>} />
+      <Route path={PROJECT_HOME} element={project(<ProjectsPage uid={uid} onSignedOut={refresh} />)} />
+      <Route path={projectPath(":projectId")} element={project(<ProjectBoard uid={uid} onSignedOut={refresh} />)} />
       {/* P02 (Q-F1): a blank task page in a project (a static "new" wins over :taskId). */}
-      <Route path={newTaskPath(":projectId")} element={<Suspense fallback={<p className="p-6">Loading…</p>}><ProjectOnly uid={uid}><TaskPage uid={uid} creating /></ProjectOnly></Suspense>} />
-      <Route path={projectTaskPanelPath(":projectId", ":taskId")} element={<Suspense fallback={<p className="p-6">Loading…</p>}><ProjectOnly uid={uid}><ProjectBoard uid={uid} onSignedOut={refresh} /></ProjectOnly></Suspense>} />
+      <Route path={newTaskPath(":projectId")} element={project(<TaskPage uid={uid} creating />)} />
+      <Route path={projectTaskPanelPath(":projectId", ":taskId")} element={project(<ProjectBoard uid={uid} onSignedOut={refresh} />)} />
+      {/* P04: My Tasks and All Tasks, each view with a card's panel over it (static paths win over :projectId). */}
+      <Route path={workPath("my", "board")} element={project(<MyTasks uid={uid} view="board" onSignedOut={refresh} />)} />
+      <Route path={workPath("my", "list")} element={project(<MyTasks uid={uid} view="list" onSignedOut={refresh} />)} />
+      <Route path={workPanelPath("my", "task", ":id")} element={project(<MyTasks uid={uid} view="board" panel="task" onSignedOut={refresh} />)} />
+      <Route path={workPanelPath("my", "todo", ":id")} element={project(<MyTasks uid={uid} view="board" panel="todo" onSignedOut={refresh} />)} />
+      <Route path={workPath("all", "list")} element={project(<AllTasks uid={uid} view="list" onSignedOut={refresh} />)} />
+      <Route path={workPath("all", "board")} element={project(<AllTasks uid={uid} view="board" onSignedOut={refresh} />)} />
+      <Route path={workPanelPath("all", "task", ":id")} element={project(<AllTasks uid={uid} view="list" panel="task" onSignedOut={refresh} />)} />
+      <Route path={workPanelPath("all", "todo", ":id")} element={project(<AllTasks uid={uid} view="list" panel="todo" onSignedOut={refresh} />)} />
+      <Route path={`${PROJECT_HOME}/my`} element={<Moved to={MY_TASKS} />} />
+      <Route path={`${PROJECT_HOME}/all`} element={<Moved to={ALL_TASKS} />} />
       {/* The old addresses (before the areas), kept for links and bookmarks. */}
       <Route path="/list" element={<Moved to={viewPath("list")} />} />
       <Route path="/calendar" element={<Moved to={viewPath("calendar")} />} />
       <Route path="/activity" element={<Moved to={viewPath("activity")} />} />
       <Route path="/task/:id" element={<MovedTask />} />
       {/* `/`: the area used last (P01); anything unknown: To-do. */}
-      <Route path="/" element={<Moved to={lastArea() === "project" ? PROJECT_HOME : TODO_HOME} />} />
+      <Route path="/" element={<Moved to={AREAS.find((a) => a.area === lastArea())?.home ?? TODO_HOME} />} />
       <Route path="*" element={<Moved to={TODO_HOME} />} />
     </Routes>
   );

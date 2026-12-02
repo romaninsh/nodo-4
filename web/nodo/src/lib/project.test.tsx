@@ -88,7 +88,7 @@ describe("project helpers (P01)", () => {
 
 describe("AreaSwitcher", () => {
   it("names the current area and lists the others", async () => {
-    render(<MemoryRouter><AreaSwitcher current="project" show /></MemoryRouter>);
+    render(<MemoryRouter><AreaSwitcher current="project" me={{ is_project_user: true }} /></MemoryRouter>);
     const trigger = screen.getByRole("button", { name: /Area: Project/ });
     expect(trigger.textContent).toBe("Project ");
     fireEvent.keyDown(trigger, { key: "Enter" });
@@ -98,7 +98,7 @@ describe("AreaSwitcher", () => {
     expect(lastArea()).toBe("project");
   });
   it("is hidden from people without Project", () => {
-    const { container } = render(<MemoryRouter><AreaSwitcher current="todo" show={false} /></MemoryRouter>);
+    const { container } = render(<MemoryRouter><AreaSwitcher current="todo" me={{ is_project_user: false }} /></MemoryRouter>);
     expect(container.textContent).toBe("");
   });
 });

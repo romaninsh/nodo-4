@@ -5,6 +5,7 @@
 // Spec: agents/chunks/P01-boards/notes/move-task.md, card-actions.md, events.md.
 import "odoo_mail" as m;
 import "board" as b;
+import "board/order" as ord;
 import "mail/followers" as fl;
 import "mail/notify" as nt;
 import "outbox" as ob;
@@ -252,36 +253,9 @@ fn dependants_after(deps, tasks, projects, tid, old_state, new_state) {
 
 // ---- The board's order and Odoo's resequence (move-task.md, "order").
 
-// Odoo's project card order: priority desc, sequence, state, deadline (none last), id desc.
-// Rows carry `nid` (the id as an int). The same order as table/board_task.yaml `board_rank`
-// (the board's SQL sort): change both together.
-fn task_cmp(a, b) {
-    let pa = if a.priority == () { "0" } else { a.priority };
-    let pb = if b.priority == () { "0" } else { b.priority };
-    if pa != pb { return if pa > pb { -1 } else { 1 }; }
-    let sa = b::seq(a);
-    let sb = b::seq(b);
-    if sa != sb { return if sa < sb { -1 } else { 1 }; }
-    let ta = if a.state == () { "" } else { a.state };
-    let tb = if b.state == () { "" } else { b.state };
-    if ta != tb { return if ta < tb { -1 } else { 1 }; }
-    if a.date_deadline != b.date_deadline {
-        if a.date_deadline == () { return 1; }
-        if b.date_deadline == () { return -1; }
-        return if `${a.date_deadline}` < `${b.date_deadline}` { -1 } else { 1 };
-    }
-    if a.nid == b.nid { 0 } else if a.nid > b.nid { -1 } else { 1 }
-}
-
-fn task_order(rows) {
-    let out = [];
-    for r in rows {
-        let i = 0;
-        while i < out.len() && task_cmp(out[i], r) <= 0 { i += 1; }
-        out.insert(i, r);
-    }
-    out
-}
+// Odoo's project card order (priority desc, sequence, state, deadline, id desc):
+// lib/board/order.rhai `task_cmp`, the same as the boards' SQL `board_rank`.
+fn task_order(rows) { ord::sorted(rows, "task") }
 
 // The cards a project column shows (the board's filter): active, shown in the project, not
 // under a template, open unless the board shows closed ones too.

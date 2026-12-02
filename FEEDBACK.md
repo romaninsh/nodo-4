@@ -283,6 +283,55 @@
   body-checked action is one line there). Tables whose rule only throws keep their own lists
   (the user kept those rules). Wanted still: exceptions that follow a relation, or rules that
   run in scenario tests without raw SQL (an OR of relation closures).
+- **Step C spike (arch-07, 2026-12-02): the OR as one relation to a query table doesn't hold.**
+  Reads matched exactly; writes did not. The three entries below say why. The shared list stays
+  as it is (55 lines).
+
+## A relation's `where` in a rule takes equality only; `in` is refused on `expr:` columns (arch-07)
+- **Wanted**: Odoo's task rule without raw SQL: `t.ref("readers").where("user_id", "in",
+  [session.uid, 0]).exists()` (0 = "the project is open to everyone"), and "no company or one of
+  mine" with `company_ids` read at sign-in.
+- **Happened**: `operator "in" isn't supported in a relation's where (expected eq/is/is_not)`.
+  An `expr:` column `coalesce(company_id, 0)` with `where("company_key", "in", companies + [0])`
+  gives `where(column, "in", values) isn't supported on an expression column`. `in` on the
+  stored `company_id` can't match NULL, and AND is the only way to join two conditions, so "NULL
+  or one of my companies" can't be said from the session.
+- **Workaround tried**: spell "everyone" out as one row per internal user, and check companies
+  live in the query table through `res_company_users_rel`. Reads then matched today's rule (same
+  ids and md5 for Mitchell, Marc and Monica), but the companies came from Odoo's tables at every
+  read. That is against the decision that rules read the session only. Kept: the raw-SQL rule.
+- **Wanted**: `in` in a relation's `where` and on `expr:` columns. Or a NULL-matching list form,
+  such as `where(col, "in_or_null", list)`.
+
+## A write check over a relation can't see the row being inserted (arch-07)
+- **Wanted**: `task` narrowed by `t.ref("readers")…exists()`, where `task_reader` is a
+  `postgres:` query table over `project_task` and its link tables, and a new task in a project
+  the person may use passes the check.
+- **Happened**: every insert is refused, live and in scenario tests: `record does not belong to
+  this set (table: "task", outside_set: "task")`. This happened for Marc in a portal project and
+  for Mitchell in a team-only project he is a member of. The check reads the relation for a row
+  that isn't in `project_task` yet. In scenario tests the query table is an empty table filled by
+  fixtures, so a new id never has reader rows. For patches, the check over the written values
+  failed live: `operator does not exist: text = boolean` from `is_template IS DISTINCT FROM true`
+  over untyped parameters. The old raw-SQL rule casts each column for this reason. The access
+  test reported "the write failed, not refused". A patch of a row outside the set was refused
+  correctly.
+- **Workaround**: none for creates. Each creating action (create_task, quick_add_task,
+  duplicate_task, convert_to_task, the repeating next occurrence) would keep an exception. That
+  is what Step C was meant to remove.
+- **Wanted**: an insert checked after the atomic block, against the rows the block wrote. Or the
+  relation part of a rule evaluated on the stored row after the write. Also: typed parameters (or
+  casts) in the write check of a `where(col, "is_not", true)` on Postgres.
+
+## A body under a relation rule can't refuse over rows the person can't see (arch-07)
+- **Happened**: archive_task, unarchive_task, delete_task and duplicate_task refuse the whole
+  operation when a sub-task carried along is one the person can't change (P02 security review,
+  scenario `subtask-not-mine`). With the rule applied to the body, `table("task")` hides that
+  sub-task. Marc's archive then succeeded on the parent alone, and the hidden sub-task stayed
+  active.
+- **Workaround**: none needed while those actions are excepted. Without the exception, the body
+  would need an unnarrowed count, such as an `expr:` column with the number of sub-tasks shown
+  under the task, to tell "none" from "hidden".
 
 ## An api-client `insert.body` with a `let` fails at first use, with the caller's line (P03)
 - **Wanted**: `table/email_out.yaml`'s `api.insert.body` building the Mailtrap request with a
@@ -317,3 +366,36 @@
   api-client retries on its own, so each later send took exactly 16 s and the button ran 81 s
   for 6 emails, with nothing in the log about the waits.
 - **Wanted**: a log line per retried 429 (and its wait), so an admin sees why a run is slow.
+
+## A row action runs only on its action's own table: a mixed list pays one get per card (P04)
+- **Happened**: My Tasks and All Tasks list both kinds of card from one table key
+  (`work_card`, its own rule: my to-dos OR the project tasks I may read), but the card's clicks
+  are actions whose `table:` is `todo` (toggle_done, set_priority, …) or `board_task`
+  (set_task_state, …). An entity lists only actions of its own table, so the web reads the
+  card's row from the kind's own entity by id at the first click (`db.todos.ref(id).load()`):
+  one `get` per card clicked. The other way, a thin copy of each action with `table:
+  work_card`, copies bodies (against the reuse rule).
+- **Wanted**: an entity row action that names another table's action and passes the row's key
+  (`row_actions: [todo.toggle_done]`), or an action that accepts several tables.
+
+## An `instant` entity read with a sort opens a second pipeline for the same rows (P04)
+- **Happened**: `stages`, `activity_types` (`api: { load: instant }`) are sent whole at connect,
+  and every screen also opens them `.sort("sequence", "asc")`: the server ran two queries and
+  kept two pipelines per connection for the same 7 / 14 rows (seen in the WebSocket trace: 12
+  `open_table` on My Tasks where 8 tables are used; the tags entry in api/nodo.yaml noted the
+  same in chunk 06). `subtypes` (instant, 88 rows, 15 KB) went to every board though only the
+  chatter reads it.
+- **Workaround**: `load: instant` removed from the three; first card on My Tasks 197–230 ms →
+  191–219 ms, 4 fewer queries per connection.
+- **Wanted**: a sorted collection over an `instant` entity served from the instant rows (sorted
+  on the client, or the instant load taking the entity's `default_sort`), or a warning in
+  `api:<name>` when both pipelines are open.
+
+## The OR of two relation closures: only task vs todo_detail is left (P04)
+- **Happened**: `work_card` (My Tasks / All Tasks) first copied the raw SQL a third time. It now
+  reaches `todo_detail`'s rule through a relation (`t.ref("detail").exists()`, plus
+  `has_template_ancestor is_not true` and an `on_board` expr column for "a task, or a to-do I
+  am assigned to"): same ids, count and md5, for Mitchell (176), Marc (146) and Monica (113);
+  0.17 → 0.30 ms for Marc's whole list. What is left of the entry above is `task`'s own copy
+  of the project-task half (a rule can't reach its own table through a relation).
+- **Wanted**: `table.where(|t| t.ref("a").exists() || t.ref("b").exists())` in a rule.

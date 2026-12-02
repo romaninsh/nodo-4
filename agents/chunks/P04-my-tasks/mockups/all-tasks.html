@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>P04 wireframe: All Tasks (list and board across projects)</title>
+<style>
+  body { font: 14px/1.4 system-ui, sans-serif; margin: 0; background: #f6f6f8; color: #222; }
+  .note { background: #fffbe6; border: 1px dashed #c9a800; padding: 8px 12px; margin: 12px; font-size: 13px; }
+  header { display: flex; gap: 10px; align-items: center; padding: 8px 12px; background: #fff; border-bottom: 1px solid #ddd; }
+  .seg { display: inline-flex; border: 1px solid #bbb; border-radius: 6px; overflow: hidden; } .seg span { padding: 4px 10px; } .seg .on { background: #714b67; color: #fff; }
+  .btn { background: #714b67; color: #fff; border-radius: 5px; padding: 4px 12px; font-weight: 600; }
+  .search { flex: 1; max-width: 420px; border: 1px solid #bbb; border-radius: 18px; padding: 5px 12px; color: #888; }
+  .chip { border: 1px solid #bbb; border-radius: 14px; padding: 3px 10px; font-size: 13px; background: #fff; }
+  .chip.on { background: #efe6ee; border-color: #714b67; }
+  .strip { display: flex; gap: 14px; align-items: center; padding: 8px 12px; background: #fff; border-bottom: 1px solid #ddd; flex-wrap: wrap; }
+  .muted { color: #777; font-size: 12px; } .red { color: #c22; font-weight: 600; }
+  .pill { border-radius: 10px; padding: 1px 8px; font-size: 12px; font-weight: 600; background: #d8f2dc; color: #1e7a32; }
+  .sb { border: 1px solid #ccc; border-radius: 6px; padding: 3px 10px; font-size: 12px; background: #fff; }
+  .sb.later { border-style: dashed; color: #aaa; }
+  .bar { display: flex; gap: 8px; align-items: center; padding: 8px 12px; }
+  .board { display: flex; gap: 12px; padding: 0 12px 12px; align-items: flex-start; }
+  .col { width: 290px; background: #ecebef; border-radius: 8px; padding: 8px; flex-shrink: 0; }
+  .col h3 { margin: 0; font-size: 15px; display: flex; align-items: center; gap: 6px; }
+  .col h3 .plus { margin-left: auto; font-size: 18px; }
+  .prog { display: flex; height: 7px; border-radius: 4px; overflow: hidden; background: #ddd; width: 75%; margin: 6px 0; }
+  .card { background: #fff; border-radius: 6px; border: 1px solid #ddd; padding: 9px 10px 8px 13px; margin-top: 8px; position: relative; }
+  .card .line { position: absolute; left: 0; top: 0; bottom: 0; width: 4px; border-radius: 6px 0 0 6px; }
+  .t { font-weight: 600; font-size: 15px; } .row { font-size: 13px; color: #555; margin-top: 2px; }
+  .tag { display: inline-block; border-radius: 9px; padding: 0 7px; font-size: 11px; margin: 4px 3px 0 0; }
+  .foot { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 13px; }
+  .av { display: inline-flex; width: 22px; height: 22px; border-radius: 50%; background: #e3d7e1; font-size: 9px; align-items: center; justify-content: center; }
+  .state { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #bbb; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; }
+  .s-cr { border-color: #e89b00; color: #e89b00; } .s-ap { border-color: #2e9a4b; color: #2e9a4b; }
+  .s-dn { background: #2e9a4b; border-color: #2e9a4b; color: #fff; } .s-cx { border-color: #c22; color: #c22; } .s-wt { border-color: #2a7ab8; color: #2a7ab8; }
+  .stars { color: #f3b400; letter-spacing: -1px; } .stars .off { color: #ccc; }
+  .folded { width: 38px; background: #ecebef; border-radius: 8px; writing-mode: vertical-rl; padding: 10px 8px; color: #555; }
+  .dim { opacity: .5; }
+  .quick { background: #fff; border: 2px solid #714b67; border-radius: 6px; padding: 8px; margin-top: 8px; }
+  .quick .in { border-bottom: 1px solid #714b67; padding: 3px 0; color: #999; }
+  .anat { display: grid; grid-template-columns: 330px 1fr; gap: 16px; margin: 12px; background: #fff; border: 1px solid #ddd; padding: 12px; }
+  .anat ol { margin: 0; padding-left: 20px; font-size: 13px; } .anat li { margin-bottom: 4px; }
+  .num { display: inline-block; background: #714b67; color: #fff; border-radius: 50%; width: 16px; height: 16px; font-size: 10px; text-align: center; line-height: 16px; margin-right: 4px; }
+  .env { font-size: 12px; color: #714b67; }
+  .toast { position: relative; margin: 8px 12px; background: #333; color: #fff; padding: 8px 12px; border-radius: 6px; width: 520px; }
+  h2 { margin: 18px 12px 6px; font-size: 15px; }
+  .nav span { padding: 4px 10px; border-radius: 5px; } .nav .on { background: #efe6ee; font-weight: 600; }
+  table { border-collapse: collapse; width: calc(100% - 24px); margin: 0 12px; background: #fff; font-size: 13px; }
+  th, td { border-bottom: 1px solid #e3e3e3; padding: 6px 8px; text-align: left; vertical-align: middle; }
+  th { background: #fafafa; font-weight: 600; } .grp td { background: #f1eef1; font-weight: 600; }
+  .kind { font-size: 12px; color: #777; }
+  .check { width: 16px; height: 16px; border-radius: 50%; border: 2px solid #bbb; display: inline-block; }
+</style>
+</head>
+<body>
+<div class="note"><b>Wireframe, not styling.</b> All Tasks: every project task I may read, and my own to-dos,
+across projects. List by default, Board grouped by project. Spec: notes/all-tasks.md. Sample rows
+are Mitchell's (a project manager: he reads every project's tasks) on 2026-12-02.</div>
+
+<header>
+  <span class="seg"><span>To-do</span><span class="on">Project</span></span>
+  <span class="nav"><span>Projects</span><span>My Tasks</span><span class="on">All Tasks</span></span>
+  <span class="search">Search title, project, assignee, tag…</span>
+  <span class="seg"><span class="on">List</span><span>Board</span></span>
+  <span class="muted" style="margin-left:auto">Mitchell Admin</span> <span>⎋</span>
+</header>
+<div class="strip">
+  <span class="chip on">✓ Project tasks</span><span class="chip on">✓ To-dos</span>
+  <span class="chip">Mine</span><span class="chip">Unassigned</span><span class="chip">Followed</span>
+  <span class="sb">Filters: Open ✕ ▾</span>
+  <span class="sb">Group by: none ▾</span>
+  <span class="sb">☐ Show sub-tasks</span>
+  <span class="muted" style="margin-left:auto">1-80 of 107 · Load more</span>
+</div>
+<div class="muted" style="margin:6px 12px">Filters menu: Open / Closed, Deadline: Overdue / Future, Priority, Favourite projects. Group by: Project, Stage, Assignee, Priority, Deadline.</div>
+
+<table>
+  <tr><th>☐</th><th>Title</th><th>Project</th><th>Assignees</th><th>Deadline</th><th>Priority ↓</th><th>Next activity</th><th>Tags</th><th>State</th><th>Stage</th><th>⚙</th></tr>
+  <tr><td>☐</td><td>Order printer toner (2 boxes)</td><td class="kind">🔒 To-do</td><td><span class="av">MD</span><span class="av">MA</span></td><td>In 2 days</td><td class="stars">★★★</td><td>📞 Call Marc about the toner</td><td><span class="tag" style="background:#d9e8fb">Finance</span><span class="tag" style="background:#d6f1f5">Office</span></td><td><span class="check"></span></td><td class="muted">—</td><td></td></tr>
+  <tr><td>☐</td><td>Energy Certificate</td><td>Office Design</td><td><span class="av">MA</span></td><td class="red">2 days ago</td><td class="stars">★<span class="off">★★</span></td><td>✉ Follow-up email</td><td></td><td><span class="state"></span></td><td>In Progress</td><td></td></tr>
+  <tr><td>☐</td><td>Room 2: Decoration</td><td>Office Design</td><td><span class="av">MA</span></td><td>In 2 days</td><td class="stars">★<span class="off">★★</span></td><td></td><td></td><td><span class="state"></span></td><td>In Progress</td><td></td></tr>
+  <tr><td>☐</td><td>Planning and budget</td><td>Research &amp; Development</td><td><span class="av">MD</span><span class="av">MA</span></td><td class="red">8 days ago</td><td class="stars">★<span class="off">★★</span></td><td></td><td></td><td><span class="state s-ap">✓</span></td><td>In Progress</td><td></td></tr>
+  <tr><td>☐</td><td>Social network integration</td><td>Research &amp; Development</td><td><span class="av">MD</span></td><td></td><td class="stars">★<span class="off">★★</span></td><td></td><td></td><td><span class="state"></span></td><td>In Progress</td><td></td></tr>
+  <tr><td>☐</td><td>Analyst5: shared from This Week</td><td class="kind">🔒 To-do</td><td><span class="av">MD</span></td><td></td><td class="stars">★<span class="off">★★</span></td><td></td><td></td><td><span class="check"></span></td><td class="muted">—</td><td></td></tr>
+  <tr><td>☐</td><td>ImplP03: rating check</td><td>Office Design</td><td></td><td></td><td class="stars"><span class="off">★★★</span></td><td></td><td></td><td><span class="state"></span></td><td>New</td><td></td></tr>
+</table>
+<div class="muted" style="margin:6px 12px">Click a task row → its full page (/project/task/:id). Click a to-do row → the to-do panel. Stars and the state button work in the row.
+Optional columns (⚙): Customer, Milestone, Time remaining, My column. Multi-select and bulk edits: Q-M3.</div>
+
+<h2>Grouped by Project (List)</h2>
+<table>
+  <tr class="grp"><td colspan="11">▾ To-do (31)</td></tr>
+  <tr class="grp"><td colspan="11">▸ ACME - S00037 - Acme Corporation - Sales Order (2)</td></tr>
+  <tr class="grp"><td colspan="11">▸ After-Sales Services (3)</td></tr>
+  <tr class="grp"><td colspan="11">▸ Office Design (28)</td></tr>
+</table>
+
+<h2>Board (grouped by project)</h2>
+<div class="board">
+  <div class="col"><h3>🔒 To-do <span class="muted">31</span></h3>
+    <div class="card"><div class="t">Order printer toner (2 boxes)</div><div class="row">📅 In 2 days</div>
+      <div class="foot"><span class="stars">★★★</span><span style="margin-left:auto" class="av">MA</span><span class="check"></span></div></div>
+    <div class="muted" style="margin-top:6px">no quick add here (Odoo's "None" column has none)</div>
+  </div>
+  <div class="col"><h3>Office Design <span class="muted">28</span> <span class="plus">+</span></h3>
+    <div class="prog"><span style="width:75%;background:#ccc"></span><span style="width:15%;background:#2e9a4b"></span><span style="width:10%;background:#e89b00"></span></div>
+    <div class="card"><div class="t">Energy Certificate</div><div class="row">👤 Joel Willis · ⚑ Final Phase</div><div class="row">In Progress</div>
+      <div class="foot"><span class="stars">★<span class="off">★★</span></span><span style="margin-left:auto" class="av">MA</span><span class="state"></span></div></div>
+  </div>
+  <div class="col"><h3>Research &amp; Development <span class="muted">9</span> <span class="plus">+</span></h3>
+    <div class="card"><div class="t">Planning and budget</div><div class="row">In Progress</div>
+      <div class="foot"><span class="stars">★<span class="off">★★</span></span><span style="margin-left:auto" class="av">MA</span><span class="state s-ap">✓</span></div></div>
+  </div>
+</div>
+<div class="note">Board rules: a card opens in the task side panel (a to-do in its panel). Dragging between project columns:
+Q-M2 (recommended: none here). <b>+</b> adds a task to that project's first stage. No "add column" (projects are created in P06's form).</div>
+
+<h2>States</h2>
+<div class="bar">
+  <span class="sb">No task found. Let's create one!</span>
+  <span class="sb">No task matches these filters · Clear filters</span>
+  <span class="sb">Phone: list as cards (title, project, stage, stars); board one column at a time</span>
+</div>
+</body>
+</html>

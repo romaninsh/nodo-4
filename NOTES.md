@@ -190,3 +190,29 @@ Measured on 2026-12-02 on the desktop (Pending events page) and in an isolated t
 | Send pending emails, delivering | one POST per recipient to the Mailtrap sandbox, then one notification patch | the first send 0.8 s; every further send 16 s apart (6 emails in 81 s) | the sandbox throttles (free plan) and Vantage's api-client retries the 429 itself before answering; acceptable for a button an admin presses, noted in FEEDBACK.md. A run holds the button until it ends |
 | task page with ratings (`/project/task/28`) | the task by id (three more `expr:` subqueries: average, count, open requests); the `ratings` window only when the chip is opened | under 10 ms | chip on screen with the page; no list until clicked |
 | board card smiley | two more `expr:` columns on the one `board_task` window | no measurable change | no per-card query |
+
+### Task rule as relations (arch-07 spike, not kept)
+
+Measured on 2026-12-02 with psql `EXPLAIN ANALYZE` on odoo3-db (138 project tasks, 4 internal
+users), the rule's condition alone over every task. Pages weren't profiled: the spike failed on
+writes first (agents/chunks/P02-task-form/architecture-review.md, "Step C outcome").
+
+| screen / action | queries | slowest | notes |
+|---|---|---|---|
+| task rule today (raw SQL OR of four `IN` subqueries), Marc | one condition on the `task` query | 0.16 ms | the rule kept |
+| spike: one `EXISTS` over `task_reader` (task × internal user join), Marc | one condition on the `task` query | 0.40 ms | Postgres pushes `task_id =` and `user_id =` into the join; same 128 ids (md5 equal) |
+| spike: `task_company_reader` (project manager), Mitchell | one condition on the `task` query | 0.27 ms | same 136 ids |
+
+### My Tasks and All Tasks (P04)
+
+Measured on 2026-12-02 signed in as Mitchell in an isolated tab, query log on, on the demo data
+(Mitchell: 70 open cards, 31 to-dos and 39 project tasks).
+
+| screen / action | queries | slowest | notes |
+|---|---|---|---|
+| My Tasks (`/project/my-tasks`, cold tab) | one `work_card` window (70 rows, every card line an `expr:` subquery of the same query), `personal_stage` (shared with the column tools), and the card lookups shared with the To-do board: tags, people, todo_activity, shared_notice, email_notice; the shell's subtype and activity_type | work_card 25 ms | first card drawn 0.19–0.22 s after navigation (see the before/after row below; the earlier "5.2 s" was `performance.now()` read after two MCP tool round trips, not the page); no per-card query |
+| My Tasks cold open, before / after the P04 performance pass (scripted in one Playwright call: `goto`, then wait for the first `[data-card-id]`; WebSocket spy on `open_table` / `rows`) | before: 12 `open_table` on connect (stages, activity_types twice each: `load: instant` plus the sorted collection; subtypes instant, 15 KB, unused on boards) and the projects-overview chunks (ProjectsPage, ProjectRow, useFavorite: ~12 KB) loaded only for the `ProjectOnly` guard. After: 8 `open_table`, one per table, all sent in the same millisecond after `welcome` (no waterfall); `ProjectOnly` its own module | work_card rows (70 cards, 60 KB) arrive 130–150 ms after navigation, last of the 8 | first card drawn: before 197–230 ms, after 191–219 ms (6 cold reloads, one right after an API reload: 212–219 ms); a brand-new browser context, sign-in then My Tasks: sign-in 166 ms, My Tasks 300 ms. The same harness: To-do board 188–208 ms, Office Design board 186–212 ms, All Tasks 191–222 ms. Within the 1 s budget; the gain is mostly fewer queries per connection (also on To-do and project boards) |
+| All Tasks list (`/project/tasks`) | one `work_card` window of 80 (Load more grows the same window by 80), the same lookups | under 30 ms | the board view reads the same single window (up to 500 cards, Odoo's order): never two collections at once |
+| `move_my_card`, project task (drag 261 Today → This Week) | my assignee row by (task, user), the task-rule check (task, follower, assignee reads), ONE patch of my row, ONE patch of the task's stamps | well under a second; the card moves through NOTIFY | no message, no event, no sequence written (Q-M1) |
+| `move_my_card`, to-do (drag 260 Today → This Week, below 139) | my row, the column's to-dos in one `in` read, my row patch, the stamps, the to-dos renumbered from the drop down (2 UPDATEs here) | well under a second | project tasks in the column untouched (53, 103, 259 kept their numbers) |
+| card clicks on My Tasks / All Tasks (stars, state, done, colour) | one `get` of the kind's own row (todos / board_tasks) at a card's first click, then the action | | the record stays in the client afterwards; FEEDBACK.md "A row action can only run on its action's own table" |

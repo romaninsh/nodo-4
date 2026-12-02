@@ -71,6 +71,9 @@
 - { type: action, name: delete_task, when: 'session.uid != ()' }
 - { type: action, name: task_description_version, when: 'session.uid != ()' }
 
+# My Tasks (P04): my column of either kind (my own link row; Odoo's task rules for a task).
+- { type: action, name: move_my_card, when: 'session.uid != ()' }
+
 # Emails (P03): the admin's Send pending emails, run on the desktop by the sender named in
 # lib/mail/sender.rhai; its body refuses anyone else and skips gone records.
 - { type: action, name: send_pending_emails, when: 'session.uid != ()' }

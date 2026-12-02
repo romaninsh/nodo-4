@@ -1,32 +1,15 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { Navigate } from "react-router";
+import { useState, type ReactNode } from "react";
 import { observer, useCollection } from "@vantage-ui/client/react";
 import { Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useFavorite } from "@/lib/useFavorite";
 import { useMedia } from "@/lib/useMedia";
-import { projectPath, TODO_HOME } from "@/lib/routes";
-import { useToast } from "@/components/Toast";
+import { projectPath } from "@/lib/routes";
 import { ProjectShell } from "@/components/project/ProjectShell";
 import { GRID, ProjectRow, type ProjectLookups } from "@/components/project/ProjectRow";
 import type { Projects } from "../vantage.gen";
 import { useDb } from "../db";
-
-// Only Project users have the Project area; others land on To-do with a word why
-// (project-area.md).
-export const ProjectOnly = observer(({ uid, children }: { uid: number; children: ReactNode }) => {
-  const db = useDb();
-  const toast = useToast();
-  const people = useCollection(db.people.sort("login", "asc"));
-  const me = people.items.find((p) => p.id === String(uid));
-  const refused = people.loadState === "complete" && (!me || me.is_project_user !== true);
-  useEffect(() => {
-    if (refused) toast("Project is for project users");
-  }, [refused, toast]);
-  if (refused) return <Navigate to={TODO_HOME} replace />;
-  return <>{children}</>;
-});
 
 type Chip = "mine" | "favourites" | "followed" | "late";
 const CHIPS: { key: Chip; label: string }[] = [

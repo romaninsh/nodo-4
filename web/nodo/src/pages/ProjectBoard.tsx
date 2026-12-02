@@ -6,10 +6,11 @@ import { cn } from "@/lib/utils";
 import { plainError } from "@/lib/errors";
 import { useMedia } from "@/lib/useMedia";
 import { deadlineGroup } from "@/lib/filters";
-import { initials } from "@/lib/format";
+import { Avatar } from "@/components/Avatar";
 import { colleaguePeople } from "@/lib/people";
 import { PROJECT_DEFAULT, eventsToast, nextOccurrenceText, projectDates, projectWhere, statusOf, type ProjectFilters } from "@/lib/project";
-import { BAR_STATES, PRIORITY_GROUPS, STATE_STYLE, stateLabel as stateWord } from "@/lib/task";
+import { PRIORITY_GROUPS, stateLabel as stateWord, stateSegments } from "@/lib/task";
+import { addTask } from "@/lib/cardActions";
 import { relativeTime } from "@/lib/projectTime";
 import { PROJECT_HOME, newTaskPath, projectPath, projectTaskPanelPath } from "@/lib/routes";
 import { useToast } from "@/components/Toast";
@@ -164,14 +165,7 @@ const ProjectBoardCore = observer(({ uid, onSignedOut }: { uid: number; onSigned
     loading,
     noun: "task",
     foldKey: `project.${projectId}.${uid}`,
-    segments: (column) => {
-      const counts = new Map<string, number>();
-      column.cards.forEach((t) => counts.set(t.state ?? "01_in_progress", (counts.get(t.state ?? "01_in_progress") ?? 0) + 1));
-      return {
-        all: BAR_STATES.map((s) => ({ key: s, label: stateWord(s), colour: STATE_STYLE[s]!.bar, count: counts.get(s) ?? 0 })),
-        of: (t) => t.state ?? "01_in_progress",
-      };
-    },
+    segments: (column) => stateSegments(column.cards),
     findCard,
     move: async (card, column, afterId) => {
       const c = column as TaskColumn;
@@ -211,13 +205,7 @@ const ProjectBoardCore = observer(({ uid, onSignedOut }: { uid: number; onSigned
             const words = eventsToast(events, column.label, project?.partner_name, "Added in");
             if (words) toast(words);
           }}
-          submit={async (name, userIds) => {
-            const run = db.run.quick_add_task.start({ project_id: Number(projectId), stage_id: Number(c.stage!.type_id), name, user_ids: userIds });
-            const out = await run.done;
-            if (!out.ok) return { ok: false, message: plainError(run.error?.message, "Could not add the task") };
-            const v = out.value as { id?: number | string; events?: string[] } | undefined;
-            return { ok: true, id: String(v?.id ?? ""), events: v?.events ?? [] };
-          }}
+          submit={(name, userIds) => addTask(db, { project_id: Number(projectId), stage_id: Number(c.stage!.type_id), name, user_ids: userIds })}
         />
       );
     },
@@ -306,9 +294,7 @@ const ProjectBoardCore = observer(({ uid, onSignedOut }: { uid: number; onSigned
           {!phone && project.manager_name && (
             <span className="flex items-center gap-1 text-muted-foreground">
               Manager
-              <span title={project.manager_name} className="flex size-6 items-center justify-center rounded-full bg-primary/15 text-[10px] font-semibold text-primary">
-                {initials(project.manager_name)}
-              </span>
+              <Avatar name={project.manager_name} />
             </span>
           )}
           {/* The smart-button row: P01 fills "Tasks"; later parts add milestones, updates, rating, time. */}

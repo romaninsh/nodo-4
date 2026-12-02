@@ -44,5 +44,8 @@ nodo-4: a copy of Odoo 20 To-do on the same Odoo database (complement). Rebuild 
   emails" on the desktop's Pending events page delivers what is waiting (stage emails as Odoo
   renders them, notices, Send again), rating requests written and held, smileys and the task's
   Last rating
+- [ ] Project P04 My Tasks and All Tasks: built (branch project-04-my-tasks): my columns with my
+  to-dos and project tasks together (move, reorder with tasks keeping their project's order,
+  quick add a to-do or a task), All Tasks list and board; one app header with the Project nav
 - [ ] Performance pass (per chunk)
 - [ ] Handover

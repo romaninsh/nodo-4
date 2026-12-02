@@ -1,0 +1,181 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# A card of either kind on My Tasks and All Tasks (P04): a to-do of mine or a project task I may
+# read, as one read-only key over project_task. Its own key because `todo` and `board_task` each
+# carry one kind's rule. `kind` says which ("todo": no project and no parent; else "task"); the
+# card's clicks run on the kind's own entity (todos.*, board_tasks.*), the move between my
+# columns is this key's row action `move_my_card`.
+# Spec: agents/chunks/P04-my-tasks/notes/my-tasks-board.md "Data", all-tasks.md "Data".
+datasource: odoo
+table: project_task
+title: Work card
+allow: { actions: [] }
+columns:
+  - { name: id, type: int, flags: [id] }
+  - { name: name, type: string, label: Title, flags: [title, searchable] }
+  - { name: priority, type: string, enum: ["0", "1", "2", "3"] }
+  - name: state
+    type: string
+    enum: [01_in_progress, 02_changes_requested, 03_approved, 04_waiting_normal, 1_done, 1_canceled]
+  - { name: active, type: bool }
+  - { name: sequence, type: int }
+  - { name: color, type: int }
+  - { name: project_id, type: int, label: Project }
+  - { name: stage_id, type: int, label: Stage }
+  - { name: parent_id, type: int }
+  - { name: partner_id, type: int, label: Customer }
+  - { name: date_deadline, type: timestamp, label: Deadline }
+  - { name: date_last_stage_update, type: timestamp }
+  - { name: display_in_project, type: bool }
+  - { name: has_template_ancestor, type: bool }
+  - { name: allocated_hours, type: float }
+  - { name: remaining_hours, type: float }
+  - name: kind
+    type: string
+    enum: [todo, task]
+    expr: >-
+      sql::expr("CASE WHEN project_task.project_id IS NULL AND project_task.parent_id IS NULL THEN 'todo' ELSE 'task' END")
+  - name: project_name
+    type: string
+    expr: >-
+      sql::expr("(SELECT pp.name->>'en_US' FROM project_project pp WHERE pp.id = project_task.project_id)")
+  - name: parent_name
+    type: string
+    expr: >-
+      sql::expr("(SELECT p.name FROM project_task p WHERE p.id = project_task.parent_id)")
+  - name: stage_name
+    type: string
+    expr: >-
+      sql::expr("(SELECT st.name->>'en_US' FROM project_task_type st WHERE st.id = project_task.stage_id)")
+  # My personal column on this card (NULL when I'm not an assignee).
+  - name: my_stage_id
+    type: int
+    expr: >-
+      sql::expr("(SELECT r.stage_id FROM project_task_user_rel r WHERE r.task_id = project_task.id AND r.user_id = {} LIMIT 1)", [if session.uid == () { 0 } else { session.uid }])
+  - name: closed
+    type: bool
+    expr: >-
+      sql::expr("project_task.state IN ('1_done', '1_canceled')")
+  # Keep in step with table/board_task.yaml and table/task.yaml (same SQL): partner_name,
+  # milestone, subtask counts, tag_ids, assignee_ids, is_mine, unassigned, can_edit, rating.
+  - name: partner_name
+    type: string
+    expr: >-
+      sql::expr("(SELECT p.name FROM res_partner p WHERE p.id = project_task.partner_id)")
+  - name: milestone_name
+    type: string
+    expr: >-
+      sql::expr("(SELECT ms.name FROM project_milestone ms WHERE ms.id = project_task.milestone_id)")
+  - name: milestone_deadline
+    type: date
+    expr: >-
+      sql::expr("(SELECT ms.deadline FROM project_milestone ms WHERE ms.id = project_task.milestone_id)")
+  - name: milestone_late
+    type: bool
+    expr: >-
+      sql::expr("coalesce((SELECT ms.deadline < current_date AND NOT coalesce(ms.is_reached, false) FROM project_milestone ms WHERE ms.id = project_task.milestone_id), false) AND project_task.state NOT IN ('1_done', '1_canceled')")
+  - name: allow_milestones
+    type: bool
+    expr: >-
+      sql::expr("coalesce((SELECT pp.allow_milestones FROM project_project pp WHERE pp.id = project_task.project_id), false)")
+  - name: allow_timesheets
+    type: bool
+    expr: >-
+      sql::expr("coalesce((SELECT pp.allow_timesheets FROM project_project pp WHERE pp.id = project_task.project_id), false)")
+  - name: subtask_count
+    type: int
+    expr: >-
+      sql::expr("(SELECT count(*) FROM project_task c WHERE c.parent_id = project_task.id AND c.active)")
+  - name: closed_subtask_count
+    type: int
+    expr: >-
+      sql::expr("(SELECT count(*) FROM project_task c WHERE c.parent_id = project_task.id AND c.active AND c.state IN ('1_done', '1_canceled'))")
+  - name: tag_ids
+    type: json
+    expr: >-
+      sql::expr("(SELECT coalesce(jsonb_agg(r.project_tags_id ORDER BY coalesce(t.name->>'en_US', ''), r.project_tags_id), '[]'::jsonb) FROM project_tags_project_task_rel r JOIN project_tags t ON t.id = r.project_tags_id WHERE r.project_task_id = project_task.id)")
+  # All Tasks' search over tag names.
+  - name: tag_names
+    type: string
+    expr: >-
+      sql::expr("(SELECT string_agg(t.name->>'en_US', ', ' ORDER BY t.name->>'en_US') FROM project_tags_project_task_rel r JOIN project_tags t ON t.id = r.project_tags_id WHERE r.project_task_id = project_task.id)")
+  # All Tasks' one search box: title, project, assignee and tag names (lower case).
+  - name: search_text
+    type: string
+    expr: >-
+      sql::expr("lower(coalesce(project_task.name, '') || ' ' || coalesce((SELECT pp.name->>'en_US' FROM project_project pp WHERE pp.id = project_task.project_id), '') || ' ' || coalesce((SELECT string_agg(t.name->>'en_US', ' ') FROM project_tags_project_task_rel r JOIN project_tags t ON t.id = r.project_tags_id WHERE r.project_task_id = project_task.id), '') || ' ' || coalesce((SELECT string_agg(p.name, ' ') FROM project_task_user_rel r JOIN res_users u ON u.id = r.user_id JOIN res_partner p ON p.id = u.partner_id WHERE r.task_id = project_task.id), ''))")
+  - name: assignee_ids
+    type: json
+    expr: >-
+      sql::expr("(SELECT coalesce(jsonb_agg(r.user_id ORDER BY r.user_id), '[]'::jsonb) FROM project_task_user_rel r WHERE r.task_id = project_task.id)")
+  - name: is_mine
+    type: bool
+    expr: >-
+      sql::expr("EXISTS (SELECT 1 FROM project_task_user_rel r WHERE r.task_id = project_task.id AND r.user_id = {})", [if session.uid == () { 0 } else { session.uid }])
+  - name: unassigned
+    type: bool
+    expr: >-
+      sql::expr("NOT EXISTS (SELECT 1 FROM project_task_user_rel r WHERE r.task_id = project_task.id)")
+  # All Tasks' "Followed" (ours): I follow it.
+  - name: is_followed
+    type: bool
+    expr: >-
+      sql::expr("EXISTS (SELECT 1 FROM mail_followers f WHERE f.res_model = 'project.task' AND f.res_id = project_task.id AND f.partner_id = {})", [if session.partner_id == () { 0 } else { session.partner_id }])
+  # "Favourite projects": the task's project is starred by me (to-dos never).
+  - name: is_favorite_project
+    type: bool
+    expr: >-
+      sql::expr("EXISTS (SELECT 1 FROM project_favorite_user_rel f WHERE f.project_id = project_task.project_id AND f.user_id = {})", [if session.uid == () { 0 } else { session.uid }])
+  - name: can_edit
+    type: bool
+    expr: >-
+      if session.is_project_user == true || session.is_project_user == 1 { sql::expr("true") } else { sql::expr("false") }
+  - name: rating_avg
+    type: float
+    expr: >-
+      sql::expr("(SELECT round(avg(r.rating)::numeric, 2)::float FROM rating_rating r WHERE r.res_model = 'project.task' AND r.res_id = project_task.id AND r.consumed AND r.rating >= 1)")
+  - name: rating_active
+    type: bool
+    expr: >-
+      sql::expr("coalesce((SELECT st.rating_active AND st.rating_status = 'stage' AND st.rating_template_id IS NOT NULL FROM project_task_type st WHERE st.id = project_task.stage_id), false)")
+  # The card's clock and the list's Next activity (both kinds; the same SQL as todo_activity).
+  - name: activity_state
+    type: string
+    expr: >-
+      sql::expr("(SELECT CASE WHEN bool_or(a.date_deadline < (now() AT TIME ZONE coalesce(a.user_tz, 'UTC'))::date) THEN 'overdue' WHEN bool_or(a.date_deadline = (now() AT TIME ZONE coalesce(a.user_tz, 'UTC'))::date) THEN 'today' ELSE 'planned' END FROM mail_activity a WHERE a.res_model = 'project.task' AND a.res_id = project_task.id AND a.active IS NOT FALSE HAVING count(*) > 0)")
+  - name: next_activity
+    type: string
+    expr: >-
+      sql::expr("(SELECT coalesce(nullif(a.summary, ''), ty.name->>'en_US') FROM mail_activity a LEFT JOIN mail_activity_type ty ON ty.id = a.activity_type_id WHERE a.res_model = 'project.task' AND a.res_id = project_task.id AND a.active IS NOT FALSE ORDER BY a.date_deadline, a.id LIMIT 1)")
+  # Odoo's project card order (priority desc, sequence, state, deadline, id desc) as one
+  # sortable key, for both kinds: My Tasks orders a mixed column the project way. The same SQL
+  # as board_task.yaml `board_rank` and lib/board/order.rhai `task_cmp`: change them together.
+  - name: my_rank
+    type: string
+    expr: >-
+      sql::expr("(3 - coalesce(nullif(priority, ''), '0')::int)::text || '|' || lpad((coalesce(sequence, 0) + 1000000000)::text, 11, '0') || '|' || state || '|' || coalesce(to_char(date_deadline, 'YYYYMMDDHH24MISS'), '99999999999999') || '|' || lpad((2147483647 - id)::text, 10, '0')")
+  # A row My Tasks / All Tasks show: a project task (or sub-task), or a to-do I am an assignee
+  # of. todo_detail's rule also lets a follower read a to-do; a followed to-do is never a card
+  # of theirs (chunk 05). Not a security condition: the rule's relation is.
+  - name: on_board
+    type: bool
+    expr: >-
+      sql::expr("project_task.project_id IS NOT NULL OR project_task.parent_id IS NOT NULL OR EXISTS (SELECT 1 FROM project_task_user_rel r WHERE r.task_id = project_task.id AND r.user_id = {})", [if session.uid == () { 0 } else { session.uid }])
+references:
+  # The same row under todo_detail, whose rule (my to-dos, or Odoo's task rules) decides who
+  # reads the card: no copy of its SQL (P04 architecture review #1, as board_task reaches task).
+  detail: { table: todo_detail, kind: has_many, keys: { id: id } }
+postgres:
+  listen: [project_task, project_task_user_rel, project_tags_project_task_rel, rating_rating]
+invariants:
+  id:
+    script: |
+      // Who reads which card: todo_detail's rule through the `detail` relation, never under a
+      // template, and only rows that are cards (on_board). move_my_card lifts it (the shared
+      // exception list) and checks in its body.
+      table.where(|t| t.ref("detail").exists());
+      table.where("has_template_ancestor", "is_not", true);
+      table.where("on_board", true);
+      table.before_insert(|record| throw "Cards are changed through the board's actions only");
+      table.before_update(|record| throw "Cards are changed through the board's actions only");
+      table.before_delete(|id| throw "Cards are changed through the board's actions only");
+    exceptions: !include ../lib/access/body_checked_actions.yaml

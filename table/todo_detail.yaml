@@ -74,6 +74,7 @@ invariants:
       // 2. A project task Odoo's task rules let me read (the same as table/task.yaml): in my
       //    companies, and a project manager reads every one; anyone else when the project is
       //    "employees"/"portal" or I am a team member, or I am an assignee or a follower.
+      //    table/work_card.yaml (P04) reaches this rule through its `detail` relation.
       // Companies and groups come from the session (set at sign-in, action/sign_in.yaml).
       let me = session.uid;
       let partner = session.partner_id;

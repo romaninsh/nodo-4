@@ -7,7 +7,7 @@ import { ColumnCue } from "@/components/task/ColumnCue";
 import { TaskQuickAdd } from "@/components/task/TaskQuickAdd";
 import { ProjectRow, GRID, type ProjectRowData, type ProjectLookups } from "@/components/project/ProjectRow";
 import { eventsToast } from "@/lib/project";
-import { BAR_STATES, MENU_STATES, STATE_STYLE, stateLabel as stateWord } from "@/lib/task";
+import { MENU_STATES, stateLabel as stateWord, stateSegments } from "@/lib/task";
 import { cn } from "@/lib/utils";
 import { AreaSwitcher } from "@/components/AreaSwitcher";
 import { CardRating, RatingList } from "@/components/rating/Rating";
@@ -97,11 +97,7 @@ function BoardDemo({ empty, noStages }: { empty?: boolean; noStages?: boolean })
     loading: false,
     noun: "task",
     foldKey: "gallery.project",
-    segments: (c) => {
-      const n = new Map<string, number>();
-      c.cards.forEach((t) => n.set(t.state ?? "01_in_progress", (n.get(t.state ?? "01_in_progress") ?? 0) + 1));
-      return { all: BAR_STATES.map((s) => ({ key: s, label: stateWord(s), colour: STATE_STYLE[s]!.bar, count: n.get(s) ?? 0 })), of: (t) => t.state ?? "01_in_progress" };
-    },
+    segments: (c) => stateSegments(c.cards),
     findCard: find,
     move: async (card, column) => {
       setCards((cur) => {
@@ -249,13 +245,13 @@ export function ProjectGallery() {
         <p className="mb-2 text-sm text-muted-foreground">One dropdown just before New, naming the current area; opening it lists the other areas (Project users only). Enter or a click opens, arrows move, Esc closes.</p>
         <div className="flex flex-wrap items-center gap-6">
           <span className="flex items-center gap-2 rounded-md border px-3 py-2">
-            <AreaSwitcher current="project" show /> <span className="text-sm text-muted-foreground">on Project screens</span>
+            <AreaSwitcher current="project" me={{ is_project_user: true }} /> <span className="text-sm text-muted-foreground">on Project screens</span>
           </span>
           <span className="flex items-center gap-2 rounded-md border px-3 py-2">
-            <AreaSwitcher current="todo" show /> <span className="text-sm text-muted-foreground">on To-do screens</span>
+            <AreaSwitcher current="todo" me={{ is_project_user: true }} /> <span className="text-sm text-muted-foreground">on To-do screens</span>
           </span>
           <span className="flex items-center gap-2 rounded-md border px-3 py-2">
-            <AreaSwitcher current="project" show phone /> <span className="text-sm text-muted-foreground">phone (44 px)</span>
+            <AreaSwitcher current="project" me={{ is_project_user: true }} phone /> <span className="text-sm text-muted-foreground">phone (44 px)</span>
           </span>
         </div>
       </section>

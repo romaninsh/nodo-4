@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>P04 wireframe: My Tasks (to-dos and project tasks in my columns)</title>
+<style>
+  body { font: 14px/1.4 system-ui, sans-serif; margin: 0; background: #f6f6f8; color: #222; }
+  .note { background: #fffbe6; border: 1px dashed #c9a800; padding: 8px 12px; margin: 12px; font-size: 13px; }
+  header { display: flex; gap: 10px; align-items: center; padding: 8px 12px; background: #fff; border-bottom: 1px solid #ddd; }
+  .seg { display: inline-flex; border: 1px solid #bbb; border-radius: 6px; overflow: hidden; } .seg span { padding: 4px 10px; } .seg .on { background: #714b67; color: #fff; }
+  .btn { background: #714b67; color: #fff; border-radius: 5px; padding: 4px 12px; font-weight: 600; }
+  .search { flex: 1; max-width: 420px; border: 1px solid #bbb; border-radius: 18px; padding: 5px 12px; color: #888; }
+  .chip { border: 1px solid #bbb; border-radius: 14px; padding: 3px 10px; font-size: 13px; background: #fff; }
+  .chip.on { background: #efe6ee; border-color: #714b67; }
+  .strip { display: flex; gap: 14px; align-items: center; padding: 8px 12px; background: #fff; border-bottom: 1px solid #ddd; flex-wrap: wrap; }
+  .muted { color: #777; font-size: 12px; } .red { color: #c22; font-weight: 600; }
+  .pill { border-radius: 10px; padding: 1px 8px; font-size: 12px; font-weight: 600; background: #d8f2dc; color: #1e7a32; }
+  .sb { border: 1px solid #ccc; border-radius: 6px; padding: 3px 10px; font-size: 12px; background: #fff; }
+  .sb.later { border-style: dashed; color: #aaa; }
+  .bar { display: flex; gap: 8px; align-items: center; padding: 8px 12px; }
+  .board { display: flex; gap: 12px; padding: 0 12px 12px; align-items: flex-start; }
+  .col { width: 290px; background: #ecebef; border-radius: 8px; padding: 8px; flex-shrink: 0; }
+  .col h3 { margin: 0; font-size: 15px; display: flex; align-items: center; gap: 6px; }
+  .col h3 .plus { margin-left: auto; font-size: 18px; }
+  .prog { display: flex; height: 7px; border-radius: 4px; overflow: hidden; background: #ddd; width: 75%; margin: 6px 0; }
+  .card { background: #fff; border-radius: 6px; border: 1px solid #ddd; padding: 9px 10px 8px 13px; margin-top: 8px; position: relative; }
+  .card .line { position: absolute; left: 0; top: 0; bottom: 0; width: 4px; border-radius: 6px 0 0 6px; }
+  .t { font-weight: 600; font-size: 15px; } .row { font-size: 13px; color: #555; margin-top: 2px; }
+  .tag { display: inline-block; border-radius: 9px; padding: 0 7px; font-size: 11px; margin: 4px 3px 0 0; }
+  .foot { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 13px; }
+  .av { display: inline-flex; width: 22px; height: 22px; border-radius: 50%; background: #e3d7e1; font-size: 9px; align-items: center; justify-content: center; }
+  .state { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #bbb; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; }
+  .s-cr { border-color: #e89b00; color: #e89b00; } .s-ap { border-color: #2e9a4b; color: #2e9a4b; }
+  .s-dn { background: #2e9a4b; border-color: #2e9a4b; color: #fff; } .s-cx { border-color: #c22; color: #c22; } .s-wt { border-color: #2a7ab8; color: #2a7ab8; }
+  .stars { color: #f3b400; letter-spacing: -1px; } .stars .off { color: #ccc; }
+  .folded { width: 38px; background: #ecebef; border-radius: 8px; writing-mode: vertical-rl; padding: 10px 8px; color: #555; }
+  .dim { opacity: .5; }
+  .quick { background: #fff; border: 2px solid #714b67; border-radius: 6px; padding: 8px; margin-top: 8px; }
+  .quick .in { border-bottom: 1px solid #714b67; padding: 3px 0; color: #999; }
+  .anat { display: grid; grid-template-columns: 330px 1fr; gap: 16px; margin: 12px; background: #fff; border: 1px solid #ddd; padding: 12px; }
+  .anat ol { margin: 0; padding-left: 20px; font-size: 13px; } .anat li { margin-bottom: 4px; }
+  .num { display: inline-block; background: #714b67; color: #fff; border-radius: 50%; width: 16px; height: 16px; font-size: 10px; text-align: center; line-height: 16px; margin-right: 4px; }
+  .env { font-size: 12px; color: #714b67; }
+  .toast { position: relative; margin: 8px 12px; background: #333; color: #fff; padding: 8px 12px; border-radius: 6px; width: 520px; }
+  h2 { margin: 18px 12px 6px; font-size: 15px; }
+  .nav span { padding: 4px 10px; border-radius: 5px; } .nav .on { background: #efe6ee; font-weight: 600; }
+  .kind { font-size: 12px; color: #6a5a68; display: flex; gap: 4px; align-items: center; margin-bottom: 2px; }
+  .kind.todo { color: #777; }
+  .check { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #bbb; display: inline-block; }
+  .add { border: 1px dashed #aaa; border-radius: 6px; padding: 8px; margin-top: 8px; color: #777; text-align: center; }
+  .pick { border: 1px solid #bbb; border-radius: 5px; padding: 2px 8px; font-size: 12px; background: #fafafa; }
+  .menu { position: absolute; background: #fff; border: 1px solid #ccc; border-radius: 6px; box-shadow: 0 3px 10px #0002; padding: 4px 0; font-size: 13px; width: 230px; z-index: 2; }
+  .menu div { padding: 4px 12px; } .menu .hd { color: #888; font-size: 11px; text-transform: uppercase; }
+</style>
+</head>
+<body>
+<div class="note"><b>Wireframe, not styling.</b> My Tasks in the Project area: my personal columns (the same
+columns as the To-do board) holding my to-dos and my project tasks together (Q-P4). Odoo's order
+(priority, then position, state, deadline). Spec: notes/my-tasks-board.md, move-in-my-columns.md,
+quick-add-my-tasks.md. Sample rows are Mitchell's on 2026-12-02.</div>
+
+<header>
+  <span class="seg"><span>To-do</span><span class="on">Project</span></span>
+  <span class="nav"><span>Projects</span><span class="on">My Tasks</span><span>All Tasks</span></span>
+  <span class="btn">+ New ▾</span>
+  <span class="search">Search my tasks…</span>
+  <span class="seg"><span class="on">Board</span><span>List</span></span>
+  <span class="muted" style="margin-left:auto">Mitchell Admin</span> <span>⎋</span>
+</header>
+<div class="strip">
+  <span class="chip on">✓ Project tasks <span class="muted">45</span></span>
+  <span class="chip on">✓ To-dos <span class="muted">33</span></span>
+  <span class="sb">Filters: Open ✕ ▾</span>
+  <span class="sb">Group by: My columns ▾</span>
+  <span class="muted">Filters: Open (default), Closed, Deadline: Overdue / Future, Priority, Favourite projects · Group by: My columns, Project, Priority, Deadline</span>
+</div>
+
+<div class="board" style="margin-top:10px">
+  <div class="col">
+    <h3>Inbox <span class="muted">35</span> <span class="plus">⋮ +</span></h3>
+    <div class="prog"><span style="width:85%;background:#ccc"></span><span style="width:10%;background:#e89b00"></span><span style="width:5%;background:#2e9a4b"></span></div>
+    <div class="quick">
+      <div style="display:flex;gap:6px;align-items:center"><span class="in" style="flex:1">Add a to-do or task… (#tag @person !)</span><span class="pick">🔒 To-do ▾</span></div>
+      <div class="muted" style="margin-top:6px">Enter adds · Esc closes · picker: To-do, or a project (favourites first)</div>
+    </div>
+    <div class="card"><div class="kind">📁 Office Design</div>
+      <div class="t">AnalystP04: quick add into Office Design</div>
+      <div class="row">👤 Joel Willis</div>
+      <div class="foot"><span>🕓</span><span class="stars"><span class="off">★★★</span></span><span style="margin-left:auto" class="av">MA</span><span class="state"></span></div></div>
+    <div class="card"><div class="kind todo">🔒 To-do</div>
+      <div class="t">Order printer toner (2 boxes)</div>
+      <div class="row">📅 In 2 days</div>
+      <span class="tag" style="background:#d9e8fb">Finance</span><span class="tag" style="background:#d6f1f5">Office</span>
+      <div class="foot"><span>📞</span><span class="stars">★★★</span><span style="margin-left:auto" class="av">MD</span><span class="av">MA</span><span class="check" title="Mark as done"></span></div></div>
+    <div class="card"><div class="kind">📁 Office Design</div>
+      <div class="muted">↳ Chair Cabinet</div>
+      <div class="t">Sub-step of the chair cabinet</div>
+      <div class="foot"><span class="stars"><span class="off">★★★</span></span><span style="margin-left:auto" class="av">MA</span><span class="state"></span></div></div>
+  </div>
+
+  <div class="col">
+    <h3>Today <span class="muted">6</span> <span class="plus">⋮ +</span></h3>
+    <div class="prog"><span style="width:80%;background:#ccc"></span><span style="width:20%;background:#2e9a4b"></span></div>
+    <div class="card"><div class="kind todo">🔒 To-do</div>
+      <div class="t">Review and reply to emails</div>
+      <div class="row red">📅 4 days ago</div>
+      <span class="tag" style="background:#d6f1f5">Office</span>
+      <div class="foot"><span>✉</span><span class="stars"><span class="off">★★★</span></span><span style="margin-left:auto" class="av">MA</span><span class="check"></span></div></div>
+    <div class="card" style="position:relative"><span class="line" style="background:#8e44ad"></span><div class="kind">📁 Office Design</div>
+      <div class="t">Room 1: Decoration</div>
+      <div class="row">👤 Joel Willis · ⚑ Final Phase</div>
+      <div class="row"><span class="red">📅 4 days ago</span> · ⏱ 35h</div>
+      <span class="tag" style="background:#f3dcf3">New Feature</span>
+      <div class="foot"><span>📞</span><span class="stars"><span class="off">★★★</span></span><span style="margin-left:auto" class="av">MA</span><span class="state s-ap">✓</span></div></div>
+    <div class="card"><div class="kind">📁 AGR - S00035 - Acme Corporation - Sales Order</div>
+      <div class="t">Furniture</div>
+      <div class="row">👤 Acme Corporation</div>
+      <div class="foot"><span class="stars"><span class="off">★★★</span></span><span style="margin-left:auto" class="av">MA</span><span class="state"></span></div></div>
+  </div>
+
+  <div class="col" style="position:relative">
+    <h3>This Week <span class="muted">5</span> <span class="plus">⋮ +</span></h3>
+    <div class="prog"><span style="width:70%;background:#ccc"></span><span style="width:30%;background:#2e9a4b"></span></div>
+    <div class="card" style="outline:2px solid #714b67"><div class="kind">📁 Research &amp; Development</div>
+      <div class="t">Planning and budget</div>
+      <div class="row"><span class="red">📅 8 days ago</span> · ⏱ -4h</div>
+      <div class="foot"><span class="stars">★<span class="off">★★</span></span><span style="margin-left:auto" class="av">MD</span><span class="av">MA</span><span class="state s-ap">✓</span>
+      <span class="muted" style="margin-left:4px">⋮</span></div></div>
+    <div class="menu" style="left:150px;top:150px">
+      <div class="hd">Card menu (task)</div>
+      <div>Open full page ↗</div><div>Colour…</div><div>Copy link</div>
+      <div class="hd">Card menu (to-do)</div>
+      <div>Colour… · Duplicate · Archive · Delete · Convert to task</div>
+    </div>
+    <div class="card"><div class="kind todo">🔒 To-do</div>
+      <div class="t">Analyst: grammar check @Nobody</div>
+      <span class="tag" style="background:#fbdcdc">Home</span>
+      <div class="foot"><span class="stars">★<span class="off">★★</span></span><span style="margin-left:auto" class="av">JW</span><span class="av">MA</span><span class="check"></span></div></div>
+    <div class="card"><div class="kind todo">🔒 To-do</div>
+      <div class="t">Change left screen cable</div>
+      <span class="tag" style="background:#fbdcdc">Work</span>
+      <div class="foot"><span class="stars"><span class="off">★★★</span></span><span style="margin-left:auto" class="av">MA</span><span class="check"></span></div></div>
+  </div>
+
+  <div class="col">
+    <h3>This Month <span class="muted">4</span> <span class="plus">⋮ +</span></h3>
+    <div class="prog"><span style="width:75%;background:#ccc"></span><span style="width:25%;background:#e89b00"></span></div>
+    <div class="card"><div class="kind">📁 DPC - S00036 - Ready Mat - Sales Order</div>
+      <div class="t">Carpet fitting</div><div class="row">👤 Ready Mat</div>
+      <div class="foot"><span class="stars"><span class="off">★★★</span></span><span style="margin-left:auto" class="av">MA</span><span class="state s-cr">!</span></div></div>
+    <div class="add">+ Add a to-do or task</div>
+  </div>
+  <div class="folded">Later (6)</div>
+  <div class="folded">Done (7)</div>
+  <div class="folded">Cancelled (2)</div>
+  <div class="muted" style="writing-mode:vertical-rl">+ Add column</div>
+</div>
+
+<div class="anat">
+  <div><b>Card anatomy</b>
+    <ol>
+      <li>Kind line: 📁 project name (task) or 🔒 To-do. A sub-task shows "↳ parent" under it.</li>
+      <li>Title, then the kind's own lines (task: customer, milestone, deadline, time left; to-do: deadline).</li>
+      <li>Tags, activity icon, stars, avatars.</li>
+      <li>Right: a to-do's round done check; a task's state button (menu: In Progress, Changes Requested, Approved, Done, Cancelled).</li>
+    </ol>
+  </div>
+  <div><b>Behaviour</b>
+    <ol>
+      <li>Drag or Shift+←/→ moves a card to another of my columns: only my column changes; nothing is posted (as Odoo).</li>
+      <li>Reordering inside a column: per Q-M1 (recommended: to-dos only; a project task keeps its project's order).</li>
+      <li>Click a task → the task side panel (Open full page inside it). Click a to-do → the to-do panel.</li>
+      <li>Chips hide one kind; the last chip on can't be turned off. Counts follow the other filters.</li>
+      <li>Group by Project / Priority / Deadline: cards can be opened and clicked, not dragged between groups.</li>
+      <li>Column tools (⋮, + Add column, folds) are the To-do board's: the same columns.</li>
+    </ol>
+  </div>
+</div>
+
+<h2>States</h2>
+<div class="bar">
+  <span class="sb">Loading… </span>
+  <span class="sb">No task found. Let's create one! — "Organise your to-dos and tasks across your columns." [+ New]</span>
+  <span class="sb">Filtered to nothing: empty columns + "Clear filters"</span>
+  <span class="sb">Refused move: red bar "That column is not one of yours", card back</span>
+  <span class="sb">Phone: one column at a time, pills Inbox · Today · …, chips scroll sideways</span>
+</div>
+</body>
+</html>

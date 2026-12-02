@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { ChevronDown, ChevronRight, Smile, Star, Timer } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { idList, initials } from "@/lib/format";
+import { idList } from "@/lib/format";
+import { Avatar as Circle } from "@/components/Avatar";
 import { tagClass } from "@/lib/palette";
 import { hours, projectDates, statusOf } from "@/lib/project";
 import { relativeTime } from "@/lib/projectTime";
@@ -54,12 +55,9 @@ export const GRID = "grid grid-cols-[2rem_minmax(12rem,2.2fr)_minmax(9rem,1.4fr)
 
 const longDate = (iso: string) => new Date(`${iso.slice(0, 10)}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
+// The overview's slightly larger circle; the manager's gets a ring.
 function Avatar({ name, ring }: { name: string | null | undefined; ring?: boolean }) {
-  return (
-    <span title={name ?? ""} className={cn("flex size-7 items-center justify-center rounded-full bg-primary/15 text-[10px] font-semibold text-primary", ring && "ring-2 ring-primary/60")}>
-      {initials(name)}
-    </span>
-  );
+  return <Circle name={name} className={cn("size-7", ring && "ring-2 ring-primary/60")} />;
 }
 
 // The projects overview's row (P01, mockups/projects-overview.html): star, name and customer,

@@ -33,10 +33,11 @@ fn first_column(stages, uid, at) {
 }
 
 // Adds `person` (a person row with `uid` and `partner_id`) as an assignee of (model, res_id):
-// their first column, the assignee row in it, and a follower with Messages (subtype 1) when
-// they don't follow yet. The notice is the caller's (mail/notify.rhai), after its other rows.
+// their first column (or `person.column_id` when the caller chose one of theirs: My Tasks'
+// quick add, P04), the assignee row in it, and a follower with Messages (subtype 1) when they
+// don't follow yet. The notice is the caller's (mail/notify.rhai), after its other rows.
 fn add_assignee(assignees, stages, followers, follower_subtypes, model, res_id, person, at) {
-    let stage = first_column(stages, person.uid, at);
+    let stage = if person.column_id != () { person.column_id } else { first_column(stages, person.uid, at) };
     assignees.insert(#{ task_id: res_id, user_id: person.uid, stage_id: stage });
     fl::subscribe(followers, follower_subtypes, model, res_id, [person.partner_id], [1]);
 }

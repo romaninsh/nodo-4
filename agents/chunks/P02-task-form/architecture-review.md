@@ -191,6 +191,38 @@ Write the outcome into FEEDBACK.md: rewrite its three entries "deny refuses the 
 "every new action still needs its rule exceptions" and "an OR of two relation closures"
 with what A/B solved and what C proved.
 
+**Step C outcome (spike on `arch-07-task-rule`, 2026-12-02): FAILED, reverted.** The task rule
+stays raw SQL with the shared list (`lib/access/body_checked_actions.yaml`, 55 lines, unchanged).
+`todo_detail` and its children were not touched. Nothing is left on the branch but this note,
+FEEDBACK.md and NOTES.md.
+
+What was built: `table/task_reader.yaml`, a `postgres:` query table. The builder has no UNION,
+and an `unnest` hides `user_id` from the pushdown, so it is a `project_task × res_users` join
+on "open project, or team member, or assignee, or follower (by the user's partner)". Next to it
+was `task_company_reader` for project managers. The task rule was
+`table.where("is_template", "is_not", true)` plus
+`t.ref("readers" | "company_readers").where("user_id", session.uid).exists()`. The write-only
+throws moved to a second rule of their own (`write_uid`) carrying the shared list, so the
+reading rule had no exceptions.
+
+| # | must prove | result |
+|---|---|---|
+| 1 | same ids as today's rule | **passed**. Count and md5 of the ids equal (psql, plus `run_data_script` as Marc = 128): Mitchell as manager 136 `c91f0bbe…`, Mitchell as non-manager 136 (same), Marc (uid 5) 128 `3d427404…`, Monica Light (uid 6, company 1) 114 `35a7b7c9…`. `preview_query` shows one `EXISTS` over the join. |
+| 2 | runs over fixture rows, no exception for archive_task | **passed for archive/unarchive** (`archive-and-unarchive` green with `task_reader` fixture rows). **Failed in `subtask-not-mine`**: the rule hides the R&D sub-task from the body, so Marc's archive succeeds on the parent alone instead of being refused whole. The P02 security outcome changes. |
+| 3 | writes outside reach refused by the rule | **partly**. A live patch of a task Marc can't read is refused by the rule (`row isn't in this set`). But a patch of a task he CAN read fails live with `operator does not exist: text = boolean`: the write check runs `is_template IS DISTINCT FROM true` over untyped parameters. So archive_task itself would break live. |
+| 4 | create_task into a team-only project | **failed, and wider than expected**: every insert is refused, live and in tests (`record does not belong to this set`). This includes Marc into the portal project Office Design and Mitchell into R&D, where he is a member. The insert check reads the relation for a row not yet in `project_task`. In tests the query table is fixture-only and never has the new id. The project-membership path doesn't help: the reader rows are keyed by task. |
+| 5 | performance | **passed on SQL** (NOTES.md): 0.40 ms against 0.16 ms today for Marc's whole list, with `task_id`/`user_id` pushed into the join. Pages weren't profiled because 3 and 4 failed first. |
+| 6 | company "NULL or mine" without raw SQL, from session `company_ids` | **failed**. A relation's `where` takes eq/is/is_not only. `in` is refused on an `expr:` column (`coalesce(company_id, 0)`). `in` on `company_id` misses NULL. It worked only by reading `res_company_users_rel` live inside the query table, which goes against the "rules read the session only" decision (2026-12-02). |
+
+Why it can't be done today: the rule language can't say "this OR that" outside raw SQL. The one
+way around it (a query table holding the OR) is checked on insert against data the insert hasn't
+written yet. Every task-creating action would keep its exception, and the bodies that refuse over
+hidden sub-tasks would need new unnarrowed counts. What the next attempt needs from Vantage is in
+FEEDBACK.md: `in` in relation wheres and on `expr:` columns, insert checks after the atomic block,
+and typed write-check parameters. Revisit when those land. Until then Step B's one shared list
+is the end state, and the whole-app #2 "include file of only other-people writers" isn't
+reachable.
+
 ### 2. save_todo keeps the copy `wr::fields` came from
 
 **Places.** `lib/task/write.rhai:56-161` (`fields`: name, priority, deadline, assignees, tags,

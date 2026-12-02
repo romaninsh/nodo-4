@@ -22,6 +22,8 @@
   (repeating tasks, architecture fixes, screen text, To-do notices by preference); not committed.
 - Project P03 (branch project-03-emails): built 2026-12-02 by the implementer (Send pending
   emails, stage templates, ratings); not committed; architecture and UX reviews not run.
+- Project P04 (branch project-04-my-tasks): built 2026-12-02 by the implementer (My Tasks, All
+  Tasks, the shared pieces); not committed; architecture and UX reviews not run.
 - Next areas after To-do: Project, then CRM (Decisions, "Scope: all of Odoo").
 - Known tool glitch (2026-11-29): `run_data_script` answers "no project is open yet" since 03:04
   while ui_tree and test_run work; read the DB with psql instead.
@@ -348,8 +350,35 @@ Records added or changed in the Odoo demo while studying features (and by our pr
   (held). 256 left in Done. nodo's SQLite: outbox rebuilt by ingress.sh (states retry/held,
   sent_count), action_log gained event_id. tests/notify.sql re-run: `rating_rating` trigger added
   (21 tables), still no tables or columns
+- P04 analyst (2026-12-02 11:25-11:27), through Odoo's My Tasks as Mitchell in an isolated tab
+  (closed after): to-do 257 "AnalystP04: private quick add" (Inbox quick add, no project: rel 253
+  in Inbox 5, follower 777, Task Created 5430); project.task 258 "AnalystP04: quick add into Office
+  Design" (Inbox quick add with project Office Design: stage New, rel 254 in Inbox 5, followers
+  778-780, messages 5431 Task Created and 5432 Reception to Joel, notification 375 and mail_mail
+  327-328, Odoo's failed email); 259 "AnalystP04: quick add in Today into R&D" (Today quick add
+  with project R&D: stage New, rel 255, follower, messages 5433-5434), then dragged Today → top of
+  This Week: rel 255 stage 6 → 7, and Odoo's resequence of This Week rewrote `sequence` and
+  write stamps of 259=0, to-do 139=1, task 53 (R&D)=2, task 103 (AGR)=3, to-do 68=4 (11:26:51;
+  were 10, 10, 10, 13). All left in place. Screenshots in agents/chunks/P04-my-tasks/shots/
+- P04 implementer (2026-12-02 12:09-12:14), by nodo's web My Tasks in its own isolated tab as
+  Mitchell (closed after): to-do 260 "ImplP04: my private quick add" (Today quick add: rel in
+  Today 6, follower, Task Created; date_assign NULL — before the fix, see 262), then dragged to
+  This Week below 139 (rel stage 7; to-dos of This Week renumbered: 260=4, 68 4→5; no project
+  task touched), star Medium (priority 1, tracking message); project.task 261 "ImplP04: quick add in Today into
+  R&D" (Today quick add with project R&D: stage New 1, rel in Today 6, follower me, Task
+  Created, outbox stage_template event (Reception waits for Send pending emails, as P03)),
+  dragged to This Week (rel 6 → 7, task write stamps only; stage, sequence 10, state kept; no
+  message), star Medium (tracking message); to-do 262 "ImplP04: second private quick add"
+  (Inbox, date_assign set as Odoo's 257). Task 103 dragged within This Week: snapped back,
+  nothing written. All three left open
+
 
 ## Decisions
+- **Step C spike failed (2026-12-02):** the task rule as relations gave the same ids but refused
+  every task insert, failed live writes on untyped parameters, and couldn't express "company NULL
+  or one of mine" from the session. Reverted; Step B's single shared exception list is the end
+  state until Vantage supports `in` in relation wheres / on expr columns, checks inserts after the
+  atomic block and types write-check parameters (FEEDBACK.md).
 - **Rating tokens in chatter (security review of P03, 2026-12-02):** the rating request message
   stores the customer's /rate/<token> link in its body, exactly as Odoo writes it and shows to the
   same internal readers; kept as is for complement fidelity. The API never serves the token from

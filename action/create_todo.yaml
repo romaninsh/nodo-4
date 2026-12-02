@@ -20,6 +20,7 @@ params:
   stage_id: { type: int, required: false }
 body: |
   import "board" as b;
+  import "task_access" as acc;
   import "odoo_mail" as m;
   import "tags" as tg;
   import "mail/followers" as fl;
@@ -41,8 +42,7 @@ body: |
   // My column: the one given (mine), else my first one.
   let my_stage = ();
   if args.stage_id != () {
-    let stage = table("personal_stage").get(args.stage_id);
-    if stage == () || stage.user_id != me || stage.active == false { fail("That column is not one of yours"); }
+    let stage = acc::require_my_column(table("personal_stage"), args.stage_id, me);
     my_stage = parse_int(`${stage.id}`);
   }
 
