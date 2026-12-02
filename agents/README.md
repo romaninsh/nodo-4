@@ -427,6 +427,18 @@ Records added or changed in the Odoo demo while studying features (and by our pr
   no Archived chip, Renovations' page read-only. tests/notify.sql re-run (consent of
   2026-11-28): triggers on project_collaborator, project_allowed_internal_users_rel,
   project_project_project_tags_rel (24 tables), still no tables or columns
+- P07 analyst (2026-12-02 15:52-15:56), through Odoo's UI as Mitchell in an isolated tab
+  (closed after; viewport 1440×900): project 20 "AnalystP07: columns" (New Project dialog:
+  account 38, alias 49, messages 5465-5466, followers 810-811); "See examples" → Software Development
+  → stages 48-52 Backlog, Specifications, Development, Tests, Delivered (folded) with their
+  link rows; stage 53 "AP7 Waiting" added (all six renumbered 0-5), dragged before
+  Specifications (all six rewritten), then deleted (gone with its link row); stage 50 renamed
+  "AP7 Development" + Fold by Default; tasks 266 "AP7 task one" and 267 "AP7 task two" (quick
+  add in Tests: messages 5467-5468, followers 812-813), then Tests archived with "Archive Stages"
+  (stage 51 and both tasks `active f`) and unarchived from Configuration › Task Stages with
+  "unarchive the tasks too" (all active again). Office Design's "Done" Edit dialog opened and
+  discarded (nothing written). All left in place for Q-P7-1..4. Screenshots in
+  agents/chunks/P07-columns/shots/ (git-ignored)
 
 
 ## Decisions

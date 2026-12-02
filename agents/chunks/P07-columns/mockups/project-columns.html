@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>nodo wireframe: columns on a project board (P07)</title>
+<!-- Plain wireframe: layout, labels, states. No styling work, no app code.
+     Only what differs from To-do's approved columns wireframe (agents/chunks/07-columns/mockups/
+     columns.html): the add tile, rename in place, Move left/right, the header drag and the phone
+     layout are To-do's, unchanged.
+     Spec: agents/chunks/P07-columns/notes/column-menu.md, edit-column.md, delete-and-archive.md.
+     Shown with the recommended answers to Q-P7-1 (a), Q-P7-2 (B), Q-P7-3 (a). -->
+<style>
+  body { font-family: sans-serif; font-size: 14px; margin: 0; background: #f4f4f4; }
+  h2 { margin: 28px 12px 4px; font-size: 16px; }
+  .anno { font-size: 12px; color: #555; font-style: italic; margin: 2px 12px 8px; max-width: 1000px; }
+  .row-of { display: flex; gap: 24px; align-items: flex-start; margin: 0 12px; flex-wrap: wrap; }
+  .board { display: flex; gap: 10px; padding: 10px; background: #fff; border: 2px solid #000; align-items: flex-start; }
+  .col { width: 210px; background: #eee; border: 1px solid #999; min-height: 230px; position: relative; }
+  .col .hd { display: flex; align-items: center; gap: 4px; padding: 6px 8px; font-weight: bold; }
+  .col .hd .sp { flex: 1; }
+  .ic { border: 1px solid #666; padding: 0 6px; font-weight: normal; background: #fff; }
+  .prog { display: flex; align-items: center; gap: 6px; padding: 0 8px 6px; font-size: 12px; }
+  .prog .b { flex: 1; height: 6px; background: #ccc; }
+  .card { background: #fff; border: 1px solid #999; margin: 6px; padding: 6px; font-size: 13px; }
+  .strip { width: 34px; background: #ddd; border: 1px solid #999; min-height: 230px; writing-mode: vertical-rl; padding: 8px 6px; font-size: 13px; }
+  .addcol { width: 150px; border: 1px dashed #666; padding: 8px; color: #333; }
+  .menu { border: 1px solid #000; background: #fff; width: 170px; font-size: 14px; position: absolute; top: 30px; right: 4px; z-index: 2; box-shadow: 2px 2px 0 #999; font-weight: normal; }
+  .menu div { padding: 7px 10px; border-bottom: 1px solid #eee; }
+  .menu .danger { color: #900; }
+  .btn { border: 1px solid #000; padding: 2px 10px; display: inline-block; background: #fff; font-size: 13px; }
+  .btn.primary { background: #bbb; font-weight: bold; }
+  .btn.danger { border-color: #900; color: #900; font-weight: bold; }
+  .dlg { width: 470px; border: 2px solid #000; background: #fff; }
+  .dlg .t { display: flex; padding: 8px 12px; border-bottom: 1px solid #000; font-weight: bold; }
+  .dlg .t .x { margin-left: auto; font-weight: normal; }
+  .dlg .bd { padding: 12px; }
+  .dlg .ft { padding: 8px 12px; border-top: 1px solid #ccc; display: flex; gap: 8px; }
+  .dlg .ft.right { justify-content: flex-end; }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 12px; margin-bottom: 3px; }
+  .field .box { border: 1px solid #000; padding: 4px 6px; }
+  .sel::after { content: " ▾"; float: right; }
+  .sw { display: inline-block; width: 30px; height: 16px; border: 1px solid #000; border-radius: 8px; vertical-align: middle; background: #bbb; position: relative; }
+  .sw::after { content: ""; position: absolute; right: 1px; top: 1px; width: 12px; height: 12px; border-radius: 50%; background: #000; }
+  .sw.offsw { background: #fff; } .sw.offsw::after { left: 1px; right: auto; background: #888; }
+  .hint { font-size: 12px; color: #555; }
+  .note { border: 1px solid #c90; background: #fff8e0; padding: 6px 8px; font-size: 12px; margin-bottom: 12px; }
+  .sect { border-top: 1px solid #ccc; padding-top: 10px; margin-top: 4px; }
+  .sect h4 { margin: 0 0 8px; font-size: 13px; }
+  .toast { border: 1px solid #000; background: #333; color: #fff; padding: 6px 10px; font-size: 13px; display: inline-flex; gap: 12px; align-items: center; }
+  .toast u { color: #fff; cursor: pointer; }
+  .empty { width: 420px; background: #fff; border: 1px dashed #666; padding: 16px; text-align: center; }
+</style>
+</head>
+<body>
+
+<h1 style="font-size:18px;margin:12px">Columns on a project board: wireframe (what differs from To-do's)</h1>
+<p class="anno">Office Design's board, grouped by Stage. Column names, counts and tasks are the
+demo's. The "+ Add column" tile, rename on the header, the drag marker, Move left / right and the
+phone layout are exactly To-do's approved ones and are not drawn again.</p>
+
+<!-- ============================================================ 1 -->
+<h2>1. The column menu: a project manager, and a project user</h2>
+<p class="anno">Managers (Mitchell) get Fold, Edit…, Move left / right, Delete… and the "+ Add
+column" tile; project users (Marc) get Fold only and no tile. The ✉ / ★ cue on New and Done
+is P01's (moving a task here emails the customer / asks for a rating).</p>
+<div class="row-of">
+  <div class="board">
+    <div class="col"><div class="hd">New <span class="hint">✉</span><span class="sp"></span><span class="ic">+</span><span class="ic">⋯</span></div><div class="prog"><span class="b"></span>13</div><div class="card">ImplP03: rating check</div><div class="card">AnalystP02: new from form</div></div>
+    <div class="col"><div class="hd">In Progress<span class="sp"></span><span class="ic">+</span><span class="ic">⋯</span></div><div class="prog"><span class="b"></span>9</div><div class="card">Energy Certificate</div>
+      <div class="menu"><div>Fold</div><div>Edit…</div><div>Move left</div><div>Move right</div><div class="danger">Delete…</div></div></div>
+    <div class="col"><div class="hd">Done <span class="hint">★</span><span class="sp"></span><span class="ic">+</span><span class="ic">⋯</span></div><div class="prog"><span class="b"></span>5</div><div class="card">Office planning</div></div>
+    <div class="strip">Cancelled (1)</div>
+    <div class="addcol">+ Add column</div>
+  </div>
+  <div class="board">
+    <div class="col"><div class="hd">In Progress<span class="sp"></span><span class="ic">+</span><span class="ic">⋯</span></div><div class="prog"><span class="b"></span>9</div><div class="card">Energy Certificate</div>
+      <div class="menu"><div>Fold</div></div></div>
+    <div class="anno" style="width:180px">Marc: Fold only; no "+ Add column"; the name can't be renamed.</div>
+  </div>
+</div>
+
+<!-- ============================================================ 2 -->
+<h2>2. "Edit column" for a project column</h2>
+<p class="anno">⋯ → Edit… (managers). Left: Office Design's "Done", shared and on a billable
+project, so the Customer rating section shows. Right: a column used only by this project, on a
+project that isn't billable: no shared note, no rating section. Save (Ctrl/Alt+S) / Discard;
+closing with changes asks Save / Discard / Keep editing (To-do's).</p>
+<div class="row-of">
+  <div class="dlg">
+    <div class="t">Edit column<span class="x">✕</span></div>
+    <div class="bd">
+      <div class="field"><label>Name</label><div class="box">Done</div></div>
+      <div class="note">Also used by Research &amp; Development, Renovations and 9 other projects.
+        Changes here show on all of them.</div>
+      <div class="field"><label>Email the customer when a task arrives</label><div class="box sel">None</div>
+        <div class="hint">Choices: None, Request acknowledgment, Task rating request</div></div>
+      <div class="field"><span class="sw offsw"></span> Fold by default <div class="hint">Starts folded when the board opens</div></div>
+      <div class="sect"><h4>Customer rating</h4>
+        <div class="field"><span class="sw"></span> Ask the customer for a rating when a task arrives</div>
+        <div class="field"><label>Rating email</label><div class="box sel">Task rating request</div></div>
+        <div class="field">☐ Set the task's state from the customer's rating
+          <div class="hint">A good rating sets Approved, any other Changes requested, when the customer replies.</div></div>
+      </div>
+    </div>
+    <div class="ft"><span class="btn primary">Save</span><span class="btn">Discard</span></div>
+  </div>
+  <div class="dlg">
+    <div class="t">Edit column<span class="x">✕</span></div>
+    <div class="bd">
+      <div class="field"><label>Name</label><div class="box">AP7 Development</div></div>
+      <div class="field"><label>Email the customer when a task arrives</label><div class="box sel">None</div></div>
+      <div class="field"><span class="sw"></span> Fold by default <div class="hint">Starts folded when the board opens</div></div>
+    </div>
+    <div class="ft"><span class="btn primary">Save</span><span class="btn">Discard</span></div>
+  </div>
+  <div class="dlg">
+    <div class="t">Edit column<span class="x">✕</span></div>
+    <div class="bd">
+      <div class="field"><label>Name</label><div class="box" style="border-color:#900">&nbsp;</div><div class="hint" style="color:#900">Give the column a name</div></div>
+      <div class="sect"><h4>Customer rating</h4>
+        <div class="field"><span class="sw"></span> Ask the customer for a rating when a task arrives</div>
+        <div class="field"><label>Rating email</label><div class="box sel" style="border-color:#900">Pick one</div><div class="hint" style="color:#900">Pick the rating email</div></div>
+      </div>
+    </div>
+    <div class="ft"><span class="btn primary">Save</span><span class="btn">Discard</span></div>
+  </div>
+</div>
+
+<!-- ============================================================ 3 -->
+<h2>3. Delete… : empty, holding tasks, shared and holding tasks</h2>
+<p class="anno">The menu item stays "Delete…"; the dialog says what will really happen. Cancel
+has the focus (Enter never removes anything).</p>
+<div class="row-of">
+  <div class="dlg">
+    <div class="t">Delete column "AP7 Waiting"?<span class="x">✕</span></div>
+    <div class="bd">It has no tasks.</div>
+    <div class="ft right"><span class="btn">Cancel</span><span class="btn danger">Delete</span></div>
+  </div>
+  <div class="dlg">
+    <div class="t">Archive column "Tests"?<span class="x">✕</span></div>
+    <div class="bd">A column that holds tasks can't be deleted. Archiving it archives its 2 tasks
+      too. You can bring them back with Undo.</div>
+    <div class="ft right"><span class="btn">Cancel</span><span class="btn danger">Archive column and 2 tasks</span></div>
+  </div>
+  <div class="dlg">
+    <div class="t">Archive column "In Progress" on this board?<span class="x">✕</span></div>
+    <div class="bd">Its 15 tasks in Office Design will be archived and the column leaves this
+      board. Research &amp; Development, Renovations and 9 other projects keep the column and
+      their tasks.</div>
+    <div class="ft right"><span class="btn">Cancel</span><span class="btn danger">Archive column and 15 tasks</span></div>
+  </div>
+</div>
+<p class="anno">After archiving (Q-P7-3 a):</p>
+<div class="row-of"><span class="toast">Column "Tests" and 2 tasks archived <u>Undo</u></span></div>
+
+<!-- ============================================================ 4 -->
+<h2>4. A project with no columns (made in the other app)</h2>
+<div class="row-of">
+  <div class="board"><div class="empty"><b>This project has no columns yet.</b><br><br>
+    <span class="btn primary">+ Add the first column</span><br><br>
+    <span class="hint">Project users see: "This project has no columns yet. Ask a project manager to add them."</span></div></div>
+</div>
+
+</body>
+</html>
