@@ -283,6 +283,55 @@
   body-checked action is one line there). Tables whose rule only throws keep their own lists
   (the user kept those rules). Wanted still: exceptions that follow a relation, or rules that
   run in scenario tests without raw SQL (an OR of relation closures).
+- **Step C spike (arch-07, 2026-12-02): the OR as one relation to a query table doesn't hold.**
+  Reads matched exactly; writes did not. The three entries below say why. The shared list stays
+  as it is (55 lines).
+
+## A relation's `where` in a rule takes equality only; `in` is refused on `expr:` columns (arch-07)
+- **Wanted**: Odoo's task rule without raw SQL: `t.ref("readers").where("user_id", "in",
+  [session.uid, 0]).exists()` (0 = "the project is open to everyone"), and "no company or one of
+  mine" with `company_ids` read at sign-in.
+- **Happened**: `operator "in" isn't supported in a relation's where (expected eq/is/is_not)`.
+  An `expr:` column `coalesce(company_id, 0)` with `where("company_key", "in", companies + [0])`
+  gives `where(column, "in", values) isn't supported on an expression column`. `in` on the
+  stored `company_id` can't match NULL, and AND is the only way to join two conditions, so "NULL
+  or one of my companies" can't be said from the session.
+- **Workaround tried**: spell "everyone" out as one row per internal user, and check companies
+  live in the query table through `res_company_users_rel`. Reads then matched today's rule (same
+  ids and md5 for Mitchell, Marc and Monica), but the companies came from Odoo's tables at every
+  read. That is against the decision that rules read the session only. Kept: the raw-SQL rule.
+- **Wanted**: `in` in a relation's `where` and on `expr:` columns. Or a NULL-matching list form,
+  such as `where(col, "in_or_null", list)`.
+
+## A write check over a relation can't see the row being inserted (arch-07)
+- **Wanted**: `task` narrowed by `t.ref("readers")…exists()`, where `task_reader` is a
+  `postgres:` query table over `project_task` and its link tables, and a new task in a project
+  the person may use passes the check.
+- **Happened**: every insert is refused, live and in scenario tests: `record does not belong to
+  this set (table: "task", outside_set: "task")`. This happened for Marc in a portal project and
+  for Mitchell in a team-only project he is a member of. The check reads the relation for a row
+  that isn't in `project_task` yet. In scenario tests the query table is an empty table filled by
+  fixtures, so a new id never has reader rows. For patches, the check over the written values
+  failed live: `operator does not exist: text = boolean` from `is_template IS DISTINCT FROM true`
+  over untyped parameters. The old raw-SQL rule casts each column for this reason. The access
+  test reported "the write failed, not refused". A patch of a row outside the set was refused
+  correctly.
+- **Workaround**: none for creates. Each creating action (create_task, quick_add_task,
+  duplicate_task, convert_to_task, the repeating next occurrence) would keep an exception. That
+  is what Step C was meant to remove.
+- **Wanted**: an insert checked after the atomic block, against the rows the block wrote. Or the
+  relation part of a rule evaluated on the stored row after the write. Also: typed parameters (or
+  casts) in the write check of a `where(col, "is_not", true)` on Postgres.
+
+## A body under a relation rule can't refuse over rows the person can't see (arch-07)
+- **Happened**: archive_task, unarchive_task, delete_task and duplicate_task refuse the whole
+  operation when a sub-task carried along is one the person can't change (P02 security review,
+  scenario `subtask-not-mine`). With the rule applied to the body, `table("task")` hides that
+  sub-task. Marc's archive then succeeded on the parent alone, and the hidden sub-task stayed
+  active.
+- **Workaround**: none needed while those actions are excepted. Without the exception, the body
+  would need an unnarrowed count, such as an `expr:` column with the number of sub-tasks shown
+  under the task, to tell "none" from "hidden".
 
 ## An api-client `insert.body` with a `let` fails at first use, with the caller's line (P03)
 - **Wanted**: `table/email_out.yaml`'s `api.insert.body` building the Mailtrap request with a

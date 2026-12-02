@@ -350,6 +350,11 @@ Records added or changed in the Odoo demo while studying features (and by our pr
   (21 tables), still no tables or columns
 
 ## Decisions
+- **Step C spike failed (2026-12-02):** the task rule as relations gave the same ids but refused
+  every task insert, failed live writes on untyped parameters, and couldn't express "company NULL
+  or one of mine" from the session. Reverted; Step B's single shared exception list is the end
+  state until Vantage supports `in` in relation wheres / on expr columns, checks inserts after the
+  atomic block and types write-check parameters (FEEDBACK.md).
 - **Rating tokens in chatter (security review of P03, 2026-12-02):** the rating request message
   stores the customer's /rate/<token> link in its body, exactly as Odoo writes it and shows to the
   same internal readers; kept as is for complement fidelity. The API never serves the token from

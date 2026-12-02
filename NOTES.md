@@ -190,3 +190,15 @@ Measured on 2026-12-02 on the desktop (Pending events page) and in an isolated t
 | Send pending emails, delivering | one POST per recipient to the Mailtrap sandbox, then one notification patch | the first send 0.8 s; every further send 16 s apart (6 emails in 81 s) | the sandbox throttles (free plan) and Vantage's api-client retries the 429 itself before answering; acceptable for a button an admin presses, noted in FEEDBACK.md. A run holds the button until it ends |
 | task page with ratings (`/project/task/28`) | the task by id (three more `expr:` subqueries: average, count, open requests); the `ratings` window only when the chip is opened | under 10 ms | chip on screen with the page; no list until clicked |
 | board card smiley | two more `expr:` columns on the one `board_task` window | no measurable change | no per-card query |
+
+### Task rule as relations (arch-07 spike, not kept)
+
+Measured on 2026-12-02 with psql `EXPLAIN ANALYZE` on odoo3-db (138 project tasks, 4 internal
+users), the rule's condition alone over every task. Pages weren't profiled: the spike failed on
+writes first (agents/chunks/P02-task-form/architecture-review.md, "Step C outcome").
+
+| screen / action | queries | slowest | notes |
+|---|---|---|---|
+| task rule today (raw SQL OR of four `IN` subqueries), Marc | one condition on the `task` query | 0.16 ms | the rule kept |
+| spike: one `EXISTS` over `task_reader` (task × internal user join), Marc | one condition on the `task` query | 0.40 ms | Postgres pushes `task_id =` and `user_id =` into the join; same 128 ids (md5 equal) |
+| spike: `task_company_reader` (project manager), Mitchell | one condition on the `task` query | 0.27 ms | same 136 ids |
