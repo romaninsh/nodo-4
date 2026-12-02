@@ -22,6 +22,9 @@ body: |
   import "board" as b;
   import "odoo_mail" as m;
   import "tags" as tg;
+  import "mail/followers" as fl;
+  import "mail/notify" as nt;
+  import "task/assignees" as asg;
 
   let me = session.uid;
   if me == () { fail("Sign in first"); }
@@ -89,42 +92,25 @@ body: |
   if args.description != () && args.description != "" { table("todo_text").patch(id, #{ description: `${args.description}` }); }
 
   // Assignee rows: mine, then each co-assignee in their first column (defaults when none).
-  let first_of = |uid| {
-    let first = b::first_stage(table("personal_stage").where("user_id", uid).list());
-    if first == () {
-      for s in m::default_stages(uid, at) {
-        let sid = table("personal_stage").insert(s);
-        if first == () { first = sid; }
-      }
-    }
-    first
-  };
-  if my_stage == () { my_stage = first_of.call(me); }
+  if my_stage == () { my_stage = asg::first_column(table("personal_stage"), me, at); }
   table("todo_user").insert(#{ task_id: id, user_id: me, stage_id: my_stage });
   for u in users {
-    table("todo_user").insert(#{ task_id: id, user_id: u.uid, stage_id: first_of.call(u.uid) });
+    table("todo_user").insert(#{ task_id: id, user_id: u.uid, stage_id: asg::first_column(table("personal_stage"), u.uid, at) });
   }
 
   // Tags (new ones created now).
-  for n in create_tags { tag_ids.push(tg::create(table("tag"), n.name, session.lang, if n.color == () { random_int(1, 11) } else { n.color })); }
+  for n in create_tags { tag_ids.push(tg::create(table("tag"), n.name, session.lang, n.color)); }
   for t in tag_ids { table("todo_tag").insert(#{ project_task_id: id, project_tags_id: t }); }
 
   // Followers: each co-assignee's partner, then mine (subtype 1, "Messages").
   let partners = [];
   for u in users { partners.push(u.partner_id); }
   partners.push(author.partner_id);
-  for pid in partners {
-    if table("follower").where("res_model", "project.task").where("res_id", id).where("partner_id", pid).count() == 0 {
-      let fid = table("follower").insert(#{ res_model: "project.task", res_id: id, partner_id: pid });
-      table("follower_subtype").insert(#{ mail_followers_id: fid, mail_message_subtype_id: 1 });
-    }
-  }
+  fl::subscribe(table("follower"), table("follower_subtype"), "project.task", id, partners, [1]);
 
   // "Task Created", then a notice per co-assignee (Odoo's inbox only, Q1/Q2).
   table("message").insert(m::created(id, author, at));
   for u in users {
-    let mid = table("message").insert(m::assigned(id, title, u, author, at));
-    table("message_partner").insert(#{ mail_message_id: mid, res_partner_id: u.partner_id });
-    table("notification").insert(m::inbox_notification(mid, u, author));
+    nt::notify_inbox(table("message"), table("message_partner"), table("notification"), m::assigned(id, title, u, author, at), [u], author);
   }
   #{ id: id }

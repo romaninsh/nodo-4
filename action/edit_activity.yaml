@@ -19,6 +19,8 @@ params:
 body: |
   import "task_access" as acc;
   import "odoo_mail" as m;
+  import "mail/followers" as fl;
+  import "mail/notify" as nt;
   import "board" as b;
   let me = session.uid;
   if me == () { fail("Sign in first"); }
@@ -86,21 +88,16 @@ body: |
 
   if new_assignee != () {
     let apid = parse_int(`${new_assignee.partner_id}`);
-    if table("follower").where("res_model", "project.task").where("res_id", tid).where("partner_id", apid).count() == 0 {
-      let fid = table("follower").insert(m::follower_row(tid, apid));
-      for s in m::default_subtypes(table("subtype").list(), new_assignee.share != true) {
-        table("follower_subtype").insert(#{ mail_followers_id: fid, mail_message_subtype_id: s });
-      }
-    }
+    fl::subscribe(table("follower"), table("follower_subtype"), "project.task", tid, [apid],
+      fl::default_subtypes(table("subtype").list(), "project.task", new_assignee.share != true));
     if new_assignee.uid != me {
       let label = summary;
       if label == () || label == "" {
         let ty = if type_id == () { () } else { table("activity_type").get(type_id) };
         label = if ty == () { "" } else { ty.label };
       }
-      let mid = table("message").insert(m::activity_assigned(tid, if a.res_name == () { t.name } else { a.res_name }, label, new_assignee, author, deadline, at));
-      table("message_partner").insert(#{ mail_message_id: mid, res_partner_id: apid });
-      table("notification").insert(m::inbox_notification(mid, new_assignee, author));
+      nt::notify_inbox(table("message"), table("message_partner"), table("notification"),
+        m::activity_assigned(tid, if a.res_name == () { t.name } else { a.res_name }, label, new_assignee, author, deadline, at), [new_assignee], author);
     }
   }
   #{ id: aid }

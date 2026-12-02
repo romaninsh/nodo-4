@@ -358,22 +358,7 @@ fn invite(task_id, title, text, author, at) {
     }
 }
 
-fn follower_row(task_id, partner_id) {
-    #{ res_model: "project.task", res_id: task_id, partner_id: partner_id }
-}
-
-// The subtypes a new follower gets: default, for any model or project.task, not hidden;
-// internal ones only for internal users. `subtypes` are rows of table `subtype`.
-fn default_subtypes(subtypes, internal_user) {
-    let out = [];
-    for s in subtypes {
-        if s["default"] != true || s.hidden == true { continue; }
-        if s.res_model != () && s.res_model != "project.task" { continue; }
-        if s.internal == true && !internal_user { continue; }
-        out.push(parse_int(`${s.id}`));
-    }
-    out
-}
+// Follower rows and default subtypes: lib/mail/followers.rhai.
 
 // May a follower pick this subtype (the preferences dialog's list)?
 fn offered_subtype(s) {

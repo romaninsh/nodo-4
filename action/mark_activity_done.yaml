@@ -16,6 +16,8 @@ params:
 body: |
   import "task_access" as acc;
   import "odoo_mail" as m;
+  import "mail/followers" as fl;
+  import "mail/notify" as nt;
   import "board" as b;
   let me = session.uid;
   if me == () { fail("Sign in first"); }
@@ -39,14 +41,8 @@ body: |
   let parent = b::post_parent(table("message").where("model", "project.task").where("res_id", tid).list());
   let mid = table("message").insert(m::activity_done(tid, a, if ty == () { () } else { ty.icon }, args.feedback, originally, author, parent, at));
   // Followers of "Activities" who are internal users, minus me; inbox only.
-  for f in table("follower").where("res_model", "project.task").where("res_id", tid).list() {
-    let pid = parse_int(`${f.partner_id}`);
-    if pid == author.partner_id { continue; }
-    if table("follower_subtype").where("mail_followers_id", f.id).where("mail_message_subtype_id", 3).count() == 0 { continue; }
-    let u = table("person").where("partner_id", pid).first();
-    if u == () || u.share == true || u.active != true { continue; }
-    table("notification").insert(m::inbox_notification(mid, #{ partner_id: pid }, author));
-  }
+  nt::inbox(table("notification"), mid,
+    fl::subtype_recipients(table("follower"), table("follower_subtype"), table("person"), "project.task", tid, 3, author.partner_id), author);
   let fb = if args.feedback == () { "" } else { `${args.feedback}` };
   let fb_check = fb;
   fb_check.trim();

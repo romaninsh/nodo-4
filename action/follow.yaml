@@ -10,7 +10,7 @@ label: Follow
 table: todo_detail
 atomic: true
 body: |
-  import "odoo_mail" as m;
+  import "mail/followers" as fl;
   import "task_access" as acc;
   let me = session.uid;
   if me == () { fail("Sign in first"); }
@@ -18,10 +18,8 @@ body: |
   let ctx = acc::chatter_context(table("todo_detail"), table("todo_user"), table("follower"), table("person"), "project.task", tid, me);
   acc::require_chatter(ctx, "read");
   let author = ctx.person;
-  let have = table("follower").where("res_model", "project.task").where("res_id", tid).where("partner_id", author.partner_id).first();
+  let have = fl::follower_of(table("follower"), "project.task", tid, author.partner_id);
   if have != () { return #{ id: have.id, followed: false }; }
-  let fid = table("follower").insert(m::follower_row(tid, author.partner_id));
-  for s in m::default_subtypes(table("subtype").list(), author.share != true) {
-    table("follower_subtype").insert(#{ mail_followers_id: fid, mail_message_subtype_id: s });
-  }
+  let fid = fl::add_follower(table("follower"), table("follower_subtype"), "project.task", tid, author.partner_id,
+    fl::default_subtypes(table("subtype").list(), "project.task", author.share != true), #{});
   #{ id: fid, followed: true }

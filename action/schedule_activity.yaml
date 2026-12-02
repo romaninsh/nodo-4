@@ -24,6 +24,8 @@ params:
 body: |
   import "task_access" as acc;
   import "odoo_mail" as m;
+  import "mail/followers" as fl;
+  import "mail/notify" as nt;
   import "board" as b;
   let me = session.uid;
   if me == () { fail("Sign in first"); }
@@ -85,19 +87,14 @@ body: |
 
   // The assignee follows the to-do (mail_activity.py:create → message_subscribe).
   let apid = parse_int(`${assignee.partner_id}`);
-  if table("follower").where("res_model", "project.task").where("res_id", tid).where("partner_id", apid).count() == 0 {
-    let fid = table("follower").insert(m::follower_row(tid, apid));
-    for s in m::default_subtypes(table("subtype").list(), assignee.share != true) {
-      table("follower_subtype").insert(#{ mail_followers_id: fid, mail_message_subtype_id: s });
-    }
-  }
+  fl::subscribe(table("follower"), table("follower_subtype"), "project.task", tid, [apid],
+    fl::default_subtypes(table("subtype").list(), "project.task", assignee.share != true));
 
   if args.done != true {
     // The "assigned to you" notice, inbox only; none for myself.
     if uid != me {
-      let mid = table("message").insert(m::activity_assigned(tid, t.name, if summary == "" { ty.label } else { summary }, assignee, author, deadline, at));
-      table("message_partner").insert(#{ mail_message_id: mid, res_partner_id: apid });
-      table("notification").insert(m::inbox_notification(mid, assignee, author));
+      nt::notify_inbox(table("message"), table("message_partner"), table("notification"),
+        m::activity_assigned(tid, t.name, if summary == "" { ty.label } else { summary }, assignee, author, deadline, at), [assignee], author);
     }
     return #{ id: aid };
   }
@@ -107,14 +104,9 @@ body: |
   let parent = b::post_parent(table("message").where("model", "project.task").where("res_id", tid).list());
   let done_msg = m::activity_done(tid, rec, ty.icon, args.feedback, originally, author, parent, at);
   let mid = table("message").insert(done_msg);
-  for f in table("follower").where("res_model", "project.task").where("res_id", tid).list() {
-    let pid = parse_int(`${f.partner_id}`);
-    if pid == author.partner_id { continue; }
-    if table("follower_subtype").where("mail_followers_id", f.id).where("mail_message_subtype_id", 3).count() == 0 { continue; }
-    let u = table("person").where("partner_id", pid).first();
-    if u == () || u.share == true || u.active != true { continue; }
-    table("notification").insert(m::inbox_notification(mid, #{ partner_id: pid }, author));
-  }
+  // Followers of "Activities" (subtype 3) who are internal users, minus me; inbox only.
+  nt::inbox(table("notification"), mid,
+    fl::subtype_recipients(table("follower"), table("follower_subtype"), table("person"), "project.task", tid, 3, author.partner_id), author);
   let fb = if args.feedback == () { "" } else { `${args.feedback}` };
   let fb_check = fb;
   fb_check.trim();

@@ -17,6 +17,8 @@ params:
   mention_ids: { type: array, required: false }
 body: |
   import "odoo_mail" as m;
+  import "mail/followers" as fl;
+  import "mail/notify" as nt;
   import "board" as b;
   let me = session.uid;
   if me == () { fail("Sign in first"); }
@@ -59,15 +61,7 @@ body: |
 
   // Recipients: followers of this subtype who are internal users (an inbox needs one), then
   // the people mentioned; never me.
-  let recipients = [];
-  for f in table("follower").where("res_model", "project.task").where("res_id", tid).list() {
-    let pid = parse_int(`${f.partner_id}`);
-    if pid == author.partner_id || recipients.contains(pid) { continue; }
-    if table("follower_subtype").where("mail_followers_id", f.id).where("mail_message_subtype_id", subtype).count() == 0 { continue; }
-    let u = table("person").where("partner_id", pid).first();
-    if u == () || u.share == true || u.active != true { continue; }
-    recipients.push(pid);
-  }
+  let recipients = fl::subtype_recipients(table("follower"), table("follower_subtype"), table("person"), "project.task", tid, subtype, author.partner_id);
   for pid in mentioned {
     if pid != author.partner_id && !recipients.contains(pid) { recipients.push(pid); }
   }
@@ -77,7 +71,5 @@ body: |
   for pid in mentioned {
     table("message_partner").insert(#{ mail_message_id: mid, res_partner_id: pid });
   }
-  for pid in recipients {
-    table("notification").insert(m::inbox_notification(mid, #{ partner_id: pid }, author));
-  }
+  nt::inbox(table("notification"), mid, recipients, author);
   #{ id: mid }

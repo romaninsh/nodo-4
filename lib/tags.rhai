@@ -76,8 +76,11 @@ fn new_tag(name, lang, color) {
 // the scenario tests' in-memory store, which keeps `label` as a column of its own, the English
 // name that board.yaml and form.yaml look tags up by (FEEDBACK.md, "nested_path in scenario
 // tests"). One write can't carry both: Postgres refuses `name` whole and by its key together.
+// `color` () picks a random one of 1-11, as Odoo's _get_default_color (the one place it is
+// drawn; architecture review #5).
 fn create(tags, name, lang, color) {
-    let id = tags.insert(new_tag(name, lang, color));
+    let c = if color == () { random_int(1, 11) } else { color };
+    let id = tags.insert(new_tag(name, lang, c));
     tags.patch(id, #{ label: name });
     id
 }

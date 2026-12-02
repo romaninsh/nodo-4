@@ -256,6 +256,9 @@ Records added or changed in the Odoo demo while studying features (and by our pr
   Raspberry (nothing written) → Green → Raspberry → Violet → Raspberry; ends Raspberry (9),
   write_date 2026-12-01 23:03. Deadline Dec 4 2026 09:00 UTC set from the list for the calendar dot
   (tracking message 5327)
+- architecture batch C check (2026-12-02): to-do 231 "ArchC: quick add check" (Mitchell + Marc,
+  Inbox) by nodo-4's quick add after the writer refactor; rows match the earlier pattern (rel rows
+  2:5 and 5:12, followers 3 and 6, Task Created + Marc's assigned notice, one inbox notification)
 
 ## Decisions
 - **Architecture review (the user, 2026-12-02):** an architect (vantage-rebuild 7b) reviews every

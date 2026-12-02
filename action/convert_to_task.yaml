@@ -29,6 +29,9 @@ body: |
   import "board" as b;
   import "odoo_mail" as m;
   import "tags" as tg;
+  import "mail/followers" as fl;
+  import "mail/notify" as nt;
+  import "task/assignees" as asg;
   import "convert" as cv;
   import "sale_line" as sl;
   import "task_access" as acc;
@@ -139,23 +142,12 @@ body: |
       if users.remove.contains(parse_int(`${r.user_id}`)) { table("todo_user").delete(r.id); }
     }
     for u in add {
-      let first = b::first_stage(table("personal_stage").where("user_id", u.uid).list());
-      if first == () {
-        for s in m::default_stages(u.uid, at) {
-          let sid = table("personal_stage").insert(s);
-          if first == () { first = sid; }
-        }
-      }
-      table("todo_user").insert(#{ task_id: tid, user_id: u.uid, stage_id: first });
-      if table("follower").where("res_model", "project.task").where("res_id", tid).where("partner_id", u.partner_id).count() == 0 {
-        let fid = table("follower").insert(m::follower_row(tid, u.partner_id));
-        table("follower_subtype").insert(#{ mail_followers_id: fid, mail_message_subtype_id: 1 });
-      }
+      asg::add_assignee(table("todo_user"), table("personal_stage"), table("follower"), table("follower_subtype"), "project.task", tid, u, at);
     }
     let link_add = [];
     for id in target { if !current_tags.contains(id) { link_add.push(id); } }
     for n in create_tags {
-      link_add.push(tg::create(table("tag"), n.name, session.lang, if n.color == () { random_int(1, 11) } else { n.color }));
+      link_add.push(tg::create(table("tag"), n.name, session.lang, n.color));
     }
     for l in table("todo_tag").where("project_task_id", tid).list() {
       if !target.contains(parse_int(`${l.project_tags_id}`)) { table("todo_tag").delete(l.id); }
@@ -163,9 +155,7 @@ body: |
     for id in link_add { table("todo_tag").insert(#{ project_task_id: tid, project_tags_id: id }); }
     for u in add {
       if u.uid == me { continue; }
-      let nid = table("message").insert(m::assigned(tid, t.name, u, author, at));
-      table("message_partner").insert(#{ mail_message_id: nid, res_partner_id: u.partner_id });
-      table("notification").insert(m::inbox_notification(nid, u, author));
+      nt::notify_inbox(table("message"), table("message_partner"), table("notification"), m::assigned(tid, t.name, u, author, at), [u], author);
     }
 
     // 5. The task row.
@@ -200,15 +190,7 @@ body: |
       if f.task_created == true && fpid != author.partner_id { notify.push(fpid); }
       let wanted_subtypes = [];
       if f.subtypes != () { for s in f.subtypes { wanted_subtypes.push(parse_int(`${s}`)); } }
-      let have = table("follower").where("res_model", "project.task").where("res_id", tid).where("partner_id", fpid).first();
-      if have == () {
-        let fid = table("follower").insert(m::follower_row(tid, fpid));
-        for s in wanted_subtypes { table("follower_subtype").insert(#{ mail_followers_id: fid, mail_message_subtype_id: s }); }
-      } else {
-        let got = [];
-        for s in table("follower_subtype").where("mail_followers_id", have.id).list() { got.push(parse_int(`${s.mail_message_subtype_id}`)); }
-        for s in wanted_subtypes { if !got.contains(s) { table("follower_subtype").insert(#{ mail_followers_id: have.id, mail_message_subtype_id: s }); } }
-      }
+      fl::subscribe_adding(table("follower"), table("follower_subtype"), "project.task", tid, fpid, wanted_subtypes);
     }
     let notice_id = ();
     if notify.len() > 0 {
@@ -246,10 +228,8 @@ body: |
       reception = table("message").insert(cv::template_message(tid, rendered, author, tracking_id, at));
       if customer != () {
         table("message_partner").insert(#{ mail_message_id: reception, res_partner_id: customer_id });
-        if table("follower").where("res_model", "project.task").where("res_id", tid).where("partner_id", customer_id).count() == 0 {
-          let fid = table("follower").insert(m::follower_row(tid, customer_id));
-          for s in m::default_subtypes(table("subtype").list(), false) { table("follower_subtype").insert(#{ mail_followers_id: fid, mail_message_subtype_id: s }); }
-        }
+        fl::subscribe(table("follower"), table("follower_subtype"), "project.task", tid, [customer_id],
+          fl::default_subtypes(table("subtype").list(), "project.task", false));
         table("notification").insert(#{ author_id: author.partner_id, mail_message_id: reception, res_partner_id: customer_id,
           mail_email_address: customer.email, notification_type: "email", notification_status: "ready",
           is_read: true, read_date: m::seconds(at) });

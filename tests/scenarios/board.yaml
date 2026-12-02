@@ -604,3 +604,28 @@ scenarios:
         assert:
           - result.created == 0
           - 'stages.where("user_id", 8).count() == 7'
+
+  # ---------------------------------------------------------------- the backfill data fix
+  # create-side-effects.md, "Backfilling": Empty Trash Bins (73) has no "Task Created";
+  # Change left screen cable (68) has one, so it is skipped. Mitchell (uid 2, partner 3)
+  # created both.
+  backfill-created:
+    session: desktop
+    clock: 2026-11-29T09:00:00Z
+    steps:
+      - step: The desktop backfills Empty Trash Bins and Change left screen cable
+        do: { action: backfill_created, args: { ids: "73, 68" } }
+        assert:
+          - result.backfilled.len() == 1
+          - result.backfilled[0].follower_added == true
+          - result.skipped.len() == 1
+          - 'followers.where("res_id", 73).where("partner_id", 3).count() == 1'
+          - 'messages.where("res_id", 73).where("subtype_id", 29).count() == 1'
+          - 'messages.where("res_id", 68).where("subtype_id", 29).count() == 1'
+
+      - step: A second run writes nothing
+        do: { action: backfill_created, args: { ids: "73, 68" } }
+        assert:
+          - result.backfilled.len() == 0
+          - result.skipped.len() == 2
+          - 'followers.where("res_id", 73).count() == 1'

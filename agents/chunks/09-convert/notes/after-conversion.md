@@ -43,6 +43,6 @@ longer assigned to it." with "Back to the board" (`shots/09-nodo-converted-224.p
 
 ## Scenario
 
-`convert.yaml#converted-in-odoo` (green): toggle_done, move_card, rename, save_todo and
+`project_tasks.yaml#converted-in-odoo` (green; was convert.yaml): toggle_done, move_card, rename, save_todo and
 delete_todo refuse a converted to-do, its rows untouched. Navigation and messages are display
 (checked in the browser).

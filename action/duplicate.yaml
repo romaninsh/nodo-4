@@ -12,6 +12,8 @@ atomic: true
 body: |
   import "task_access" as acc;
   import "odoo_mail" as m;
+  import "mail/followers" as fl;
+  import "task/assignees" as asg;
   let me = session.uid;
   let tid = parse_int(`${row.id}`);
   // The row rules are lifted in this action: only an assignee may copy it.
@@ -58,29 +60,13 @@ body: |
   for uid in users {
     let p = table("person").get(uid);
     if p == () || p.active == false { continue; }
-    let first = ();
-    for s in table("personal_stage").where("user_id", uid).where("active", true).list() {
-      if first == () || s.sequence < first.sequence || (s.sequence == first.sequence && parse_int(`${s.id}`) < parse_int(`${first.id}`)) { first = s; }
-    }
-    let first_id = ();
-    if first == () {
-      for s in m::default_stages(uid, at) {
-        let sid = table("personal_stage").insert(s);
-        if first_id == () { first_id = sid; }
-      }
-    } else {
-      first_id = parse_int(`${first.id}`);
-    }
-    table("todo_user").insert(#{ task_id: id, user_id: uid, stage_id: first_id });
+    table("todo_user").insert(#{ task_id: id, user_id: uid, stage_id: asg::first_column(table("personal_stage"), uid, at) });
     partners.push(p.partner_id);
   }
 
   for l in table("todo_tag").where("project_task_id", tid).list() {
     table("todo_tag").insert(#{ project_task_id: id, project_tags_id: l.project_tags_id });
   }
-  for pid in partners {
-    let fid = table("follower").insert(#{ res_model: "project.task", res_id: id, partner_id: pid });
-    table("follower_subtype").insert(#{ mail_followers_id: fid, mail_message_subtype_id: 1 });
-  }
+  fl::subscribe(table("follower"), table("follower_subtype"), "project.task", id, partners, [1]);
   table("message").insert(m::copied(id, author, at));
   #{ id: id }
