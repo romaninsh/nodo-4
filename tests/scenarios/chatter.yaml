@@ -37,7 +37,7 @@ scenarios:
 
   # ---------------------------------------------------------------- send message, log note
   send-and-log:
-    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-11-28T12:08:43Z
     steps:
       - step: Mitchell adds Marc as a follower without a notice
@@ -267,7 +267,7 @@ scenarios:
 
   # ---------------------------------------------------------------- followers
   followers:
-    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-11-28T12:08:51Z
     steps:
       - step: Mitchell adds Marc and notifies him
@@ -395,7 +395,7 @@ scenarios:
 
   # ---------------------------------------------------------------- files
   files:
-    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-11-28T12:12:19Z
     steps:
       - step: Mitchell removes the file attached to Marc's note

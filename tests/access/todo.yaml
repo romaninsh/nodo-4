@@ -1,6 +1,6 @@
 # To-dos: a person reads and changes only the to-dos they are an assignee on.
 # 67 is Mitchell's alone, 69 is Marc's alone, 73 is shared.
-app: todo
+app: nodo
 table: todo
 cases:
   - name: Mitchell reads his own to-do

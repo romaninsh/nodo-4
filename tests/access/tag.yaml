@@ -2,7 +2,7 @@
 # directly. Recolour, rename and delete are row actions that check Odoo's tags_own_write_rule /
 # tags_manager_rule in their bodies (tests/scenarios/tags.yaml). 11 Office (OdooBot's), 18
 # AnalystNewTag (Mitchell's), 5 Internal (on a project).
-app: todo
+app: nodo
 table: tag
 cases:
   - name: Marc reads a tag he didn't create

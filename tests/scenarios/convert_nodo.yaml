@@ -23,7 +23,7 @@ scenarios:
 
   # Office Design: billable, no company, customer Joel Willis, no sales item; task 224's rows.
   nodo-converts-customer:
-    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-11-29T05:00:00Z
     stub:
       deliver_email: { ok: true }
@@ -117,25 +117,25 @@ scenarios:
         do: { record: $plumber_todo, action: convert_to_task, args: { project_id: 9 } }
         fails: "That project can't be picked"
       - step: Monica (no Project access) tries, as a co-assignee
-        as: { app: todo, uid: 6, name: "Monica Light" }
+        as: { app: nodo, uid: 6, name: "Monica Light" }
         before: |
           set("todo_user", 990, #{ task_id: 137, user_id: 6, stage_id: 5 });
         do: { record: $plumber_todo, action: convert_to_task, args: { project_id: 1 } }
         fails: "Only Project users can convert to-dos"
       - step: Marc tries Research & Development, a team-members-only project he isn't in
-        as: { app: todo, uid: 5, name: "Marc Demo" }
+        as: { app: nodo, uid: 5, name: "Marc Demo" }
         before: |
           set("todo_user", 991, #{ task_id: 137, user_id: 5, stage_id: 12 });
         do: { record: $plumber_todo, action: convert_to_task, args: { project_id: 2 } }
         fails: "That project can't be picked"
       - step: Marc tries After-Sales Services, followers-only with no team
-        as: { app: todo, uid: 5, name: "Marc Demo" }
+        as: { app: nodo, uid: 5, name: "Marc Demo" }
         before: |
           set("todo_user", 991, #{ task_id: 137, user_id: 5, stage_id: 12 });
         do: { record: $plumber_todo, action: convert_to_task, args: { project_id: 12 } }
         fails: "That project can't be picked"
       - step: Someone not on the to-do
-        as: { app: todo, uid: 5, name: "Marc Demo" }
+        as: { app: nodo, uid: 5, name: "Marc Demo" }
         do: { record: $plumber_todo, action: convert_to_task, args: { project_id: 1 } }
         fails: "You are not on this to-do"
       - step: Nothing changed
@@ -145,7 +145,7 @@ scenarios:
 
   # AGR - S00035: billable, company 1, customer Acme, sales item 71; the to-do is done (225).
   nodo-converts-billable:
-    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-11-29T05:00:00Z
     stub:
       deliver_email: { ok: true }
@@ -193,7 +193,7 @@ scenarios:
           # one note: Title, Priority, Assignees in Odoo's order
           - 'table("message").where("res_id", 137).where("message_type", "tracking").where("subtype_id", 2).first().body == "<div>Call the plumber → <b>Call the plumber (AGR)</b> <i>(Title)</i><br>High priority → <b>Medium priority</b> <i>(Priority)</i><br>Mitchell Admin → <b>Mitchell Admin, Marc Demo</b> <i>(Assignees)</i>\n</div>"'
       - step: Monica, who reads AGR's tasks (portal project), can't change them
-        as: { app: todo, uid: 6, name: "Monica Light" }
+        as: { app: nodo, uid: 6, name: "Monica Light" }
         # The task's project columns are SQL expressions, which the in-memory store doesn't compute.
         before: |
           set(plumber, #{ project_privacy: "portal", project_member_ids: [] });
@@ -207,7 +207,7 @@ scenarios:
   # Home Construction: billable, customer Acme, no item on the project → Acme's newest service
   # line with hours left: 86 (S00038), predicted from Odoo's rule (checked in Odoo when built).
   nodo-converts-fallback-line:
-    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-11-29T05:00:00Z
     stub:
       deliver_email: { ok: true }
@@ -222,7 +222,7 @@ scenarios:
 
   # Research & Development: not billable, no customer; Marc added in the dialog (226).
   nodo-converts-assignee:
-    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-11-29T05:00:00Z
     steps:
       - step: Mitchell converts it into Research & Development and adds Marc

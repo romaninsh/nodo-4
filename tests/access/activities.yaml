@@ -2,7 +2,7 @@
 # through the actions (schedule_activity, edit_activity, cancel_activity, mark_activity_done,
 # create_todo_from_anywhere, delete_todo). Activity 30 is on Mitchell's to-do 72; activity 28
 # is Marc's, on project task 34. Cell "72:1" is to-do 72's Email cell.
-app: todo
+app: nodo
 table: activity
 cases:
   - name: Mitchell reads the activity on his to-do

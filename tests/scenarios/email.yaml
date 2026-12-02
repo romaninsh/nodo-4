@@ -19,7 +19,7 @@ vars:
 scenarios:
 
   send-success:
-    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-11-29T05:00:00Z
     stub:
       deliver_email: { ok: true }
@@ -90,7 +90,7 @@ scenarios:
           - 'table("notification").get(915).notification_status == "sent"'
 
   send-again:
-    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-11-29T05:00:00Z
     stub:
       deliver_email: { ok: true }
@@ -146,7 +146,7 @@ scenarios:
   # Without a stub deliver_email runs for real and writes the in-memory email_out row: what
   # nodo-4 hands the provider.
   renders:
-    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-11-29T05:00:00Z
     steps:
       - step: The email for Joel, as handed to the provider

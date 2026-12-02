@@ -2,7 +2,7 @@
 # in with her right password and is refused ("Your Odoo account doesn't include the To-do
 # app"); tests/api/sign_in_check.mjs shows the message and that a wrong password still reads
 # "Wrong login or password".
-app: todo
+app: nodo
 table: todo
 cases:
   - name: Monica Light is refused at sign-in

@@ -29,7 +29,7 @@ scenarios:
 
   # ---------------------------------------------------------------- recolour (manager)
   recolour:
-    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-11-29T01:36:22Z
     steps:
       - step: Mitchell picks Green for AnalystNewTag in the colour popover on a tag chip
@@ -75,7 +75,7 @@ scenarios:
   # Odoo's tags_own_write_rule: an internal user writes a tag only when they created it and it
   # is on no project.
   recolour-own:
-    session: { app: todo, uid: 5, name: "Marc Demo" }
+    session: { app: nodo, uid: 5, name: "Marc Demo" }
     clock: 2026-11-29T02:00:00Z
     steps:
       - step: Marc recolours the tag he created
@@ -103,7 +103,7 @@ scenarios:
   # Odoo's tags_own_write_rule for rename and delete; ours also refuses deleting a tag that
   # project tasks use (never change project tasks) and a rename to a name in use (any case).
   my-tags:
-    session: { app: todo, uid: 5, name: "Marc Demo" }
+    session: { app: nodo, uid: 5, name: "Marc Demo" }
     clock: 2026-11-29T04:00:00Z
     steps:
       - step: Marc renames his tag "Marc's list" to "Errands for home" and clicks Save
@@ -176,7 +176,7 @@ scenarios:
 
   # Project managers may act on any tag (tags_manager_rule), still never on project tasks.
   manager-delete:
-    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-11-29T04:30:00Z
     steps:
       - step: Mitchell deletes Office from My tags (All tags)
@@ -202,7 +202,7 @@ scenarios:
 
   # ---------------------------------------------------------------- list multi-edit
   multi-edit-tags:
-    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-11-29T01:40:48Z
     steps:
       - step: Mitchell ticks two to-dos in the list and adds Home in one row's Tags cell, then Update
@@ -261,7 +261,7 @@ scenarios:
   # Asserts look tags up by `name`, not `label`: once `label` is the per-language expr (Q-T7)
   # the in-memory store doesn't compute it.
   create-names:
-    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-11-29T03:00:00Z
     steps:
       - step: 'Mitchell quick adds "Analyst6 stamps #Analyst6Quick" in Inbox'

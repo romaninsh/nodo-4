@@ -1,6 +1,6 @@
 # "New · shared by <name>" (chunk 05, Q-S2 A): my own inbox assignment notices on the to-dos
 # I am on; read-only. Notification 272 is Mitchell's notice for to-do 140 (Marc shared it).
-app: todo
+app: nodo
 table: shared_notice
 cases:
   - name: Mitchell reads his own assignment notice

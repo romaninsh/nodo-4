@@ -26,7 +26,7 @@ scenarios:
 
   # ---------------------------------------------------------------- one save, many fields
   save-fields:
-    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-11-28T10:27:07Z
     steps:
       - step: Mitchell renames Call the plumber, adds Marc, tags Office and a new tag, and sets a deadline, then saves
@@ -192,7 +192,7 @@ scenarios:
 
   # ---------------------------------------------------------------- create from the form
   create-from-form:
-    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-11-28T10:26:03Z
     steps:
       - step: Mitchell fills a new form with Marc, a tag, a deadline and a description, and saves
@@ -240,7 +240,7 @@ scenarios:
 
   # ---------------------------------------------------------------- personal stage bar
   stage-bar:
-    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-11-28T10:27:33Z
     steps:
       - step: Mitchell moves Change left screen cable to This Month from the form and clicks Save
@@ -272,7 +272,7 @@ scenarios:
 
   # ---------------------------------------------------------------- description and history
   description:
-    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-11-28T11:00:00Z
     steps:
       - step: Mitchell adds a line to Plan the garden's description and clicks Save
@@ -335,7 +335,7 @@ scenarios:
 
   # Odoo keeps at most 300 revisions.
   history-cap:
-    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-11-28T12:00:00Z
     steps:
       - step: Plan the garden has 300 revisions and Mitchell saves one more
@@ -353,7 +353,7 @@ scenarios:
   # Odoo's rule for a to-do created without a title (chunk 04's "Add a To-Do"; the form keeps
   # the title required, Q-F4 answered). Tested through the shared helper.
   title-from-description:
-    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     steps:
       - step: The first line, without the bold stars, becomes the title
         do: |
