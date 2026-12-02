@@ -106,6 +106,8 @@ fn save(h, p, args, author, lang, at) {
     let old_company = picked(p.company_id);
     let company = if given(args.company_id) { picked(args.company_id) } else { old_company };
     if company != () && h.companies.get(company) == () { fail("Pick a company from the list"); }
+    // A new company must be one I work for (Odoo's company_id domain: the user's companies).
+    if company != old_company && company != () && !acc::has_id(author.company_ids, company) { fail("Pick a company from the list"); }
 
     let old_partner_id = picked(p.partner_id);
     let partner_id = if given(args.partner_id) { picked(args.partner_id) } else { old_partner_id };

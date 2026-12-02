@@ -4,6 +4,7 @@ import "project" as pj;
 import "mail/records" as rec;
 import "project/account" as acct;
 import "task/delete" as del;
+import "task_access" as acc;
 
 // Archive (`active` false) or unarchive (true): the project and EVERY task of it, archived ones
 // included (Odoo writes the tasks with active_test off; the user's Q-P6-7: tasks archived on their
@@ -37,13 +38,15 @@ fn delete(h, p) {
     // Every task of it and every sub-task under them, any depth, other projects' too (Odoo's
     // task unlink adds _get_all_subtasks), leaves first; a sub-task elsewhere must be one I read.
     let tasks = del::with_subtasks(h.tasks, h.tasks.where("project_id", pid).list());
+    // Every collected task outside this project (another project's, or one with no project)
+    // must be one I may change, as delete_task checks its sub-tasks (security review, P02):
+    // refused whole otherwise, nothing deleted.
+    let outside = [];
     for t in tasks {
         del::check(t);
-        if `${t.project_id}` != `${p.id}` && t.project_id != () {
-            let other = h.projects.get(pj::key(t.project_id));
-            if !pj::readable(other, h.author) { fail("A sub-task of this project is in a project you can't open, so it can't be deleted"); }
-        }
+        if t.project_id == () || `${t.project_id}` != `${p.id}` { outside.push(t); }
     }
+    acc::require_subtasks_change(h.assignees, h.mail.followers, outside, h.author, "deleted with this project");
     del::delete_tasks(h, tasks);
     rec::delete_mail(h.mail, h.activities, "project.project", pid);
     for r in h.members.where("project_project_id", pid).list() { h.members.delete(r.id); }

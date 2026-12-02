@@ -341,6 +341,35 @@ scenarios:
           - 'table("task").get(9103) == ()'
           - 'table("task").get(62) != ()'
 
+  # Security review: a sub-task outside the project (here one with no project, which nobody may
+  # change as a project task) refuses the whole delete; nothing goes.
+  delete-refused-for-a-sub-task-i-cant-change:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-12-02T14:32:00Z
+    steps:
+      - step: Mitchell creates "Loose"
+        do: { action: create_project, args: { name: "Loose" } }
+        vars:
+          loose: { record: project, from: result.id }
+      - step: Its task gets a sub-task with no project
+        before: |
+          set("task", 9201, #{ name: "Top", project_id: loose.id, parent_id: (), active: true, state: "01_in_progress" });
+          set("task", 9202, #{ name: "Loose end", project_id: (), parent_id: 9201, active: true, state: "01_in_progress" });
+        do: |
+          #{ ok: true }
+        assert:
+          - 'table("task").get(9202) != ()'
+      - step: Mitchell tries to delete it
+        do: { action: delete_project, args: { id: $loose } }
+        fails: "can't be deleted with this project: you can't change its sub-task \"Loose end\""
+      - step: Nothing was deleted
+        do: |
+          #{ ok: true }
+        assert:
+          - loose != ()
+          - 'table("task").get(9201) != ()'
+          - 'table("task").get(9202) != ()'
+
   # The refusals come in delete_project's order: timesheets, customers, updates, rates. In the
   # live database Office Design also has timesheets (so its page names those first); the fixture
   # leaves them out to reach the customers' refusal.
@@ -420,6 +449,11 @@ scenarios:
           # Mitchell works there too: he stays the manager; nothing is tracked
           - renovations.user_id == 2
           - 'table("message").where("model", "project.project").where("res_id", 3).count() == 0'
+      - step: A company Mitchell doesn't work for is refused (security review)
+        before: |
+          set("person", 2, #{ company_ids: [1, 2] });
+        do: { action: save_project, args: { id: 3, company_id: 3 } }
+        fails: "Pick a company from the list"
       - step: A customer of another company refuses the move
         before: |
           set("partner", 12, #{ company_id: 1 });
