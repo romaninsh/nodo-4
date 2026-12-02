@@ -371,6 +371,18 @@ Records added or changed in the Odoo demo while studying features (and by our pr
   message), star Medium (tracking message); to-do 262 "ImplP04: second private quick add"
   (Inbox, date_assign set as Odoo's 257). Task 103 dragged within This Week: snapped back,
   nothing written. All three left open
+- P05 analyst (2026-12-02 12:58-13:06), through Odoo's UI as Mitchell in an isolated tab
+  (closed after; its viewport was set to 1440×900): R&D (project 2) my preferences Messages →
+  + Task Created + Task Stage Changed → back to Messages: follower 63 and Mitchell's task
+  followers 195-219, 692, 696, 781, 783 got subtypes replaced twice (now {1} as before; write
+  stamps 13:01-13:03; archived 61's 221 untouched); task 263 "AnalystP05: new task in followed
+  R&D" (quick add in R&D's first column: follower 785, now {1}; messages 5440 Task Created,
+  5441 auto acknowledgement "Dear customer"); on project 2: note 5442, message 5443, activity
+  121 "AnalystP05: project activity" (To-Do, Mitchell, Dec 7). Renovations (project 3):
+  Unfollow removed follower 64 and Mitchell's task followers 223, 226, 228, 230 (tasks 62-65;
+  archived 66's 232 kept); then Follow again on the project (786) and on tasks 62-65 (787-790),
+  all {1} as before. Left in place: 263, 5442, 5443, 121. Screenshots in
+  agents/chunks/P05-project-chatter/shots/
 
 
 ## Decisions

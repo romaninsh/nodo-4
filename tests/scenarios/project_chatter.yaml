@@ -1,0 +1,183 @@
+# P05 drafts: the chatter and followers of PROJECTS (project.project), as Odoo's mail and
+# project.project's message_subscribe / message_unsubscribe write them. Every scenario is
+# skipped until P05 is built; the implementer removes `skip:` one by one.
+# Spec: agents/chunks/P05-project-chatter/notes/ (follow-a-project.md, project-chatter-access.md,
+# record-table.md, task-follow-from-project.md, activities-and-files.md).
+#
+# The chatter actions take the record as `model` + `res_id` (notes/record-table.md, "One set of
+# chatter actions"), so they are top-level here, not row actions.
+#
+# Fixture `project_chatter` (read with psql 2026-12-02, after the analyst's restore):
+# projects 1 Office Design (portal; Marc follows: 61 Messages; Mitchell 62 no subtypes),
+# 2 Research & Development (invited team only: Mitchell; Mitchell follows: 63 Messages; messages
+# 1215 Project created, 5442 note, 5443 message), 3 Renovations (all employees; Mitchell follows:
+# 786 Messages). Renovations' tasks 62 Entry Hall, 63 Check Lift, 64 Room 1: Paint (done),
+# 65 Bathroom, 66 Room 2: Paint (archived); Mitchell follows each (787-790, 232), Marc follows
+# 62 (224) and 66 (233), OdooBot 62 (225). People, partners and subtypes from `base`.
+fixtures: [base, project_chatter]
+vars:
+  renovations_followers: { vista: follower, where: { res_model: "project.project", res_id: 3 } }
+  rnd_messages: { vista: message, where: { model: "project.project", res_id: 2 } }
+  rnd_activities: { vista: activity, where: { res_model: "project.project", res_id: 2 } }
+
+scenarios:
+
+  # Odoo's project.project.message_subscribe with subtypes: the project follower gets them, and
+  # every ACTIVE task of the project the person already follows (done and cancelled ones too;
+  # archived ones not) gets them mapped to task subtypes, REPLACING its old ones: a project
+  # subtype becomes its parent task subtype, generic ones stay. Seen in Odoo on R&D 2026-12-02.
+  project-preferences-reach-my-tasks:
+    skip: until P05 is built
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-12-02T14:00:00Z
+    steps:
+      - step: Mitchell asks for Task Created and Task Stage Changed on Renovations
+        do: { action: set_follower_subtypes, args: { model: "project.project", res_id: 3, follower_id: 786, subtype_ids: [1, 40, 41] } }
+        assert:
+          - 'table("follower_subtype").where("mail_followers_id", 786).count() == 3'
+          # his open, done and in-progress tasks: Discussions, Task Created, Stage Changed
+          - 'table("follower_subtype").where("mail_followers_id", 787).count() == 3'
+          - 'table("follower_subtype").where("mail_followers_id", 789).where("mail_message_subtype_id", 30).count() == 1'
+          - 'table("follower_subtype").where("mail_followers_id", 790).where("mail_message_subtype_id", 29).count() == 1'
+          # the archived task keeps its own
+          - 'table("follower_subtype").where("mail_followers_id", 232).count() == 1'
+          # other people's task follows are untouched
+          - 'table("follower_subtype").where("mail_followers_id", 224).count() == 1'
+          # nothing is posted
+          - 'table("message").where("model", "project.task").where("res_id", 62).count() == 0'
+      - step: Mitchell goes back to Discussions only
+        do: { action: set_follower_subtypes, args: { model: "project.project", res_id: 3, follower_id: 786, subtype_ids: [1] } }
+        assert:
+          - 'table("follower_subtype").where("mail_followers_id", 786).count() == 1'
+          - 'table("follower_subtype").where("mail_followers_id", 787).count() == 1'
+          - 'table("follower_subtype").where("mail_followers_id", 787).first().mail_message_subtype_id == 1'
+
+  # Following a task takes the person's preferences on its project (project.task.message_subscribe
+  # without subtypes), instead of the task defaults.
+  task-follow-takes-project-preferences:
+    skip: until P05 is built
+    session: { app: nodo, uid: 5, name: "Marc Demo" }
+    clock: 2026-12-02T14:00:00Z
+    steps:
+      - step: Marc follows Renovations
+        do: { action: follow, args: { model: "project.project", res_id: 3 } }
+        assert:
+          - 'renovations_followers.where("partner_id", 6).count() == 1'
+          # Odoo's defaults for a project: Discussions only
+          - 'table("follower_subtype").where("mail_followers_id", renovations_followers.where("partner_id", 6).first().id).count() == 1'
+          # following a project doesn't follow its existing tasks
+          - 'table("follower").where("res_model", "project.task").where("res_id", 63).where("partner_id", 6).count() == 0'
+        vars:
+          marc_on_renovations: { record: follower, from: result.id }
+      - step: Marc asks for Task Stage Changed on Renovations
+        do: { action: set_follower_subtypes, args: { model: "project.project", res_id: 3, follower_id: $marc_on_renovations, subtype_ids: [1, 41] } }
+      - step: Marc follows Check Lift
+        do: { action: follow, args: { model: "project.task", res_id: 63 } }
+        assert:
+          - 'table("follower").where("res_model", "project.task").where("res_id", 63).where("partner_id", 6).count() == 1'
+          # Discussions and Stage Changed, from his project preferences
+          - 'table("follower_subtype").where("mail_followers_id", table("follower").where("res_model", "project.task").where("res_id", 63).where("partner_id", 6).first().id).count() == 2'
+
+  # Odoo's project.project.message_unsubscribe: leaving a project also leaves every active task
+  # of it (done ones too), silently. Seen in Odoo on Renovations 2026-12-02.
+  unfollow-project-leaves-its-tasks:
+    skip: until P05 is built
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-12-02T14:00:00Z
+    steps:
+      - step: Mitchell unfollows Renovations
+        do: { action: unfollow, args: { model: "project.project", res_id: 3 } }
+        assert:
+          - 'renovations_followers.where("partner_id", 3).count() == 0'
+          - 'table("follower_subtype").where("mail_followers_id", 786).count() == 0'
+          - 'table("follower").where("id", 787).count() == 0'
+          - 'table("follower").where("id", 789).count() == 0'
+          - 'table("follower").where("id", 790).count() == 0'
+          # the archived task's follow stays; Marc's and OdooBot's stay
+          - 'table("follower").where("id", 232).count() == 1'
+          - 'table("follower").where("id", 224).count() == 1'
+          - 'table("follower").where("id", 225).count() == 1'
+          - 'table("message").where("model", "project.project").where("res_id", 3).count() == 0'
+
+  # A manager adds Marc to Renovations (Odoo's defaults: Discussions; no task follows added).
+  manager-adds-a-project-follower:
+    skip: until P05 is built
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-12-02T14:00:00Z
+    steps:
+      - step: Mitchell adds Marc as a follower of Renovations without a notice
+        do: { action: add_followers, args: { model: "project.project", res_id: 3, user_ids: [5], notify: false } }
+        assert:
+          - 'renovations_followers.where("partner_id", 6).count() == 1'
+          - 'table("follower_subtype").where("mail_followers_id", renovations_followers.where("partner_id", 6).first().id).first().mail_message_subtype_id == 1'
+          - 'table("follower").where("res_model", "project.task").where("res_id", 63).where("partner_id", 6).count() == 0'
+
+  # Removing a project follower also removes them from the project's active tasks (the same
+  # message_unsubscribe). Marc follows Office Design (61) and its task 250 (759).
+  manager-removes-a-project-follower:
+    skip: until P05 is built
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-12-02T14:00:00Z
+    steps:
+      - step: Mitchell removes Marc from Office Design's followers
+        do: { action: remove_follower, args: { model: "project.project", res_id: 1, follower_id: 61 } }
+        assert:
+          - 'table("follower").where("id", 61).count() == 0'
+          - 'table("follower").where("id", 759).count() == 0'
+          # Joel and Mitchell keep following the task
+          - 'table("follower").where("id", 760).count() == 1'
+          - 'table("follower").where("id", 758).count() == 1'
+
+  # Messages and notes on a project: as Odoo wrote 5442 / 5443 (no subject, the newest message
+  # as parent, the poster's company).
+  manager-posts-on-a-project:
+    skip: until P05 is built
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-12-02T14:00:00Z
+    steps:
+      - step: Mitchell logs a note on Research & Development
+        do: { action: post_message, args: { model: "project.project", res_id: 2, body: "Budget review on Friday", note: true } }
+        assert:
+          - rnd_messages.count() == 4
+          - 'rnd_messages.where("id", result.id).first().subtype_id == 2'
+          - 'rnd_messages.where("id", result.id).first().message_type == "comment"'
+          - 'rnd_messages.where("id", result.id).first().subject == ()'
+          - 'rnd_messages.where("id", result.id).first().parent_id == 5443'
+          - 'rnd_messages.where("id", result.id).first().body == "<p>Budget review on Friday</p>"'
+          # he is the only follower: nobody is told
+          - 'table("notification").where("mail_message_id", result.id).count() == 0'
+      - step: Mitchell sends a message to the followers
+        do: { action: post_message, args: { model: "project.project", res_id: 2, body: "Kick-off moved to Monday" } }
+        assert:
+          - 'rnd_messages.where("id", result.id).first().subtype_id == 1'
+      - step: Mitchell plans a to-do activity on the project
+        do: { action: schedule_activity, args: { model: "project.project", res_id: 2, activity_type_id: 4, summary: "Check the budget", date_deadline: "2026-12-09", user_id: 2 } }
+        assert:
+          - rnd_activities.count() == 1
+          - 'rnd_activities.first().res_model_id == 2149'
+          - 'rnd_activities.first().res_name == "Research & Development"'
+
+  # Odoo: a project's chatter needs EDIT rights on the project to post, log a note, plan an
+  # activity or change others' following (project managers); READ rights to read it and follow
+  # it oneself (anyone who sees the project). Marc is a Project user.
+  project-user-reads-a-project:
+    skip: until P05 is built
+    session: { app: nodo, uid: 5, name: "Marc Demo" }
+    clock: 2026-12-02T14:00:00Z
+    steps:
+      - step: Marc follows Renovations (seeing it is enough)
+        do: { action: follow, args: { model: "project.project", res_id: 3 } }
+        assert:
+          - 'renovations_followers.where("partner_id", 6).count() == 1'
+      - step: Marc tries to log a note on Renovations
+        do: { action: post_message, args: { model: "project.project", res_id: 3, body: "Hello", note: true } }
+        fails: "Only project managers can post on this project"
+      - step: Marc tries to plan an activity on Renovations
+        do: { action: schedule_activity, args: { model: "project.project", res_id: 3, activity_type_id: 4, summary: "Hi", date_deadline: "2026-12-09", user_id: 5 } }
+        fails: "Only project managers can post on this project"
+      - step: Marc tries to remove Mitchell from Renovations' followers
+        do: { action: remove_follower, args: { model: "project.project", res_id: 3, follower_id: 786 } }
+        fails: "Only project managers can change this project's followers"
+      - step: Marc tries to follow Research & Development, a team-only project he isn't in
+        do: { action: follow, args: { model: "project.project", res_id: 2 } }
+        fails: "You can't open this project"
