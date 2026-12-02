@@ -29,7 +29,8 @@
   "follower": [
     {"id": 632, "res_model": "project.task", "res_id": 195, "partner_id": 3},
     {"id": 650, "res_model": "project.task", "res_id": 195, "partner_id": 9},
-    {"id": 640, "res_model": "project.task", "res_id": 95, "partner_id": 6}
+    {"id": 640, "res_model": "project.task", "res_id": 95, "partner_id": 6},
+    {"id": 651, "res_model": "project.task", "res_id": 195, "partner_id": 6}
   ],
   "message": [
     {"id": 5203, "model": "project.task", "res_id": 195, "message_type": "comment", "subtype_id": 1, "author_id": 3, "subject": "Analyst3: chatter test", "body": "<p>Please call the roofer</p>", "email_from": "\"Mitchell Admin\" <admin@example.com>", "reply_to": "\"Mitchell Admin\" <admin@example.com>", "message_id": "<111.1764331200.000000-openerp-195-project.task@nodo>", "record_company_id": 1, "email_add_signature": true, "date": "2026-11-28T12:00:00Z", "create_uid": 2, "write_uid": 2, "create_date": "2026-11-28T12:00:00Z", "write_date": "2026-11-28T12:00:00Z"},

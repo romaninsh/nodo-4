@@ -76,7 +76,7 @@ export const ActivityPage = observer(({ filters, onOpen }: PageProps) => {
 const CellPopover = observer(({ cell }: { cell: Cell }) => {
   const db = useDb();
   const hub = useActivityHub()!;
-  const rows = useCollection(db.todo_activities.where({ res_id: Number(cell.todoId), active: true }).sort("date_deadline", "asc"));
+  const rows = useCollection(db.todo_activities.where({ res_model: "project.task", res_id: Number(cell.todoId), active: true }).sort("date_deadline", "asc"));
   const acts = rows.items.filter((r) => cell.activityIds.includes(r.id)).map(hub.toAct);
   return <ActivityPopoverBody acts={acts} today={todayYmd()} loading={rows.loadState !== "complete" && rows.loadState !== "partial"} handlers={{ ...hub.handlersFor(cell.todoId), onSchedule: () => hub.schedule(cell.todoId, cell.typeId) }} />;
 });

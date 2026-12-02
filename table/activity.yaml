@@ -1,7 +1,8 @@
 # yaml-language-server: $schema=./table-schema-1.json
-# mail_activity: activities on to-dos (res_model 'project.task'). Odoo 20 keeps a done one
-# (active false, date_done, feedback); a cancel deletes the row. Written only by the chunk 04
-# actions and delete_todo. todo_activity, activity_cell and my_todo_activity summarise them.
+# mail_activity: activities on to-dos and project tasks (res_model 'project.task') and on
+# projects (P05). Odoo 20 keeps a done one (active false, date_done, feedback); a cancel deletes
+# the row. Written only by the activity actions (chunk 04, top-level with model + res_id since
+# P05) and the deletes. todo_activity, activity_cell and my_todo_activity summarise them.
 # Spec: agents/chunks/04-activities/notes/schedule-edit-cancel.md, mark-done.md.
 datasource: odoo
 table: mail_activity
@@ -12,7 +13,7 @@ columns:
   - { name: res_model_id, type: int }
   - { name: res_model, type: string }
   - { name: res_id, type: int, label: Record }
-  - { name: res_name, type: string, label: To-do }
+  - { name: res_name, type: string, label: Record name }
   - { name: activity_type_id, type: int, label: Type, references: activity_type }
   - { name: activity_type.label, type: string, label: Type name }
   - { name: activity_type.icon, type: string, label: Icon }
@@ -36,27 +37,21 @@ invariants:
   # user_id here is the activity's assignee, not the reader: the datasource rule doesn't fit.
   user_id: false
   res_id:
-    script: |
-      // Chunk 05 (Q-S1): an assignee, or a follower of the to-do (read by its link; never on the board).
-      table.with_condition(sql::expr(
-        // To-dos only: activities on project tasks stay Odoo's.
-        "res_model = 'project.task' AND res_id::integer IN (SELECT r.task_id FROM project_task_user_rel r JOIN project_task t ON t.id = r.task_id WHERE r.user_id = {} AND t.project_id IS NULL AND t.parent_id IS NULL UNION SELECT f.res_id FROM mail_followers f JOIN res_users fu ON fu.partner_id = f.partner_id JOIN project_task ft ON ft.id = f.res_id WHERE f.res_model = 'project.task' AND fu.id = {} AND ft.project_id IS NULL AND ft.parent_id IS NULL)",
-        [session.uid, session.uid]));
-      table.before_insert(|record| throw "Activities are changed by the board's actions only");
-      table.before_update(|record| throw "Activities are changed by the board's actions only");
-      table.before_delete(|id| throw "Activities are changed by the board's actions only");
-    # Body-checked actions, one shared list for every root rule (P02 review #1 Step B).
+    # The activities of a record I may read: a to-do or project task (todo_detail's rule; a
+    # to-do's followers read it by its link, chunk 05), or a project (Odoo's project read
+    # rule), P05 Q-H6. Only body-checked actions write (the shared list).
+    script: !include ../lib/access/chatter_rule.rhai
     exceptions: !include ../lib/access/body_checked_actions.yaml
 hook:
-  # Every caller: only on a to-do (never a project task), and only for one of its assignees
-  # (Q-A1). The assignee is checked when it is set or changed, so an older activity Odoo gave
-  # to someone else can still be marked done or cancelled.
+  # Every caller: an activity on a to-do goes only to one of its assignees (Q-A1); on a project
+  # task or a project (P05) the actions check the assignee. The assignee is checked when it is
+  # set or changed, so an older activity Odoo gave to someone else can still be marked done or
+  # cancelled.
   validate: |
     if record.res_model == "project.task" && record.res_id != () {
-      let t = table("todo").get(record.res_id);
-      if t == () { throw "Activities go on to-dos only"; }
-      if t.project_id != () || t.parent_id != () { throw "Only to-dos can be changed here, not project tasks"; }
-      let assigning = op == "insert" || stored == () || `${stored.user_id}` != `${record.user_id}`;
+      let t = table("todo_detail").get(record.res_id);
+      let is_todo = t != () && t.project_id == () && t.parent_id == ();
+      let assigning = is_todo && (op == "insert" || stored == () || `${stored.user_id}` != `${record.user_id}`);
       if assigning && record.user_id != () {
         if table("todo_user").where("task_id", record.res_id).where("user_id", record.user_id).count() == 0 {
           let p = table("person").get(record.user_id);
@@ -65,17 +60,13 @@ hook:
         }
       }
     }
-  before_delete: |
-    if row.res_model == "project.task" && row.res_id != () {
-      let t = table("todo").get(row.res_id);
-      if t != () && (t.project_id != () || t.parent_id != ()) { throw "Only to-dos can be changed here, not project tasks"; }
-    }
   normalise: |
     // Odoo's stored values (mail_activity.py): the model, technical_usage, active; audit
     // columns on every write. An insert that names them keeps its own.
     if op == "insert" {
       if record.res_model == () { record.res_model = "project.task"; }
-      if record.res_model_id == () && record.res_model == "project.task" { record.res_model_id = 2146; }
+      // res_model_id: the actions set it from ir_model (lib/mail/records.rhai model_id; P03
+      // review #9: no literal ids).
       if record.technical_usage == () || record.technical_usage == "" { record.technical_usage = "none"; }
       if record.active == () { record.active = true; }
       if session != () && session.uid != () {

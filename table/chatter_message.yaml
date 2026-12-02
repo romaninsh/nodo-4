@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=./table-schema-1.json
-# mail_message as the chatter lists it, read-only: the messages of to-dos I am on, without
+# mail_message as the chatter lists it, read-only: the messages of records I may read, without
 # follower and assignment notices (`user_notification`), which Odoo never shows in the
 # chatter. Writes go through `message` and the chatter's actions.
 # Spec: agents/chunks/03-chatter/notes/message-list.md.
@@ -9,6 +9,8 @@ title: Chatter message
 allow: { actions: [] }
 columns:
   - { name: id, type: int, flags: [id] }
+  # The record: (model, res_id), a to-do or task ("project.task") or a project (P05).
+  - { name: model, type: string }
   - { name: res_id, type: int, label: Record }
   - { name: message_type, type: string }
   - { name: subtype_id, type: int, label: Subtype, references: subtype }
@@ -24,8 +26,9 @@ columns:
   - { name: parent_id, type: int }
   - { name: date, type: timestamp }
 references:
-  # The record whose chatter it is (res_id); todo_detail holds the one "may I read it" rule.
-  record: { table: todo_detail, kind: has_many, keys: { id: res_id } }
+  # The same row under `message`, whose rule (a to-do, task or project I may read, P05) decides
+  # who reads it: no copy of its SQL.
+  row: { table: message, kind: has_many, keys: { id: id } }
   files: { table: message_attachment, kind: has_many, foreign_key: message_id }
   reactions: { table: reaction, kind: has_many, foreign_key: message_id }
 postgres:
@@ -33,8 +36,8 @@ postgres:
 invariants:
   res_id:
     script: |
-      // The chatter of a record I may read: todo_detail's own rule applies inside the relation.
+      // The chatter of a record I may read: `message`'s rule applies inside the relation (P05).
       // Without follower and assignment notices, which Odoo never shows in the chatter (a rule's
-      // where has no "not equal", and this key doesn't list `model`: one small SQL condition).
-      table.with_condition(sql::expr("model = 'project.task' AND message_type <> 'user_notification'"));
-      table.where(|t| t.ref("record").exists());
+      // where has no "not equal": one small SQL condition).
+      table.with_condition(sql::expr("message_type <> 'user_notification'"));
+      table.where(|t| t.ref("row").exists());

@@ -38,9 +38,10 @@ scenarios:
     steps:
       - step: Mitchell schedules a Call for Marc
         do:
-          record: $todo205
           action: schedule_activity
           args:
+            model: "project.task"
+            res_id: 205
             activity_type_id: 2
             summary: "Analyst4: call the plumber"
             date_deadline: "2026-11-30"
@@ -96,9 +97,8 @@ scenarios:
       - step: Mitchell hands his next step to Marc and moves it to Nov 30
         clock: +1m
         do:
-          record: $todo205
           action: edit_activity
-          args: { activity_id: $next_step, user_id: 5, date_deadline: "2026-11-30" }
+          args: { model: "project.task", res_id: 205, activity_id: $next_step, user_id: 5, date_deadline: "2026-11-30" }
         assert:
           - next_step.user_id == 5
           - next_step.user_tz == "Europe/Brussels"
@@ -114,9 +114,10 @@ scenarios:
       - step: Mitchell marks Marc's To-Do done with feedback
         clock: +1m
         do:
-          record: $todo205
           action: mark_activity_done
           args:
+            model: "project.task"
+            res_id: 205
             activity_id: $for_marc
             feedback: "Called <him> & agreed\nsecond line"
         vars:
@@ -146,9 +147,8 @@ scenarios:
       - step: Mitchell marks his To-Do done and asks for the next one
         clock: +1m
         do:
-          record: $todo205
           action: mark_activity_done
-          args: { activity_id: $wizard_act, schedule_next: true }
+          args: { model: "project.task", res_id: 205, activity_id: $wizard_act, schedule_next: true }
         vars:
           plain_done: { record: message, from: result.message_id }
         assert:
@@ -168,37 +168,26 @@ scenarios:
       - step: Mitchell cancels the next step he gave Marc
         clock: +1m
         do:
-          record: $todo205
           action: cancel_activity
-          args: { activity_id: $next_step }
+          args: { model: "project.task", res_id: 205, activity_id: $next_step }
         assert:
           - next_step == ()
           - acts.where("active", true).count() == 1
           # no message for a cancel
           - messages.where("message_type", "notification").count() == 3
-          # what Undo needs: the deleted row as it was (Q-A6)
-          - result.restore.id == 210
-          - result.restore.user_id == 5
-          - 'result.restore.summary == "Analyst4: next step"'
+          # what Undo needs (Q-A6), kept on the server: the deleted row as it was, by a token
+          # (P05 review #2); the answer carries only the token
+          - result.restore == ()
+          - result.undo.len() == 32
+          - 'table("activity_undo").where("token", result.undo).first().payload.user_id == 5'
+          - 'table("activity_undo").where("token", result.undo).first().payload.summary == "Analyst4: next step"'
+          - 'table("activity_undo").where("token", result.undo).first().cancelled_by == 2'
         what_if: [cancel-done-activity]
 
       - step: Mitchell clicks Undo on the "Activity cancelled" toast
-        do:
-          record: $todo205
-          action: restore_activity
-          args:
-            activity:
-              id: 210
-              activity_type_id: 4
-              summary: "Analyst4: next step"
-              date_deadline: "2026-11-30"
-              user_id: 5
-              user_tz: "Europe/Brussels"
-              res_id: 205
-              res_name: "Analyst4: wizard to-do"
-              automated: false
-              create_uid: 2
-              create_date: "2026-11-28T16:37:18Z"
+        # The web sends the token cancel_activity answered with (read here from nodo's file).
+        do: |
+          actions.restore_activity(#{ model: "project.task", res_id: 205, undo: table("activity_undo").where("activity_id", 210).first().token })
         assert:
           # the same row is back, as it was: same id, assignee, date; no second notice
           - next_step != ()
@@ -208,76 +197,100 @@ scenarios:
           - 'next_step.create_date == date("2026-11-28T16:37:18Z")'
           - messages.where("message_type", "user_notification").count() == 2
           - acts.where("active", true).count() == 2
-        what_if: [restore-twice, restore-other-todo]
+          - 'table("activity_undo").where("activity_id", 210).first().restored_at != ()'
+        what_if: [restore-twice, restore-other-todo, restore-forged-token, restore-by-someone-else, restore-too-late]
 
   type-for-other-model:
     steps:
       - step: Mitchell picks the fleet type "Contract to Renew"
         do:
-          record: $todo205
           action: schedule_activity
-          args: { activity_type_id: 7, summary: "x", date_deadline: "2026-11-30" }
-        fails: "Pick an activity type for to-dos"
+          args: { model: "project.task", res_id: 205, activity_type_id: 7, summary: "x", date_deadline: "2026-11-30" }
+        fails: "Pick an activity type"
 
   inactive-type:
     steps:
       - step: Mitchell picks the archived type Exception
         do:
-          record: $todo205
           action: schedule_activity
-          args: { activity_type_id: 6, summary: "x", date_deadline: "2026-11-30" }
-        fails: "Pick an activity type for to-dos"
+          args: { model: "project.task", res_id: 205, activity_type_id: 6, summary: "x", date_deadline: "2026-11-30" }
+        fails: "Pick an activity type"
 
   meeting-type:
     steps:
       - step: Mitchell picks Meeting, which nodo-4 doesn't offer (Q-A2)
         do:
-          record: $todo205
           action: schedule_activity
-          args: { activity_type_id: 3, summary: "x", date_deadline: "2026-11-30" }
-        fails: "Pick an activity type for to-dos"
+          args: { model: "project.task", res_id: 205, activity_type_id: 3, summary: "x", date_deadline: "2026-11-30" }
+        fails: "Pick an activity type"
 
   assignee-not-on-todo:
     steps:
       - step: Mitchell assigns the Call to Sam Newman, a colleague who isn't on the to-do (Q-A1)
         do:
-          record: $todo205
           action: schedule_activity
-          args: { activity_type_id: 2, summary: "x", date_deadline: "2026-11-30", user_id: 8 }
+          args: { model: "project.task", res_id: 205, activity_type_id: 2, summary: "x", date_deadline: "2026-11-30", user_id: 8 }
         fails: "Sam Newman isn't on this to-do"
 
   reassign-to-someone-not-on-todo:
     steps:
       - step: Mitchell hands his next step to Monica Light, who isn't on the to-do
         do:
-          record: $todo205
           action: edit_activity
-          args: { activity_id: $next_step, user_id: 6 }
+          args: { model: "project.task", res_id: 205, activity_id: $next_step, user_id: 6 }
         fails: "Monica Light isn't on this to-do"
 
   restore-twice:
     steps:
+      - step: Mitchell clicks Undo
+        do: |
+          actions.restore_activity(#{ model: "project.task", res_id: 205, undo: table("activity_undo").where("activity_id", 210).first().token })
       - step: Mitchell clicks Undo again after the activity is back
-        before: |
-          set("activity", 210, #{ res_model: "project.task", res_model_id: 2146, res_id: 205, activity_type_id: 4, summary: "Analyst4: next step", date_deadline: "2026-11-30", user_id: 5, active: true });
+        do: |
+          actions.restore_activity(#{ model: "project.task", res_id: 205, undo: table("activity_undo").where("activity_id", 210).first().token })
         fails: "That activity is already there"
+
+  # P05 review #2: nothing of the row comes from the client; only the cancelling person's own
+  # token, once, within two minutes.
+  restore-forged-token:
+    steps:
+      - step: An Undo arrives with a token nodo never gave
+        do: { action: restore_activity, args: { model: "project.task", res_id: 205, undo: "0123456789abcdef0123456789abcdef" } }
+        fails: "This activity can't be brought back any more"
+      - step: An Undo arrives with the old client row instead of a token
+        do: { action: restore_activity, args: { model: "project.task", res_id: 205 } }
+        fails: "This activity can't be brought back any more"
+
+  restore-by-someone-else:
+    steps:
+      - step: Marc, also on to-do 205, sends Mitchell's token
+        as: { app: nodo, uid: 5, name: "Marc Demo" }
+        do: |
+          actions.restore_activity(#{ model: "project.task", res_id: 205, undo: table("activity_undo").where("activity_id", 210).first().token })
+        fails: "This activity can't be brought back any more"
+
+  restore-too-late:
+    steps:
+      - step: Mitchell clicks Undo three minutes later
+        clock: +3m
+        do: |
+          actions.restore_activity(#{ model: "project.task", res_id: 205, undo: table("activity_undo").where("activity_id", 210).first().token })
+        fails: "This activity can't be brought back any more"
 
   not-on-todo:
     steps:
       - step: Mitchell schedules on Marc's private errand
         do:
-          record: $errand
           action: schedule_activity
-          args: { activity_type_id: 4, summary: "x", date_deadline: "2026-11-30" }
+          args: { model: "project.task", res_id: 95, activity_type_id: 4, summary: "x", date_deadline: "2026-11-30" }
         fails: "You are not on this to-do"
 
   schedule-for-myself:
     steps:
       - step: Mitchell schedules a To-Do for himself with the type's defaults
         do:
-          record: $todo205
           action: schedule_activity
-          args: { activity_type_id: 4 }
+          args: { model: "project.task", res_id: 205, activity_type_id: 4 }
         assert:
           # summary from the type, due today + 5 days, me; no notice, no new follower
           - acts.where("active", true).where("summary", "To-Do").count() == 1
@@ -291,9 +304,8 @@ scenarios:
     steps:
       - step: Mitchell takes Marc's To-Do himself
         do:
-          record: $todo205
           action: edit_activity
-          args: { activity_id: $for_marc, user_id: 2 }
+          args: { model: "project.task", res_id: 205, activity_id: $for_marc, user_id: 2 }
         assert:
           - for_marc.user_id == 2
           - for_marc.user_tz == "Europe/London"
@@ -304,27 +316,24 @@ scenarios:
     steps:
       - step: Mitchell edits an activity that is already done
         do:
-          record: $todo205
           action: edit_activity
-          args: { activity_id: $done_act, summary: "again" }
+          args: { model: "project.task", res_id: 205, activity_id: $done_act, summary: "again" }
         fails: "This activity is already done"
 
   edit-other-todos-activity:
     steps:
       - step: Mitchell edits an activity of another to-do through to-do 205
         do:
-          record: $todo205
           action: edit_activity
-          args: { activity_id: $marcs_own, summary: "mine now" }
+          args: { model: "project.task", res_id: 205, activity_id: $marcs_own, summary: "mine now" }
         fails: "That activity is not on this to-do"
 
   date-only:
     steps:
       - step: Mitchell only moves his next step to Dec 1
         do:
-          record: $todo205
           action: edit_activity
-          args: { activity_id: $next_step, date_deadline: "2026-12-01" }
+          args: { model: "project.task", res_id: 205, activity_id: $next_step, date_deadline: "2026-12-01" }
         assert:
           - '`${next_step.date_deadline}`.contains("2026-12-01")'
           - next_step.user_id == 2
@@ -335,18 +344,16 @@ scenarios:
     steps:
       - step: Mitchell marks the done activity done again
         do:
-          record: $todo205
           action: mark_activity_done
-          args: { activity_id: $done_act }
+          args: { model: "project.task", res_id: 205, activity_id: $done_act }
         fails: "This activity is already done"
 
   cancel-done-activity:
     steps:
       - step: Mitchell cancels an activity that is already done
         do:
-          record: $todo205
           action: cancel_activity
-          args: { activity_id: $done_act }
+          args: { model: "project.task", res_id: 205, activity_id: $done_act }
         fails: "This activity is already done"
 
   # ---------------------------------------------------------------- Mark Done in the dialog
@@ -356,9 +363,10 @@ scenarios:
     steps:
       - step: Mitchell logs a call he just made, with a note and feedback
         do:
-          record: $todo205
           action: schedule_activity
           args:
+            model: "project.task"
+            res_id: 205
             activity_type_id: 2
             summary: "Analyst4: call the plumber"
             date_deadline: "2026-11-27"
@@ -380,9 +388,8 @@ scenarios:
     steps:
       - step: Mitchell logs a done To-Do for Marc from the dialog
         do:
-          record: $todo205
           action: schedule_activity
-          args: { activity_type_id: 4, summary: "Analyst4: for Marc too", date_deadline: "2026-12-03", user_id: 5, done: true }
+          args: { model: "project.task", res_id: 205, activity_type_id: 4, summary: "Analyst4: for Marc too", date_deadline: "2026-12-03", user_id: 5, done: true }
         assert:
           # observed on activity 101: the done message only, no "assigned to you" notice
           - messages.where("message_type", "user_notification").count() == 0
@@ -468,18 +475,16 @@ scenarios:
     steps:
       - step: Mitchell types a six-digit year into his next step's due date
         do:
-          record: $todo205
           action: edit_activity
-          args: { activity_id: $next_step, date_deadline: "122026-11-30" }
+          args: { model: "project.task", res_id: 205, activity_id: $next_step, date_deadline: "122026-11-30" }
         fails: "Pick a date between 1900 and 2100"
       - step: The activity keeps its date
         assert:
           - '`${next_step.date_deadline}`.contains("2026-12-02")'
       - step: Scheduling with a date in the year 1800 is refused too
         do:
-          record: $todo205
           action: schedule_activity
-          args: { activity_type_id: 4, summary: "x", date_deadline: "1800-01-01" }
+          args: { model: "project.task", res_id: 205, activity_type_id: 4, summary: "x", date_deadline: "1800-01-01" }
         fails: "Pick a date between 1900 and 2100"
 
   add-impossible-date:
@@ -496,9 +501,8 @@ scenarios:
       - step: Mitchell schedules an Email (no delay) without a date
         # mail_activity_schedule.py:_compute_date_deadline: no delay and no date → context_today
         do:
-          record: $todo205
           action: schedule_activity
-          args: { activity_type_id: 1, summary: "Analyst4: email without date", date_deadline: "" }
+          args: { model: "project.task", res_id: 205, activity_type_id: 1, summary: "Analyst4: email without date", date_deadline: "" }
         assert:
           - '`${acts.where("summary", "Analyst4: email without date").first().date_deadline}`.contains("2026-11-28")'
 
@@ -509,9 +513,10 @@ scenarios:
         # first carries data-oe-version; Shift+Enter is <br> inside a block (our plain box has
         # no Shift+Enter: every line break is Enter)
         do:
-          record: $todo205
           action: schedule_activity
           args:
+            model: "project.task"
+            res_id: 205
             activity_type_id: 2
             summary: "Analyst4: call the plumber"
             date_deadline: "2026-11-30"
@@ -526,18 +531,16 @@ scenarios:
         before: |
           set("activity", 210, #{ note: "<div data-oe-version=\"2.0\"><b>Bring:</b><ul><li>Q3 figures</li></ul></div>" });
         do:
-          record: $todo205
           action: edit_activity
-          args: { activity_id: $next_step, note_text: "Bring Q3 figures" }
+          args: { model: "project.task", res_id: 205, activity_id: $next_step, note_text: "Bring Q3 figures" }
         fails: "This note has formatting that is kept as it is"
       - step: Mitchell changes only its date, and the note stays as Odoo wrote it
         # a failed step keeps nothing, its `before` included: set the note again
         before: |
           set("activity", 210, #{ note: "<div data-oe-version=\"2.0\"><b>Bring:</b><ul><li>Q3 figures</li></ul></div>" });
         do:
-          record: $todo205
           action: edit_activity
-          args: { activity_id: $next_step, date_deadline: "2026-12-01" }
+          args: { model: "project.task", res_id: 205, activity_id: $next_step, date_deadline: "2026-12-01" }
         assert:
           - 'next_step.note == "<div data-oe-version=\"2.0\"><b>Bring:</b><ul><li>Q3 figures</li></ul></div>"'
           - '`${next_step.date_deadline}`.contains("2026-12-01")'
@@ -562,9 +565,8 @@ scenarios:
         # template message_activity_done: the lines loop with <br> only between lines; spacing as
         # in the two-line message 5216
         do:
-          record: $todo205
           action: mark_activity_done
-          args: { activity_id: $for_marc, feedback: "Called him" }
+          args: { model: "project.task", res_id: 205, activity_id: $for_marc, feedback: "Called him" }
         assert:
           - 'table("message").get(result.message_id).body == "<div>\n    <p class=\"o_mail_activity_title mb-1\">\n        <span class=\"oi oi-fw oi-filled\" data-icon=\"check\"></span>\n        <span>Analyst4: for Marc</span>\n         (originally assigned to <span>Marc Demo</span>)\n    </p>\n    <div>\n            Called him\n    </div>\n</div>"'
 
@@ -594,12 +596,9 @@ scenarios:
 
   restore-other-todo:
     steps:
-      - step: An Undo arrives carrying an activity of another to-do
-        do:
-          record: $todo205
-          action: restore_activity
-          args:
-            activity: { id: 210, activity_type_id: 4, summary: "x", date_deadline: "2026-11-30", user_id: 5, res_id: 95 }
+      - step: An Undo of to-do 205's activity arrives for another to-do
+        do: |
+          actions.restore_activity(#{ model: "project.task", res_id: 95, undo: table("activity_undo").where("activity_id", 210).first().token })
         fails: "That activity is not on this to-do"
 
   first-to-do-ever:

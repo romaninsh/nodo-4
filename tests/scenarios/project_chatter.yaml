@@ -1,6 +1,5 @@
 # P05 drafts: the chatter and followers of PROJECTS (project.project), as Odoo's mail and
-# project.project's message_subscribe / message_unsubscribe write them. Every scenario is
-# skipped until P05 is built; the implementer removes `skip:` one by one.
+# project.project's message_subscribe / message_unsubscribe write them. Built in P05.
 # Spec: agents/chunks/P05-project-chatter/notes/ (follow-a-project.md, project-chatter-access.md,
 # record-table.md, task-follow-from-project.md, activities-and-files.md).
 #
@@ -14,11 +13,18 @@
 # 786 Messages). Renovations' tasks 62 Entry Hall, 63 Check Lift, 64 Room 1: Paint (done),
 # 65 Bathroom, 66 Room 2: Paint (archived); Mitchell follows each (787-790, 232), Marc follows
 # 62 (224) and 66 (233), OdooBot 62 (225). People, partners and subtypes from `base`.
+# Activities (P05 review #3): 900 Mitchell's on task 63 Check Lift, 901 Marc's and 902
+# Mitchell's on Renovations (all created by Mitchell).
 fixtures: [base, project_chatter]
 vars:
   renovations_followers: { vista: follower, where: { res_model: "project.project", res_id: 3 } }
   rnd_messages: { vista: message, where: { model: "project.project", res_id: 2 } }
   rnd_activities: { vista: activity, where: { res_model: "project.project", res_id: 2 } }
+  lift_call_900: { record: activity, id: 900 }
+  marcs_paint: { record: activity, id: 901 }
+  mitchells_budget: { record: activity, id: 902 }
+  lift_messages: { vista: message, where: { model: "project.task", res_id: 63 } }
+  renovations_messages: { vista: message, where: { model: "project.project", res_id: 3 } }
 
 scenarios:
 
@@ -27,7 +33,6 @@ scenarios:
   # archived ones not) gets them mapped to task subtypes, REPLACING its old ones: a project
   # subtype becomes its parent task subtype, generic ones stay. Seen in Odoo on R&D 2026-12-02.
   project-preferences-reach-my-tasks:
-    skip: until P05 is built
     session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-12-02T14:00:00Z
     steps:
@@ -55,7 +60,6 @@ scenarios:
   # Following a task takes the person's preferences on its project (project.task.message_subscribe
   # without subtypes), instead of the task defaults.
   task-follow-takes-project-preferences:
-    skip: until P05 is built
     session: { app: nodo, uid: 5, name: "Marc Demo" }
     clock: 2026-12-02T14:00:00Z
     steps:
@@ -81,7 +85,6 @@ scenarios:
   # Odoo's project.project.message_unsubscribe: leaving a project also leaves every active task
   # of it (done ones too), silently. Seen in Odoo on Renovations 2026-12-02.
   unfollow-project-leaves-its-tasks:
-    skip: until P05 is built
     session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-12-02T14:00:00Z
     steps:
@@ -101,7 +104,6 @@ scenarios:
 
   # A manager adds Marc to Renovations (Odoo's defaults: Discussions; no task follows added).
   manager-adds-a-project-follower:
-    skip: until P05 is built
     session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-12-02T14:00:00Z
     steps:
@@ -115,7 +117,6 @@ scenarios:
   # Removing a project follower also removes them from the project's active tasks (the same
   # message_unsubscribe). Marc follows Office Design (61) and its task 250 (759).
   manager-removes-a-project-follower:
-    skip: until P05 is built
     session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-12-02T14:00:00Z
     steps:
@@ -131,25 +132,34 @@ scenarios:
   # Messages and notes on a project: as Odoo wrote 5442 / 5443 (no subject, the newest message
   # as parent, the poster's company).
   manager-posts-on-a-project:
-    skip: until P05 is built
     session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-12-02T14:00:00Z
     steps:
       - step: Mitchell logs a note on Research & Development
         do: { action: post_message, args: { model: "project.project", res_id: 2, body: "Budget review on Friday", note: true } }
+        vars:
+          note: { record: message, from: result.id }
         assert:
           - rnd_messages.count() == 4
-          - 'rnd_messages.where("id", result.id).first().subtype_id == 2'
-          - 'rnd_messages.where("id", result.id).first().message_type == "comment"'
-          - 'rnd_messages.where("id", result.id).first().subject == ()'
-          - 'rnd_messages.where("id", result.id).first().parent_id == 5443'
-          - 'rnd_messages.where("id", result.id).first().body == "<p>Budget review on Friday</p>"'
+          - note.subtype_id == 2
+          - note.message_type == "comment"
+          - note.subject == ()
+          - note.parent_id == 5443
+          - note.body == "<p>Budget review on Friday</p>"
+          - note.record_company_id == 1
+          - note.email_add_signature == true
+          - 'note.email_from == "\"Mitchell Admin\" <admin@example.com>"'
+          - 'note.message_id.contains("-openerp-2-project.project@")'
           # he is the only follower: nobody is told
-          - 'table("notification").where("mail_message_id", result.id).count() == 0'
+          - 'table("notification").where("mail_message_id", note.id).count() == 0'
       - step: Mitchell sends a message to the followers
         do: { action: post_message, args: { model: "project.project", res_id: 2, body: "Kick-off moved to Monday" } }
+        vars:
+          sent: { record: message, from: result.id }
         assert:
-          - 'rnd_messages.where("id", result.id).first().subtype_id == 1'
+          - sent.subtype_id == 1
+          # threaded under the note, the newest message
+          - '`${sent.parent_id}` == `${note.id}`'
       - step: Mitchell plans a to-do activity on the project
         do: { action: schedule_activity, args: { model: "project.project", res_id: 2, activity_type_id: 4, summary: "Check the budget", date_deadline: "2026-12-09", user_id: 2 } }
         assert:
@@ -161,7 +171,6 @@ scenarios:
   # activity or change others' following (project managers); READ rights to read it and follow
   # it oneself (anyone who sees the project). Marc is a Project user.
   project-user-reads-a-project:
-    skip: until P05 is built
     session: { app: nodo, uid: 5, name: "Marc Demo" }
     clock: 2026-12-02T14:00:00Z
     steps:
@@ -181,3 +190,172 @@ scenarios:
       - step: Marc tries to follow Research & Development, a team-only project he isn't in
         do: { action: follow, args: { model: "project.project", res_id: 2 } }
         fails: "You can't open this project"
+      - step: Marc tries to post on Research & Development
+        do: { action: post_message, args: { model: "project.project", res_id: 2, body: "Hello" } }
+        fails: "You can't open this project"
+
+  # Activities on project tasks were read-only until P05 (activities-and-files.md): anyone who
+  # reads the task plans one (Odoo's post access on a task is read), with ir_model's id and the
+  # task's name, and the assignee follows the task with the task subtypes of their project
+  # preferences. Marc, a project user, on Renovations' Check Lift (all employees).
+  user-plans-an-activity-on-a-task:
+    session: { app: nodo, uid: 5, name: "Marc Demo" }
+    clock: 2026-12-02T14:00:00Z
+    steps:
+      - step: Marc asks for Task Stage Changed on Renovations first
+        do: { action: follow, args: { model: "project.project", res_id: 3 } }
+        vars:
+          marc_on_renovations: { record: follower, from: result.id }
+      - step: Marc sets his Renovations preferences
+        do: { action: set_follower_subtypes, args: { model: "project.project", res_id: 3, follower_id: $marc_on_renovations, subtype_ids: [1, 41] } }
+      - step: Marc plans a call on Check Lift for himself
+        do: { action: schedule_activity, args: { model: "project.task", res_id: 63, activity_type_id: 4, summary: "Call the lift company", date_deadline: "2026-12-09", user_id: 5 } }
+        vars:
+          lift_call: { record: activity, from: result.id }
+        assert:
+          - lift_call.res_model == "project.task"
+          - lift_call.res_model_id == 2146
+          - lift_call.res_name == "Check Lift"
+          # he now follows the task, with Discussions and Stage Changed from his project preferences
+          - 'table("follower_subtype").where("mail_followers_id", table("follower").where("res_model", "project.task").where("res_id", 63).where("partner_id", 6).first().id).count() == 2'
+          # planned for himself: no notice
+          - 'table("message").where("model", "project.task").where("res_id", 63).count() == 0'
+      - step: Marc marks it done
+        do: { action: mark_activity_done, args: { model: "project.task", res_id: 63, activity_id: $lift_call } }
+        assert:
+          - lift_call.active == false
+          - 'table("message").where("model", "project.task").where("res_id", 63).first().subtype_id == 3'
+
+  # P05 review #1 and #3: Odoo's activity rules on a project task. Anyone who reads it plans one
+  # for themselves; giving one to someone else, and changing someone else's, needs write on the
+  # task (a project user). Marc is a project user; Monica an employee without Project.
+  project-user-changes-a-task-activity:
+    session: { app: nodo, uid: 5, name: "Marc Demo" }
+    clock: 2026-12-02T14:00:00Z
+    steps:
+      - step: Marc moves Mitchell's call on Check Lift to Dec 10
+        do: { action: edit_activity, args: { model: "project.task", res_id: 63, activity_id: 900, date_deadline: "2026-12-10" } }
+        assert:
+          - '`${lift_call_900.date_deadline}`.contains("2026-12-10")'
+          - lift_call_900.user_id == 2
+      - step: Marc gives it to himself
+        do: { action: edit_activity, args: { model: "project.task", res_id: 63, activity_id: 900, user_id: 5 } }
+        assert:
+          - lift_call_900.user_id == 5
+      - step: Marc gives it back to Mitchell (a project user may hand a task's activity to others)
+        do: { action: edit_activity, args: { model: "project.task", res_id: 63, activity_id: 900, user_id: 2 } }
+        assert:
+          - lift_call_900.user_id == 2
+          # Mitchell is told (an "assigned to you" notice on the task)
+          - 'lift_messages.where("message_type", "user_notification").count() == 1'
+        what_if: [marc-finishes-a-task-activity, marc-cancels-a-task-activity]
+
+  marc-finishes-a-task-activity:
+    steps:
+      - step: Marc marks Mitchell's call done
+        do: { action: mark_activity_done, args: { model: "project.task", res_id: 63, activity_id: 900, feedback: "Lift company booked" } }
+        assert:
+          - lift_call_900.active == false
+          - 'lift_messages.where("subtype_id", 3).count() == 1'
+          - 'lift_messages.where("subtype_id", 3).first().subject == ()'
+
+  # (Branches from before "gives it back", so the call is Marc's here.) Undo after a cancel on
+  # a task: only the person who cancelled, by the token nodo kept.
+  marc-cancels-a-task-activity:
+    steps:
+      - step: Marc cancels Mitchell's call
+        do: { action: cancel_activity, args: { model: "project.task", res_id: 63, activity_id: 900 } }
+        assert:
+          - lift_call_900 == ()
+          - result.undo.len() == 32
+      - step: Marc clicks Undo
+        do: |
+          actions.restore_activity(#{ model: "project.task", res_id: 63, undo: table("activity_undo").where("activity_id", 900).first().token })
+        assert:
+          # as it was when he cancelled (his own by then), created by Mitchell
+          - lift_call_900 != ()
+          - lift_call_900.user_id == 5
+          - lift_call_900.create_uid == 2
+        what_if: [someone-else-undoes-on-a-task]
+
+  someone-else-undoes-on-a-task:
+    steps:
+      - step: Monica, who reads the task, sends Marc's token
+        as: { app: nodo, uid: 6, name: "Monica Light" }
+        do: |
+          actions.restore_activity(#{ model: "project.task", res_id: 63, undo: table("activity_undo").where("activity_id", 900).first().token })
+        fails: "This activity can't be brought back any more"
+
+  task-reader-and-activities:
+    session: { app: nodo, uid: 6, name: "Monica Light" }
+    clock: 2026-12-02T14:00:00Z
+    steps:
+      - step: Monica plans a call on Check Lift for herself
+        do: { action: schedule_activity, args: { model: "project.task", res_id: 63, activity_type_id: 4, summary: "Ask about the lift", date_deadline: "2026-12-09", user_id: 6 } }
+        vars:
+          monicas: { record: activity, from: result.id }
+        assert:
+          - monicas.user_id == 6
+          - monicas.res_model_id == 2146
+      - step: Monica tries to plan one for Marc
+        do: { action: schedule_activity, args: { model: "project.task", res_id: 63, activity_type_id: 4, summary: "For Marc", date_deadline: "2026-12-09", user_id: 5 } }
+        fails: "Only project users can give this task's activities to others"
+      - step: Monica tries to hand her own to Marc
+        do: { action: edit_activity, args: { model: "project.task", res_id: 63, activity_id: $monicas, user_id: 5 } }
+        fails: "Only project users can give this task's activities to others"
+      - step: Monica tries to move Mitchell's call
+        do: { action: edit_activity, args: { model: "project.task", res_id: 63, activity_id: 900, date_deadline: "2026-12-10" } }
+        fails: "Only project users can change this task's activities"
+      - step: Monica tries to cancel Mitchell's call
+        do: { action: cancel_activity, args: { model: "project.task", res_id: 63, activity_id: 900 } }
+        fails: "Only project users can change this task's activities"
+      - step: Monica finishes her own
+        do: { action: mark_activity_done, args: { model: "project.task", res_id: 63, activity_id: $monicas } }
+        assert:
+          - monicas.active == false
+
+  # On a project everything needs write (managers), but a project user may still finish, edit
+  # or cancel an activity of his own; he may not hand it to someone else.
+  project-user-and-project-activities:
+    session: { app: nodo, uid: 5, name: "Marc Demo" }
+    clock: 2026-12-02T14:00:00Z
+    steps:
+      - step: Marc moves his own activity on Renovations to Dec 11
+        do: { action: edit_activity, args: { model: "project.project", res_id: 3, activity_id: 901, date_deadline: "2026-12-11" } }
+        assert:
+          - '`${marcs_paint.date_deadline}`.contains("2026-12-11")'
+      - step: Marc tries to hand it to Mitchell
+        do: { action: edit_activity, args: { model: "project.project", res_id: 3, activity_id: 901, user_id: 2 } }
+        fails: "Only project managers can give this project's activities to others"
+      - step: Marc tries to cancel Mitchell's activity on Renovations
+        do: { action: cancel_activity, args: { model: "project.project", res_id: 3, activity_id: 902 } }
+        fails: "Only project managers can post on this project"
+      - step: Marc marks his own done
+        do: { action: mark_activity_done, args: { model: "project.project", res_id: 3, activity_id: 901, feedback: "Paint ordered" } }
+        assert:
+          - marcs_paint.active == false
+          # the done message on the project: Activities, no subject
+          - 'renovations_messages.where("subtype_id", 3).count() == 1'
+          - 'renovations_messages.where("subtype_id", 3).first().subject == ()'
+          - 'renovations_messages.where("subtype_id", 3).first().message_type == "notification"'
+
+  manager-changes-project-activities:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-12-02T14:00:00Z
+    steps:
+      - step: Mitchell gives his budget check to Marc
+        do: { action: edit_activity, args: { model: "project.project", res_id: 3, activity_id: 902, user_id: 5 } }
+        assert:
+          - mitchells_budget.user_id == 5
+          - 'renovations_messages.where("message_type", "user_notification").count() == 1'
+      - step: Mitchell cancels it
+        do: { action: cancel_activity, args: { model: "project.project", res_id: 3, activity_id: 902 } }
+        assert:
+          - mitchells_budget == ()
+      - step: Mitchell clicks Undo
+        do: |
+          actions.restore_activity(#{ model: "project.project", res_id: 3, undo: table("activity_undo").where("activity_id", 902).first().token })
+        assert:
+          - mitchells_budget != ()
+          - mitchells_budget.res_model_id == 2149
+          - mitchells_budget.user_id == 5

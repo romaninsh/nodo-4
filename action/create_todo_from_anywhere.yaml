@@ -18,6 +18,7 @@ body: |
   import "odoo_mail" as m;
   import "mail/followers" as fl;
   import "task/assignees" as asg;
+  import "mail/records" as rec;
   let me = session.uid;
   if me == () { fail("Sign in first"); }
   let summary = if args.summary == () { "" } else { `${args.summary}` };
@@ -64,7 +65,8 @@ body: |
   // The To-Do activity (created directly by the wizard: automated and note left empty).
   let aid = table("activity").insert(#{
     res_model: "project.task",
-    res_model_id: 2146,
+    // ir_model's id (P03 review #9: no literal ids).
+    res_model_id: rec::model_id(table("odoo_model"), "project.task"),
     res_id: id,
     res_name: summary,
     activity_type_id: parse_int(`${ty.id}`),

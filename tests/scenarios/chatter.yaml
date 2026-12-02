@@ -41,7 +41,7 @@ scenarios:
     clock: 2026-11-28T12:08:43Z
     steps:
       - step: Mitchell adds Marc as a follower without a notice
-        do: { record: $chat_detail, action: add_followers, args: { user_ids: [5], notify: false } }
+        do: { action: add_followers, args: { model: "project.task", res_id: 195, user_ids: [5], notify: false } }
         assert:
           - followers.count() == 3
           - 'table("follower_subtype").where("mail_followers_id", followers.where("partner_id", 6).first().id).count() == 1'
@@ -53,9 +53,10 @@ scenarios:
       - step: Mitchell sends a message to the followers, mentioning Sam
         clock: +1m
         do:
-          record: $chat_detail
           action: post_message
           args:
+            model: "project.task"
+            res_id: 195
             body: "Hello <b>team</b> & see https://example.com @Sam Newman thanks 😊"
             mention_ids: [9]
         vars:
@@ -98,9 +99,10 @@ scenarios:
       - step: Mitchell logs a note mentioning Sam, on two lines
         clock: +1m
         do:
-          record: $chat_detail
           action: post_message
           args:
+            model: "project.task"
+            res_id: 195
             body: "Internal: check with @Sam Newman\nsecond line"
             note: true
             mention_ids: [9]
@@ -126,9 +128,10 @@ scenarios:
       - step: Mitchell edits his earlier note
         clock: +1m
         do:
-          record: $chat_detail
           action: edit_message
           args:
+            model: "project.task"
+            res_id: 195
             message_id: $my_note
             body: "Internal: check with @Sam Newman\nsecond line (edited)"
             mention_ids: [9]
@@ -144,7 +147,7 @@ scenarios:
 
       - step: Mitchell pins his note
         clock: +1m
-        do: { record: $chat_detail, action: pin_message, args: { message_id: $my_note } }
+        do: { action: pin_message, args: { model: "project.task", res_id: 195, message_id: $my_note } }
         assert:
           - 'my_note.pinned_at == date("2026-11-28T12:12:43Z")'
           # a pin doesn't write the row's dates (Odoo updates pinned_at with plain SQL)
@@ -152,7 +155,7 @@ scenarios:
           - messages.count() == 7
 
       - step: Mitchell reacts to his note with a thumbs-up
-        do: { record: $chat_detail, action: react, args: { message_id: $my_note, content: "👍" } }
+        do: { action: react, args: { model: "project.task", res_id: 195, message_id: $my_note, content: "👍" } }
         assert:
           - reactions.count() == 1
           - reactions.first().message_id == 5202
@@ -160,21 +163,21 @@ scenarios:
         what_if: [react-twice]
 
       - step: Mitchell bookmarks his note
-        do: { record: $chat_detail, action: toggle_bookmark, args: { message_id: $my_note } }
+        do: { action: toggle_bookmark, args: { model: "project.task", res_id: 195, message_id: $my_note } }
         assert:
           - bookmarks.count() == 1
           - bookmarks.first().mail_message_id == 5202
 
       - step: Mitchell unpins it again
         clock: +1m
-        do: { record: $chat_detail, action: unpin_message, args: { message_id: $my_note } }
+        do: { action: unpin_message, args: { model: "project.task", res_id: 195, message_id: $my_note } }
         assert:
           - my_note.pinned_at == ()
           - 'my_note.write_date == date("2026-11-28T12:11:43Z")'
 
       - step: Mitchell deletes his earlier message
         clock: +1m
-        do: { record: $chat_detail, action: delete_message, args: { message_id: $my_message } }
+        do: { action: delete_message, args: { model: "project.task", res_id: 195, message_id: $my_message } }
         assert:
           - 'my_message.body == "<span class=\"o-mail-Message-edited\" data-o-datetime=\"2026-11-28 12:14:43\"></span>"'
           # Odoo's delete also clears the subject (else Odoo shows an empty "(edited)" message
@@ -191,13 +194,13 @@ scenarios:
   empty-message:
     steps:
       - step: Mitchell sends only spaces
-        do: { record: $chat_detail, action: post_message, args: { body: "   " } }
+        do: { action: post_message, args: { model: "project.task", res_id: 195, body: "   " } }
         fails: "Write a message first"
 
   mention-portal-user:
     steps:
       - step: Mitchell mentions Joel Willis, a portal user
-        do: { record: $chat_detail, action: post_message, args: { body: "Ask @Joel Willis", mention_ids: [8] } }
+        do: { action: post_message, args: { model: "project.task", res_id: 195, body: "Ask @Joel Willis", mention_ids: [8] } }
         fails: "Joel Willis can't be mentioned"
 
   # Branches off "Mitchell adds Marc": Marc doesn't follow yet. Odoo notifies a mentioned
@@ -205,7 +208,7 @@ scenarios:
   mention-non-follower:
     steps:
       - step: Mitchell sends a message mentioning Marc before Marc follows
-        do: { record: $chat_detail, action: post_message, args: { body: "Over to @Marc Demo", mention_ids: [6] } }
+        do: { action: post_message, args: { model: "project.task", res_id: 195, body: "Over to @Marc Demo", mention_ids: [6] } }
         assert:
           - 'notices.where("mail_message_id", result.id).where("res_partner_id", 6).count() == 1'
           - followers.where("partner_id", 6).count() == 0
@@ -214,37 +217,37 @@ scenarios:
   mention-light-user:
     steps:
       - step: Mitchell mentions Monica Light, who has no To-do
-        do: { record: $chat_detail, action: post_message, args: { body: "Ask @Monica Light", mention_ids: [7] } }
+        do: { action: post_message, args: { model: "project.task", res_id: 195, body: "Ask @Monica Light", mention_ids: [7] } }
         fails: "Monica Light can't be mentioned"
 
   not-mine:
     steps:
       - step: Mitchell posts on Marc's private errand
-        do: { record: $errand_detail, action: post_message, args: { body: "Hello" } }
+        do: { action: post_message, args: { model: "project.task", res_id: 95, body: "Hello" } }
         fails: "You are not on this to-do"
 
   edit-someone-elses:
     steps:
       - step: Mitchell edits Marc's note
-        do: { record: $chat_detail, action: edit_message, args: { message_id: $marcs_note, body: "Changed" } }
+        do: { action: edit_message, args: { model: "project.task", res_id: 195, message_id: $marcs_note, body: "Changed" } }
         fails: "You can only edit your own messages"
 
   edit-tracking:
     steps:
       - step: Mitchell edits a tracking line he caused
-        do: { record: $chat_detail, action: edit_message, args: { message_id: $tracking_line, body: "Changed" } }
+        do: { action: edit_message, args: { model: "project.task", res_id: 195, message_id: $tracking_line, body: "Changed" } }
         fails: "Only messages and notes can be edited"
 
   edit-to-empty:
     steps:
       - step: Mitchell clears his note's text and saves
-        do: { record: $chat_detail, action: edit_message, args: { message_id: $my_note, body: " " } }
+        do: { action: edit_message, args: { model: "project.task", res_id: 195, message_id: $my_note, body: " " } }
         fails: "Write a message first"
 
   edit-drops-mention:
     steps:
       - step: Mitchell edits his note and removes the mention
-        do: { record: $chat_detail, action: edit_message, args: { message_id: $my_note, body: "Internal: check later", mention_ids: [] } }
+        do: { action: edit_message, args: { model: "project.task", res_id: 195, message_id: $my_note, body: "Internal: check later", mention_ids: [] } }
         assert:
           - 'table("message_partner").where("mail_message_id", 5202).count() == 0'
           # the notification already sent stays
@@ -255,14 +258,14 @@ scenarios:
     steps:
       - step: Mitchell reacts with a thumbs-up
       - step: Mitchell clicks the same thumbs-up again
-        do: { record: $chat_detail, action: react, args: { message_id: $my_note, content: "👍" } }
+        do: { action: react, args: { model: "project.task", res_id: 195, message_id: $my_note, content: "👍" } }
         assert:
           - reactions.count() == 0
 
   delete-someone-elses:
     steps:
       - step: Mitchell deletes Marc's note
-        do: { record: $chat_detail, action: delete_message, args: { message_id: $marcs_note } }
+        do: { action: delete_message, args: { model: "project.task", res_id: 195, message_id: $marcs_note } }
         fails: "You can only delete your own messages"
 
   # ---------------------------------------------------------------- followers
@@ -272,9 +275,8 @@ scenarios:
     steps:
       - step: Mitchell adds Marc and notifies him
         do:
-          record: $chat_detail
           action: add_followers
-          args: { user_ids: [5], notify: true, message: "Please follow this one" }
+          args: { model: "project.task", res_id: 195, user_ids: [5], notify: true, message: "Please follow this one" }
         assert:
           - followers.count() == 3
           - 'table("follower_subtype").where("mail_followers_id", followers.where("partner_id", 6).first().id).first().mail_message_subtype_id == 1'
@@ -297,7 +299,7 @@ scenarios:
 
       - step: Mitchell ticks Notes and Task Done for Sam
         clock: +1m
-        do: { record: $chat_detail, action: set_follower_subtypes, args: { follower_id: $sam_f, subtype_ids: [1, 2, 35] } }
+        do: { action: set_follower_subtypes, args: { model: "project.task", res_id: 195, follower_id: $sam_f, subtype_ids: [1, 2, 35] } }
         assert:
           - 'table("follower_subtype").where("mail_followers_id", 650).count() == 3'
           - 'table("follower_subtype").where("mail_followers_id", 650).where("mail_message_subtype_id", 35).count() == 1'
@@ -309,7 +311,7 @@ scenarios:
 
       - step: Mitchell removes Sam
         clock: +1m
-        do: { record: $chat_detail, action: remove_follower, args: { follower_id: $sam_f } }
+        do: { action: remove_follower, args: { model: "project.task", res_id: 195, follower_id: $sam_f } }
         assert:
           - sam_f == ()
           - 'table("follower_subtype").where("mail_followers_id", 650).count() == 0'
@@ -317,7 +319,7 @@ scenarios:
 
       - step: Mitchell unfollows
         clock: +1m
-        do: { record: $chat_detail, action: unfollow }
+        do: { action: unfollow, args: { model: "project.task", res_id: 195 } }
         assert:
           - me_f == ()
           - followers.where("partner_id", 3).count() == 0
@@ -328,7 +330,7 @@ scenarios:
 
       - step: Mitchell follows again
         clock: +1m
-        do: { record: $chat_detail, action: follow }
+        do: { action: follow, args: { model: "project.task", res_id: 195 } }
         assert:
           - followers.where("partner_id", 3).count() == 1
           # a new row, not the old one back
@@ -339,19 +341,19 @@ scenarios:
   add-portal-user:
     steps:
       - step: Mitchell adds Joel Willis, a portal user
-        do: { record: $chat_detail, action: add_followers, args: { user_ids: [7] } }
+        do: { action: add_followers, args: { model: "project.task", res_id: 195, user_ids: [7] } }
         fails: "Joel Willis can't follow this to-do"
 
   add-light-user:
     steps:
       - step: Mitchell adds Monica Light, who has no To-do
-        do: { record: $chat_detail, action: add_followers, args: { user_ids: [6] } }
+        do: { action: add_followers, args: { model: "project.task", res_id: 195, user_ids: [6] } }
         fails: "Monica Light can't follow this to-do"
 
   add-nobody:
     steps:
       - step: Mitchell clicks Add Followers with nobody picked
-        do: { record: $chat_detail, action: add_followers, args: { user_ids: [] } }
+        do: { action: add_followers, args: { model: "project.task", res_id: 195, user_ids: [] } }
         fails: "Pick someone to add"
 
   # Sam follows already: no second row, and no notice to him (Odoo notifies all picked
@@ -359,7 +361,7 @@ scenarios:
   add-existing-follower:
     steps:
       - step: Mitchell adds Sam, who already follows, with a notice
-        do: { record: $chat_detail, action: add_followers, args: { user_ids: [8], notify: true, message: "Hi" } }
+        do: { action: add_followers, args: { model: "project.task", res_id: 195, user_ids: [8], notify: true, message: "Hi" } }
         assert:
           - followers.where("partner_id", 9).count() == 1
           - 'messages.where("message_type", "user_notification").count() == 0'
@@ -368,7 +370,7 @@ scenarios:
   no-subtypes-left:
     steps:
       - step: Mitchell unticks every notification for Sam
-        do: { record: $chat_detail, action: set_follower_subtypes, args: { follower_id: $sam_f, subtype_ids: [] } }
+        do: { action: set_follower_subtypes, args: { model: "project.task", res_id: 195, follower_id: $sam_f, subtype_ids: [] } }
         assert:
           - sam_f == ()
           - followers.where("partner_id", 9).count() == 0
@@ -376,19 +378,19 @@ scenarios:
   unknown-subtype:
     steps:
       - step: Mitchell ticks the hidden Task Created type for Sam
-        do: { record: $chat_detail, action: set_follower_subtypes, args: { follower_id: $sam_f, subtype_ids: [29] } }
+        do: { action: set_follower_subtypes, args: { model: "project.task", res_id: 195, follower_id: $sam_f, subtype_ids: [29] } }
         fails: "That notification type isn't available"
 
   follower-of-another-todo:
     steps:
       - step: Mitchell changes a follower of Marc's errand through his own to-do
-        do: { record: $chat_detail, action: set_follower_subtypes, args: { follower_id: 640, subtype_ids: [1, 2] } }
+        do: { action: set_follower_subtypes, args: { model: "project.task", res_id: 195, follower_id: 640, subtype_ids: [1, 2] } }
         fails: "That follower isn't on this to-do"
 
   already-following:
     steps:
       - step: Mitchell clicks Follow although he follows
-        do: { record: $chat_detail, action: follow }
+        do: { action: follow, args: { model: "project.task", res_id: 195 } }
         assert:
           - followers.where("partner_id", 3).count() == 1
           - followers.where("partner_id", 3).first().id == 632
@@ -399,7 +401,7 @@ scenarios:
     clock: 2026-11-28T12:12:19Z
     steps:
       - step: Mitchell removes the file attached to Marc's note
-        do: { record: $chat, action: delete_attachment, args: { attachment_id: $note_file } }
+        do: { action: delete_attachment, args: { model: "project.task", res_id: 195, attachment_id: $note_file } }
         assert:
           - note_file == ()
           - 'table("message_attachment").where("attachment_id", 1455).count() == 0'
@@ -410,5 +412,5 @@ scenarios:
   file-of-another-todo:
     steps:
       - step: Mitchell removes a file of Marc's private errand through his own to-do
-        do: { record: $chat, action: delete_attachment, args: { attachment_id: 1460 } }
+        do: { action: delete_attachment, args: { model: "project.task", res_id: 195, attachment_id: 1460 } }
         fails: "That file isn't on this to-do"

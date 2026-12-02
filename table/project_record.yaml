@@ -1,0 +1,102 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# A project as its own page shows it (P05, the project page and its chatter), read-only: the
+# details read-only and what I may do on its chatter. Its own key beside `project` because the
+# rule differs: Odoo's project READ rule, not the "usable" one (archived projects, templates and
+# a company's internal project are readable in Odoo, and their chatter too).
+# Spec: agents/chunks/P05-project-chatter/notes/record-table.md "project_record",
+# project-page.md, project-chatter-access.md.
+datasource: odoo
+table: project_project
+title: Project page
+allow: { actions: [] }
+columns:
+  - { name: id, type: int, flags: [id] }
+  - { name: name, type: json, flags: [hidden] }
+  - { name: label, type: string, label: Name, flags: [title, searchable], nested_path: name.en_US }
+  - { name: company_id, type: int }
+  - { name: privacy_visibility, type: string, label: Visibility, enum: [followers, employees, portal] }
+  - { name: active, type: bool }
+  - { name: is_template, type: bool }
+  - { name: allow_task_dependencies, type: bool, label: Task dependencies }
+  - { name: partner_id, type: int, label: Customer }
+  - { name: user_id, type: int, label: Project manager, references: person }
+  - { name: date_start, type: date, label: Start }
+  - { name: date, type: date, label: Expiration }
+  - { name: last_update_status, type: string, label: Status, enum: [on_track, at_risk, off_track, on_hold, done, to_define] }
+  # Odoo's HTML, shown read-only as stored.
+  - { name: description, type: string }
+  - name: partner_name
+    type: string
+    label: Customer name
+    expr: >-
+      sql::expr("(SELECT p.name FROM res_partner p WHERE p.id = project_project.partner_id)")
+  - name: manager_name
+    type: string
+    label: Manager
+    expr: >-
+      sql::expr("(SELECT p.name FROM res_users u JOIN res_partner p ON p.id = u.partner_id WHERE u.id = project_project.user_id)")
+  # The team members of an invited-only project (project_allowed_internal_users_rel).
+  - name: member_ids
+    type: json
+    expr: >-
+      sql::expr("(SELECT coalesce(jsonb_agg(a.res_users_id ORDER BY a.res_users_id), '[]'::jsonb) FROM project_allowed_internal_users_rel a WHERE a.project_project_id = project_project.id)")
+  - name: project_tag_ids
+    type: json
+    expr: >-
+      sql::expr("(SELECT coalesce(jsonb_agg(r.project_tags_id ORDER BY r.project_tags_id), '[]'::jsonb) FROM project_project_project_tags_rel r WHERE r.project_project_id = project_project.id)")
+  - { name: label_tasks, type: json, flags: [hidden] }
+  - name: label_tasks_local
+    type: string
+    label: Name of the tasks
+    expr: >-
+      sql::expr("coalesce(label_tasks->>{}, label_tasks->>'en_US', 'Tasks')", [if session.lang == () || session.lang == "" { "en_US" } else { session.lang }])
+  # Active tasks of the project, not under a template (the header's "Tasks (n)"; as
+  # project.yaml task_count).
+  - name: task_count
+    type: int
+    expr: >-
+      sql::expr("(SELECT count(*) FROM project_task t WHERE t.project_id = project_project.id AND t.active AND t.has_template_ancestor IS NOT TRUE)")
+  - name: is_followed
+    type: bool
+    expr: >-
+      sql::expr("EXISTS (SELECT 1 FROM mail_followers f WHERE f.res_model = 'project.project' AND f.res_id = project_project.id AND f.partner_id = {})", [if session.partner_id == () { 0 } else { session.partner_id }])
+  # The tasks of this project I follow that unfollowing it also leaves (Odoo's
+  # project.message_unsubscribe: every ACTIVE task, any state; P05 Q-H2 names the count). The
+  # same set as lib/mail/followers.rhai `project_tasks_followed`.
+  - name: my_followed_task_count
+    type: int
+    expr: >-
+      sql::expr("(SELECT count(*) FROM mail_followers f JOIN project_task t ON t.id = f.res_id WHERE f.res_model = 'project.task' AND f.partner_id = {} AND t.project_id = project_project.id AND t.active)", [if session.partner_id == () { 0 } else { session.partner_id }])
+  # The server's verdict for the chatter's buttons (record-table.md "The web"): posting,
+  # planning activities, changing others' following and removing files need write on a
+  # project, which only project managers have (Odoo; Q-H5). Reading the row already means I
+  # may read the chatter and follow it myself.
+  - name: can_post
+    type: bool
+    expr: >-
+      if session.is_project_manager == true || session.is_project_manager == 1 { sql::expr("true") } else { sql::expr("false") }
+postgres:
+  listen: [project_project, mail_followers]
+invariants:
+  # Keyed on user_id (the project manager): this table's own rule in place of the datasource's
+  # per-user one.
+  user_id:
+    script: |
+      // Odoo's project read rule (project_comp_rule, the manager rule,
+      // project_public_members_rule): company empty or one of mine; project managers every
+      // project; anyone else "employees"/"portal" projects or those they are a team member of.
+      // Following a team-only project does NOT open it. The same as lib/project.rhai `readable`
+      // (the actions' check) and the project half of lib/access/chatter_rule.rhai.
+      // Companies and groups come from the session (set at sign-in, action/sign_in.yaml).
+      let mine = "{";
+      for c in session.company_ids { if mine != "{" { mine += ","; } mine += `${c}`; }
+      mine += "}";
+      let cond = "((company_id IS NULL OR company_id = ANY(CAST({} AS integer[])))";
+      let params = [mine];
+      // A session row keeps the flag as 1 (SQLite); an MCP view or assumed session may pass true.
+      if !(session.is_project_manager == true || session.is_project_manager == 1) {
+        cond += " AND (privacy_visibility IN ('employees', 'portal') OR id IN (SELECT a.project_project_id FROM project_allowed_internal_users_rel a WHERE a.res_users_id = {}))";
+        params += [session.uid];
+      }
+      cond += ")";
+      table.with_condition(sql::expr(cond, params));

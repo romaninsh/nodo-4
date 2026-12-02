@@ -1,44 +1,49 @@
 # yaml-language-server: $schema=./action-schema-1.json
-# Schedule Activity on a to-do: the activity (type defaults for what is left empty), the
-# assignee as a follower when they don't follow yet, and, when the assignee isn't me, the
-# "assigned to you" notice with an inbox notification (never an email). With `done` (the
-# dialog's Mark Done) the activity is created and marked done at once: no notice, the done
-# message instead. The to-do row is not written (Odoo doesn't).
-# Spec: agents/chunks/04-activities/notes/schedule-edit-cancel.md, mark-done.md.
+# Schedule Activity on a record (`model` + `res_id`: a to-do, a project task, a project): the
+# activity (type defaults for what is left empty; res_model_id from ir_model, res_name the
+# record's name), the assignee as a follower when they don't follow yet, and, when the assignee
+# isn't me, the "assigned to you" notice (by their preference, plus nodo's event). With `done`
+# (the dialog's Mark Done) the activity is created and marked done at once: no notice, the done
+# message instead. The record's row is not written (Odoo doesn't).
+# Who may: a to-do's assignees (an assignee of it gets it, Q-A1); a project task's readers; a
+# project's managers (Odoo's post access; P05 Q-H5). The assignee is a colleague.
+# Spec: agents/chunks/04-activities/notes/schedule-edit-cancel.md, mark-done.md;
+# agents/chunks/P05-project-chatter/notes/activities-and-files.md.
 # atomic: the activity, follower, notice (or done message) land together.
 kind: script
 label: Schedule activity
-table: todo
 atomic: true
 params:
+  model: { type: string }
+  res_id: { type: int }
   activity_type_id: { type: int, required: false }
   summary: { type: string, required: false }
   # YYYY-MM-DD; empty = the type's default.
   date_deadline: { type: string, required: false }
-  # res_users id; empty = the type's default user, else me. Only one of the to-do's assignees (Q-A1).
+  # res_users id; empty = the type's default user, else me.
   user_id: { type: int, required: false }
   # Plain text (Q-A5), stored as Odoo's editor stores it.
   note_text: { type: string, required: false }
   done: { type: bool, required: false }
   feedback: { type: string, required: false }
 body: |
-  import "task_access" as acc;
   import "odoo_mail" as m;
   import "mail/followers" as fl;
   import "mail/notify" as nt;
+  import "mail/records" as rec;
   import "board" as b;
   let mail = nt::handles(table("message"), table("message_partner"), table("notification"), table("follower"), table("follower_subtype"), table("person"), table("outbox"), "schedule_activity");
   let me = session.uid;
-  if me == () { fail("Sign in first"); }
-  let tid = parse_int(`${row.id}`);
-  // The row rules are lifted in this action: only an assignee may schedule.
-  let t = acc::require_todo(table("todo_user"), table("todo"), tid, me);
-  let author = table("person").get(me);
+  // The row rules are lifted in this action: Odoo's rules for the record, checked here.
+  let ctx = rec::require(rec::chatter(rec::handles(table("todo_detail"), table("todo_user"), table("follower"), table("person"), table("project")), args.model, args.res_id, me), "activity");
+  let model = ctx.model;
+  let rid = ctx.res_id;
+  let author = ctx.person;
   let at = now();
 
-  if args.activity_type_id == () { fail("Pick an activity type for to-dos"); }
+  if args.activity_type_id == () { fail("Pick an activity type"); }
   let ty = table("activity_type").get(args.activity_type_id);
-  if !b::offered_type(ty) { fail("Pick an activity type for to-dos"); }
+  if !b::offered_type(ty) { fail("Pick an activity type"); }
 
   // Today in my time zone (Rhai has none: Postgres answers; UTC in the scenario tests).
   let today = today();
@@ -60,20 +65,18 @@ body: |
   }
   let uid = if args.user_id != () { parse_int(`${args.user_id}`) } else if d.user_id != () { parse_int(`${d.user_id}`) } else { me };
 
-  // Q-A1: one of the to-do's assignees, and a colleague.
   let assignee = table("person").get(uid);
   let aname = if assignee == () { `User ${uid}` } else { b::person_name(assignee) };
-  if table("todo_user").where("task_id", tid).where("user_id", uid).count() == 0 { fail(`${aname} isn't on this to-do`); }
-  if !m::colleague(assignee) { fail(`${aname} can't be given activities`); }
+  rec::require_activity_assignee(ctx, table("todo_user"), assignee, uid, aname, me);
 
   let note = m::note_html(args.note_text);
   if note == () && d.note != () && d.note != "" { note = d.note; }
 
-  let rec = #{
-    res_model: "project.task",
-    res_model_id: 2146,
-    res_id: tid,
-    res_name: t.name,
+  let rec_row = #{
+    res_model: model,
+    res_model_id: rec::model_id(table("odoo_model"), model),
+    res_id: rid,
+    res_name: ctx.label,
     activity_type_id: parse_int(`${ty.id}`),
     summary: if summary == "" { () } else { summary },
     note: note,
@@ -84,29 +87,29 @@ body: |
     technical_usage: "none",
     active: true,
   };
-  let aid = table("activity").insert(rec);
+  let aid = table("activity").insert(rec_row);
 
-  // The assignee follows the to-do (mail_activity.py:create → message_subscribe).
+  // The assignee follows the record (mail_activity.py:create → message_subscribe).
   let apid = parse_int(`${assignee.partner_id}`);
-  fl::subscribe(table("follower"), table("follower_subtype"), "project.task", tid, [apid],
-    fl::default_subtypes(table("subtype").list(), "project.task", assignee.share != true));
+  fl::subscribe(table("follower"), table("follower_subtype"), model, rid, [apid],
+    fl::subscribe_subtypes(table("follower"), table("follower_subtype"), table("subtype").list(), model, ctx.t, apid, assignee.share != true));
 
   if args.done != true {
-    // The "assigned to you" notice, inbox only; none for myself.
+    // The "assigned to you" notice; none for myself.
     if uid != me {
-      nt::notify(mail, m::activity_assigned(tid, t.name, if summary == "" { ty.label } else { summary }, assignee, author, deadline, at), [assignee], author, at);
+      nt::notify(mail, m::activity_assigned(model, rid, ctx.label, if summary == "" { ty.label } else { summary }, assignee, author, deadline, at), [assignee], author, at);
     }
     return #{ id: aid };
   }
 
   // Mark Done in the dialog: the done message, then the activity archived.
   let originally = if uid != me { aname } else { () };
-  let parent = b::post_parent(table("message").where("model", "project.task").where("res_id", tid).list());
-  let done_msg = m::activity_done(tid, rec, ty.icon, args.feedback, originally, author, parent, at);
+  let parent = b::post_parent(table("message").where("model", model).where("res_id", rid).list());
+  let done_msg = m::activity_done(model, rid, rec_row, ty.icon, args.feedback, originally, author, parent, at);
   let mid = table("message").insert(done_msg);
-  // Followers of "Activities" (subtype 3) who are internal users, minus me; inbox only.
-  nt::followers(mail, mid, #{ model: "project.task", res_id: tid },
-    fl::subtype_recipients(table("follower"), table("follower_subtype"), table("person"), "project.task", tid, 3, author.partner_id), author, at);
+  // Followers of "Activities" (subtype 3) who are internal users, minus me.
+  nt::followers(mail, mid, #{ model: model, res_id: rid },
+    fl::subtype_recipients(table("follower"), table("follower_subtype"), table("person"), model, rid, 3, author.partner_id), author, at);
   let fb = if args.feedback == () { "" } else { `${args.feedback}` };
   let fb_check = fb;
   fb_check.trim();

@@ -1,16 +1,21 @@
 # yaml-language-server: $schema=./action-schema-1.json
-# The chatter's "Send message" (note: false) and "Log note" (note: true). One post = the
-# message, a recipient row per @mention and an inbox notification per recipient: the
-# followers subscribed to the message's subtype, plus the people mentioned, minus me, each
-# once. Inbox only, never an email (Q-C1); mentions are colleagues only (Q-C3). The to-do
-# row is not written (Odoo doesn't). Spec: agents/chunks/03-chatter/notes/send-and-log.md.
+# The chatter's "Send message" (note: false) and "Log note" (note: true) on any record with a
+# chatter (`model` + `res_id`: a to-do or project task, a project). One post = the message, a
+# recipient row per @mention and a notification per recipient (by their preference, plus
+# nodo's event): the followers subscribed to the message's subtype, plus the people
+# mentioned, minus me, each once. Mentions are colleagues only (Q-C3). The record's row is not
+# written (Odoo doesn't). Who may: a to-do's assignees and followers, a project task's readers,
+# a project's managers (lib/mail/records.rhai "post"; P05 Q-H5).
+# Spec: agents/chunks/03-chatter/notes/send-and-log.md; agents/chunks/P05-project-chatter/
+# notes/project-messages.md, record-table.md.
 # atomic: Odoo writes the message, recipients and notifications in one transaction.
 kind: script
 label: Send message
-# Runs on `todo_detail` (chunk 05, Q-S1): the one record both assignees and followers read.
-table: todo_detail
 atomic: true
 params:
+  # The record: "project.task" (to-dos and tasks) or "project.project", and its id.
+  model: { type: string }
+  res_id: { type: int }
   body: { type: string, required: false }
   note: { type: bool, required: false }
   # Partner ids of the people @mentioned in the text.
@@ -19,19 +24,14 @@ body: |
   import "odoo_mail" as m;
   import "mail/followers" as fl;
   import "mail/notify" as nt;
+  import "mail/records" as rec;
   import "board" as b;
-  let me = session.uid;
-  if me == () { fail("Sign in first"); }
-  let tid = parse_int(`${row.id}`);
-  import "task_access" as acc;
-  let mail = nt::handles(table("message"), table("message_partner"), table("notification"), table("follower"), table("follower_subtype"), table("person"), table("outbox"), "post_message");
-  // The row rules are lifted in this action: only an assignee or a follower may post.
-  // Q-S1 (chunk 05): an assignee, or a follower who opened the to-do by its link.
-  // Chunk 09: or anyone Odoo's task rules let read the project task (lib/task_access.rhai).
-  let ctx = acc::chatter_context(table("todo_detail"), table("todo_user"), table("follower"), table("person"), "project.task", tid, me);
-  acc::require_chatter(ctx, "see");
-  let t = ctx.t;
+  // The row rules are lifted in this action: Odoo's rules for the record, checked here.
+  let ctx = rec::require(rec::chatter(rec::handles(table("todo_detail"), table("todo_user"), table("follower"), table("person"), table("project")), args.model, args.res_id, session.uid), "post");
+  let model = ctx.model;
+  let rid = ctx.res_id;
   let author = ctx.person;
+  let mail = nt::handles(table("message"), table("message_partner"), table("notification"), table("follower"), table("follower_subtype"), table("person"), table("outbox"), "post_message");
 
   let text = if args.body == () { "" } else { `${args.body}` };
   let check = text;
@@ -62,15 +62,16 @@ body: |
 
   // Recipients: followers of this subtype who are internal users (an inbox needs one), then
   // the people mentioned; never me.
-  let recipients = fl::subtype_recipients(table("follower"), table("follower_subtype"), table("person"), "project.task", tid, subtype, author.partner_id);
+  let recipients = fl::subtype_recipients(table("follower"), table("follower_subtype"), table("person"), model, rid, subtype, author.partner_id);
   for pid in mentioned {
     if pid != author.partner_id && !recipients.contains(pid) { recipients.push(pid); }
   }
 
-  let parent = b::post_parent(table("message").where("model", "project.task").where("res_id", tid).list());
-  let mid = table("message").insert(m::comment(t, author, m::html_body(text, mentions), note, parent, at));
+  let parent = b::post_parent(table("message").where("model", model).where("res_id", rid).list());
+  let mid = table("message").insert(m::comment(model, rid, ctx.label, author, m::html_body(text, mentions), note, parent, at));
   for pid in mentioned {
     table("message_partner").insert(#{ mail_message_id: mid, res_partner_id: pid });
   }
-  nt::followers(mail, mid, #{ model: "project.task", res_id: tid }, recipients, author, at);
+  // record_name: the email's heading names the record (a project's message has no subject).
+  nt::followers(mail, mid, #{ model: model, res_id: rid, record_name: ctx.label, record_company_id: author.company_id }, recipients, author, at);
   #{ id: mid }

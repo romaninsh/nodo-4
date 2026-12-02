@@ -23,8 +23,7 @@ items:
       - { page: task_stages, label: Task stages, icon: LayoutGrid }
       - { page: project_columns, label: Project columns, icon: Kanban }
       - { page: favorite_projects, label: Favourite projects, icon: Star }
-      - { page: board_tasks, label: Board cards, icon: Kanban }
-      - { page: work_cards, label: Work cards (My Tasks), icon: ListChecks }
+      - { page: work_cards, label: "Cards (boards, My Tasks)", icon: Kanban }
       - { page: task_dependencies, label: Dependencies and repeats, icon: Link }
       - { page: task_assignees, label: Task assignees, icon: Users }
       - { page: task_tags, label: Task tags, icon: Tag }

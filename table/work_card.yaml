@@ -1,10 +1,13 @@
 # yaml-language-server: $schema=./table-schema-1.json
-# A card of either kind on My Tasks and All Tasks (P04): a to-do of mine or a project task I may
-# read, as one read-only key over project_task. Its own key because `todo` and `board_task` each
-# carry one kind's rule. `kind` says which ("todo": no project and no parent; else "task"); the
-# card's clicks run on the kind's own entity (todos.*, board_tasks.*), the move between my
-# columns is this key's row action `move_my_card`.
-# Spec: agents/chunks/P04-my-tasks/notes/my-tasks-board.md "Data", all-tasks.md "Data".
+# A card on every board (P04, P05 groundwork #1): a to-do of mine or a project task I may read,
+# as one read-only key over project_task. My Tasks and All Tasks show both kinds; a project's
+# board filters it by `project_id` (P01's `board_task` folded in here: one copy of the card's
+# SQL). `kind` says which ("todo": no project and no parent; else "task"). A project task card's
+# one-click actions (move_task, set_task_state, set_task_priority, set_task_color) and the move
+# between my columns (move_my_card) are this key's row actions; a to-do card's clicks run on
+# `todos.*`.
+# Spec: agents/chunks/P04-my-tasks/notes/my-tasks-board.md "Data", all-tasks.md "Data";
+# agents/chunks/P05-project-chatter/notes/groundwork.md #1.
 datasource: odoo
 table: project_task
 title: Work card
@@ -29,6 +32,7 @@ columns:
   - { name: has_template_ancestor, type: bool }
   - { name: allocated_hours, type: float }
   - { name: remaining_hours, type: float }
+  - { name: recurring_task, type: bool }
   - name: kind
     type: string
     enum: [todo, task]
@@ -55,8 +59,8 @@ columns:
     type: bool
     expr: >-
       sql::expr("project_task.state IN ('1_done', '1_canceled')")
-  # Keep in step with table/board_task.yaml and table/task.yaml (same SQL): partner_name,
-  # milestone, subtask counts, tag_ids, assignee_ids, is_mine, unassigned, can_edit, rating.
+  # Keep in step with table/task.yaml (same SQL): partner_name, milestone, subtask counts,
+  # is_blocked, tag_ids, assignee_ids, is_mine, unassigned, can_edit, rating.
   - name: partner_name
     type: string
     expr: >-
@@ -89,6 +93,11 @@ columns:
     type: int
     expr: >-
       sql::expr("(SELECT count(*) FROM project_task c WHERE c.parent_id = project_task.id AND c.active AND c.state IN ('1_done', '1_canceled'))")
+  # The card's "waiting on another task" mark: an open task it depends on.
+  - name: is_blocked
+    type: bool
+    expr: >-
+      sql::expr("EXISTS (SELECT 1 FROM task_dependencies_rel d JOIN project_task b ON b.id = d.depends_on_id WHERE d.task_id = project_task.id AND b.state NOT IN ('1_done', '1_canceled'))")
   - name: tag_ids
     type: json
     expr: >-
@@ -147,8 +156,9 @@ columns:
     expr: >-
       sql::expr("(SELECT coalesce(nullif(a.summary, ''), ty.name->>'en_US') FROM mail_activity a LEFT JOIN mail_activity_type ty ON ty.id = a.activity_type_id WHERE a.res_model = 'project.task' AND a.res_id = project_task.id AND a.active IS NOT FALSE ORDER BY a.date_deadline, a.id LIMIT 1)")
   # Odoo's project card order (priority desc, sequence, state, deadline, id desc) as one
-  # sortable key, for both kinds: My Tasks orders a mixed column the project way. The same SQL
-  # as board_task.yaml `board_rank` and lib/board/order.rhai `task_cmp`: change them together.
+  # sortable key, for both kinds: a project's board sorts by it, and My Tasks orders a mixed
+  # column the project way. The same order as lib/board/order.rhai `task_cmp` (the
+  # resequence): change them together.
   - name: my_rank
     type: string
     expr: >-
@@ -162,7 +172,7 @@ columns:
       sql::expr("project_task.project_id IS NOT NULL OR project_task.parent_id IS NOT NULL OR EXISTS (SELECT 1 FROM project_task_user_rel r WHERE r.task_id = project_task.id AND r.user_id = {})", [if session.uid == () { 0 } else { session.uid }])
 references:
   # The same row under todo_detail, whose rule (my to-dos, or Odoo's task rules) decides who
-  # reads the card: no copy of its SQL (P04 architecture review #1, as board_task reaches task).
+  # reads the card: no copy of its SQL (P04 architecture review #1).
   detail: { table: todo_detail, kind: has_many, keys: { id: id } }
 postgres:
   listen: [project_task, project_task_user_rel, project_tags_project_task_rel, rating_rating]

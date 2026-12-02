@@ -592,5 +592,237 @@
    "create_date": "2026-12-02T13:02:11Z",
    "write_date": "2026-12-02T13:02:11Z"
   }
+ ],
+ "odoo_model": [
+  {
+   "id": 2146,
+   "model": "project.task"
+  },
+  {
+   "id": 2149,
+   "model": "project.project"
+  }
+ ],
+ "activity_type": [
+  {
+   "id": 4,
+   "name": {
+    "en_US": "To-Do"
+   },
+   "label": "To-Do",
+   "summary": {
+    "en_US": "To-Do"
+   },
+   "summary_label": "To-Do",
+   "sequence": 2,
+   "active": true,
+   "delay_count": 5,
+   "delay_unit": "days",
+   "delay_from": "previous_activity",
+   "icon": "check",
+   "category": "default",
+   "res_model": null,
+   "suggested_next_type_id": null,
+   "default_user_id": null,
+   "default_note": null
+  },
+  {
+   "id": 1,
+   "name": {
+    "en_US": "Email"
+   },
+   "label": "Email",
+   "summary": {
+    "en_US": "Email"
+   },
+   "summary_label": "Email",
+   "sequence": 3,
+   "active": true,
+   "delay_count": 0,
+   "delay_unit": "days",
+   "delay_from": "previous_activity",
+   "icon": "mail",
+   "category": "default",
+   "res_model": null,
+   "suggested_next_type_id": null,
+   "default_user_id": null,
+   "default_note": null
+  },
+  {
+   "id": 2,
+   "name": {
+    "en_US": "Call"
+   },
+   "label": "Call",
+   "summary": {
+    "en_US": "Call"
+   },
+   "summary_label": "Call",
+   "sequence": 6,
+   "active": true,
+   "delay_count": 2,
+   "delay_unit": "days",
+   "delay_from": "previous_activity",
+   "icon": "phone",
+   "category": "phonecall",
+   "res_model": null,
+   "suggested_next_type_id": null,
+   "default_user_id": null,
+   "default_note": null
+  },
+  {
+   "id": 3,
+   "name": {
+    "en_US": "Meeting"
+   },
+   "label": "Meeting",
+   "summary": {
+    "en_US": "Meeting"
+   },
+   "summary_label": "Meeting",
+   "sequence": 9,
+   "active": true,
+   "delay_count": 0,
+   "delay_unit": "days",
+   "delay_from": "previous_activity",
+   "icon": "calendar_today",
+   "category": "meeting",
+   "res_model": null,
+   "suggested_next_type_id": null,
+   "default_user_id": null,
+   "default_note": null
+  },
+  {
+   "id": 7,
+   "name": {
+    "en_US": "Contract to Renew"
+   },
+   "label": "Contract to Renew",
+   "summary": {
+    "en_US": "Contract to Renew"
+   },
+   "summary_label": "Contract to Renew",
+   "sequence": 10,
+   "active": true,
+   "delay_count": 0,
+   "delay_unit": "days",
+   "delay_from": "previous_activity",
+   "icon": "directions_car",
+   "category": "default",
+   "res_model": "fleet.vehicle.log.contract",
+   "suggested_next_type_id": null,
+   "default_user_id": null,
+   "default_note": null
+  },
+  {
+   "id": 5,
+   "name": {
+    "en_US": "Document"
+   },
+   "label": "Document",
+   "summary": {
+    "en_US": "Document"
+   },
+   "summary_label": "Document",
+   "sequence": 25,
+   "active": true,
+   "delay_count": 5,
+   "delay_unit": "days",
+   "delay_from": "previous_activity",
+   "icon": "upload",
+   "category": "upload_file",
+   "res_model": null,
+   "suggested_next_type_id": null,
+   "default_user_id": null,
+   "default_note": null
+  },
+  {
+   "id": 6,
+   "name": {
+    "en_US": "Exception"
+   },
+   "label": "Exception",
+   "summary": null,
+   "summary_label": null,
+   "sequence": 99,
+   "active": false,
+   "delay_count": 0,
+   "delay_unit": "days",
+   "delay_from": "previous_activity",
+   "icon": "warning",
+   "category": "default",
+   "res_model": null,
+   "suggested_next_type_id": null,
+   "default_user_id": null,
+   "default_note": null
+  }
+ ],
+ "activity": [
+  {
+   "id": 900,
+   "res_model_id": 2146,
+   "res_model": "project.task",
+   "res_id": 63,
+   "res_name": "Check Lift",
+   "activity_type_id": 4,
+   "user_id": 2,
+   "user_tz": null,
+   "summary": "Call the lift company",
+   "note": null,
+   "date_deadline": "2026-12-09",
+   "date_done": null,
+   "feedback": null,
+   "automated": false,
+   "technical_usage": "none",
+   "active": true,
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-12-01T09:00:00Z",
+   "write_date": "2026-12-01T09:00:00Z"
+  },
+  {
+   "id": 901,
+   "res_model_id": 2149,
+   "res_model": "project.project",
+   "res_id": 3,
+   "res_name": "Renovations",
+   "activity_type_id": 4,
+   "user_id": 5,
+   "user_tz": null,
+   "summary": "Marc: order the paint",
+   "note": null,
+   "date_deadline": "2026-12-09",
+   "date_done": null,
+   "feedback": null,
+   "automated": false,
+   "technical_usage": "none",
+   "active": true,
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-12-01T09:00:00Z",
+   "write_date": "2026-12-01T09:00:00Z"
+  },
+  {
+   "id": 902,
+   "res_model_id": 2149,
+   "res_model": "project.project",
+   "res_id": 3,
+   "res_name": "Renovations",
+   "activity_type_id": 4,
+   "user_id": 2,
+   "user_tz": null,
+   "summary": "Mitchell: budget check",
+   "note": null,
+   "date_deadline": "2026-12-09",
+   "date_done": null,
+   "feedback": null,
+   "automated": false,
+   "technical_usage": "none",
+   "active": true,
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-12-01T09:00:00Z",
+   "write_date": "2026-12-01T09:00:00Z"
+  }
  ]
 }

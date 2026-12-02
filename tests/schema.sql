@@ -81,3 +81,19 @@ CREATE TABLE IF NOT EXISTS notice_seen (
   seen_at    TEXT,
   UNIQUE (partner_id, message_id)
 );
+
+-- A cancelled activity, kept for the toast's Undo (P05 architecture review #2): the row as it
+-- was in Odoo's mail_activity, who cancelled it and when. restore_activity puts back exactly
+-- this row, by its token, for the same person, once, within two minutes; nothing of the row
+-- comes from the client. Written by cancel_activity; read through table/activity_undo.yaml.
+CREATE TABLE IF NOT EXISTS activity_undo (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  token        TEXT NOT NULL UNIQUE,
+  model        TEXT NOT NULL,
+  res_id       INTEGER NOT NULL,
+  activity_id  INTEGER NOT NULL,
+  payload      TEXT NOT NULL,
+  cancelled_by INTEGER NOT NULL,
+  cancelled_at TEXT NOT NULL,
+  restored_at  TEXT
+);

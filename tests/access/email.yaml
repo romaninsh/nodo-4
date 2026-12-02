@@ -63,13 +63,6 @@ cases:
     as: users.*
     list: { count: 0 }
 
-  - name: Mitchell is offered Send again on his own to-do
-    table: todo_detail
-    as: users.admin
-    record: { id: 195 }
-    action: send_again
-    expect: offered
-
   # "offered" is per table, not per row: Marc can't open 195 at all, so it shows him no
   # message to Send again; the body refuses him too (scenario send-again-not-mine).
   - name: Marc can't open Mitchell's to-do, so no Send again there
@@ -78,13 +71,7 @@ cases:
     record: { id: 195 }
     read: { visible: false }
 
-  - name: Marc, a follower only, is offered Send again on the to-do he follows (for his own messages)
-    table: todo_detail
-    as: users.demo
-    record: { id: 213 }
-    action: send_again
-    expect: offered
-
 # Not here: send_pending_emails, deliver_email and the provider table email_out aren't in api/nodo.yaml
 # at all, so no client can call or write them; an access case on email_out would really send
-# (a REST write can't be rolled back).
+# (a REST write can't be rolled back). The chatter actions (send_again...) are top-level since
+# P05 (model + res_id): their checks are scenario steps.

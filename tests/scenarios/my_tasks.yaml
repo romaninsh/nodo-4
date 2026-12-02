@@ -4,8 +4,8 @@
 # Week. Every expected row below is one Odoo wrote, except the `outbox` rows (nodo's events).
 # Spec: agents/chunks/P04-my-tasks/notes/move-in-my-columns.md, quick-add-my-tasks.md.
 #
-# Built in P04: the move steps run on the `work_card` rows (the action's `table:`), as P01 did
-# with `board_task`. The reorder inside a column follows the user's Q-M1: to-dos renumber
+# Built in P04: the move steps run on the `work_card` rows (the action's `table:`), as the
+# project board's card actions do since P05. The reorder inside a column follows the user's Q-M1: to-dos renumber
 # freely, a project task keeps its project's order (snaps back, nothing written).
 #
 # Fixture `my_tasks` (read-only SELECTs, 2026-12-02 11:26 UTC, before the drag): Mitchell's This

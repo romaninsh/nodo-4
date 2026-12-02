@@ -345,47 +345,46 @@ fn with_edited(body, at) {
     }
 }
 
-// A Send message (note false: subtype Messages) or Log note (note true: subtype Notes) on a
-// to-do. `task` is the todo row, `author` a person row.
-fn comment(task, author, body, note, parent_id, at) {
-    let tid = parse_int(`${task.id}`);
+// A Send message (note false: subtype Messages) or Log note (note true: subtype Notes) on
+// record (model, res_id), `label` its name, `author` a person row. Odoo writes the record's
+// name as the subject on a task (5306) and none on a project (5442, 5443): P05 groundwork #5.
+fn comment(model, res_id, label, author, body, note, parent_id, at) {
+    let rid = parse_int(`${res_id}`);
     let msg = #{
-        model: "project.task",
-        res_id: tid,
+        model: model,
+        res_id: rid,
         message_type: "comment",
         subtype_id: if note == true { 2 } else { 1 },
-        subject: shorten(task.name, 100),
         body: body,
         author_id: author.partner_id,
         email_from: email_from(author),
         reply_to: email_from(author),
         record_company_id: author.company_id,
         email_add_signature: true,
-        message_id: message_id(tid),
+        message_id: record_message_id(model, rid),
         date: seconds(at),
     };
+    if model == "project.task" { msg.subject = shorten(label, 100); }
     if parent_id != () { msg.parent_id = parent_id; }
     msg
 }
 
-// "You’ve been added as a follower of <title>" (Add Followers with Notify), no parent.
-fn invite(task_id, title, text, author, at) {
+// "You’ve been added as a follower of <title>" (Add Followers with Notify) on (model, res_id),
+// no parent.
+fn invite(model, res_id, title, text, author, at) {
     let t = escape(`${text}`);
     t.replace("\r", "");
     t.replace("\n", "<br>");
-    let msg = user_notice("project.task", task_id, "<div data-oe-version=\"2.0\">" + t + "</div>", "mail.mail_notification_invite", author, at);
+    let msg = user_notice(model, res_id, "<div data-oe-version=\"2.0\">" + t + "</div>", "mail.mail_notification_invite", author, at);
     msg.subject = "You’ve been added as a follower of " + title;
     msg.email_add_signature = false;
     msg.reply_to_force_new = true;
+    // For the event only (nt::notify keeps it out of the row): the email's heading.
+    msg.record_name = title;
     msg
 }
 
 // Follower rows and default subtypes: lib/mail/followers.rhai.
-
-// May a follower pick this subtype (the preferences dialog's list)?
-fn offered_subtype(s) {
-    s != () && s.hidden != true && (s.res_model == () || s.res_model == "project.task")
-}
 
 // A deadline as Odoo writes it in UTC: "Dec 5, 2026, 9:00 AM (GMT+00:00)". Other time zones
 // come from table deadline_label (Postgres); this is its UTC fallback.
@@ -462,13 +461,19 @@ fn us_date(d) {
     date(d).format("%m/%d/%Y")
 }
 
-// The "assigned to you" notice (template mail.message_activity_assigned), as message 5215.
-// `summary` is the activity's summary, else the type's name; `assignee` and `author` are
-// person rows; `deadline` the activity's date.
-fn activity_assigned(task_id, res_name, summary, assignee, author, deadline, at) {
-    let body = "<div style=\"margin:0px; padding:0px; font-size:13px\">\n    \n    Dear <span>" + text_escape(assignee["partner.name"]) + "</span>,\n    <br><br>\n    <p>\n        <span>" + text_escape(author["partner.name"]) + "</span>\n        has just assigned you the following activity on document\n        \"" + text_escape(res_name) + "\" (Task):\n        </p><ul>\n            <li>\n                <span>" + text_escape(summary) + "</span>\n                - deadline: <span>" + us_date(deadline) + "</span>\n            </li>\n        </ul>\n    \n</div>";
-    let msg = user_notice("project.task", task_id, body, (), author, at);
+// What Odoo's templates call a record's model ("Task", "Project").
+fn model_word(model) {
+    if model == "project.project" { "Project" } else { "Task" }
+}
+
+// The "assigned to you" notice (template mail.message_activity_assigned), as message 5215, on
+// record (model, res_id). `summary` is the activity's summary, else the type's name;
+// `assignee` and `author` are person rows; `deadline` the activity's date.
+fn activity_assigned(model, res_id, res_name, summary, assignee, author, deadline, at) {
+    let body = "<div style=\"margin:0px; padding:0px; font-size:13px\">\n    \n    Dear <span>" + text_escape(assignee["partner.name"]) + "</span>,\n    <br><br>\n    <p>\n        <span>" + text_escape(author["partner.name"]) + "</span>\n        has just assigned you the following activity on document\n        \"" + text_escape(res_name) + "\" (" + model_word(model) + "):\n        </p><ul>\n            <li>\n                <span>" + text_escape(summary) + "</span>\n                - deadline: <span>" + us_date(deadline) + "</span>\n            </li>\n        </ul>\n    \n</div>";
+    let msg = user_notice(model, res_id, body, (), author, at);
     msg.subject = "\"" + res_name + ": " + summary + "\" assigned to you";
+    msg.record_name = res_name;
     msg
 }
 
@@ -505,12 +510,12 @@ fn activity_done_body(icon, summary, note, feedback, originally) {
     body + "\n</div>"
 }
 
-// The done message: posted on the to-do with subtype Activities (3), no subject, not
-// flagged internal (Odoo leaves is_internal NULL). `activity` is the activity row.
-fn activity_done(task_id, activity, icon, feedback, originally, author, parent_id, at) {
+// The done message: posted on record (model, res_id) with subtype Activities (3), no subject,
+// not flagged internal (Odoo leaves is_internal NULL). `activity` is the activity row.
+fn activity_done(model, res_id, activity, icon, feedback, originally, author, parent_id, at) {
     let msg = #{
-        model: "project.task",
-        res_id: task_id,
+        model: model,
+        res_id: res_id,
         message_type: "notification",
         subtype_id: 3,
         mail_activity_type_id: parse_int(`${activity.activity_type_id}`),
@@ -520,7 +525,7 @@ fn activity_done(task_id, activity, icon, feedback, originally, author, parent_i
         reply_to: email_from(author),
         record_company_id: author.company_id,
         email_add_signature: true,
-        message_id: message_id(task_id),
+        message_id: record_message_id(model, res_id),
         date: seconds(at),
     };
     if parent_id != () { msg.parent_id = parent_id; }

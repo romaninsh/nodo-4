@@ -1,31 +1,27 @@
 # yaml-language-server: $schema=./action-schema-1.json
-# Edit my own message or note: a new body with Odoo's "(edited)" marker, the mention list
-# replaced when `mention_ids` is given, no new notification. Only the author, administrators
-# included (Q-C6); only comments (not tracking lines or notices).
-# Spec: agents/chunks/03-chatter/notes/send-and-log.md.
+# Edit my own message or note on a record's chatter (`model` + `res_id`): a new body with
+# Odoo's "(edited)" marker, the mention list replaced when `mention_ids` is given, no new
+# notification. Only the author, administrators included (Q-C6); only comments (not tracking
+# lines or notices); on a record I may read (a to-do: its assignees).
+# Spec: agents/chunks/03-chatter/notes/send-and-log.md; P05 notes/record-table.md.
 # atomic: the body and the recipient rows change together.
 kind: script
 label: Edit message
-# Chunk 09: on `todo_detail`, the record to-dos and project tasks share.
-table: todo_detail
 atomic: true
 params:
+  model: { type: string }
+  res_id: { type: int }
   message_id: { type: int }
   body: { type: string, required: false }
   mention_ids: { type: array, required: false }
 body: |
   import "odoo_mail" as m;
-  let me = session.uid;
-  if me == () { fail("Sign in first"); }
-  let tid = parse_int(`${row.id}`);
-  // A to-do: its assignees only (chunk 03). Chunk 09: a project task as Odoo's mail lets its
-  // readers (lib/task_access.rhai:chatter_may); the row rules are lifted, so asked here.
-  import "task_access" as acc;
-  let ctx = acc::chatter_context(table("todo_detail"), table("todo_user"), table("follower"), table("person"), "project.task", tid, me);
-  acc::require_chatter(ctx, "read");
+  import "mail/records" as rec;
+  // The row rules are lifted in this action: Odoo's rules for the record, checked here.
+  let ctx = rec::require(rec::chatter(rec::handles(table("todo_detail"), table("todo_user"), table("follower"), table("person"), table("project")), args.model, args.res_id, session.uid), "read");
   let author = ctx.person;
 
-  let msg = acc::message_on(table("message"), args.message_id, "project.task", tid);
+  let msg = rec::message_on(table("message"), ctx, args.message_id);
   if msg.message_type != "comment" { fail("Only messages and notes can be edited"); }
   if msg.author_id == () || parse_int(`${msg.author_id}`) != author.partner_id { fail("You can only edit your own messages"); }
 

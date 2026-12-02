@@ -399,3 +399,11 @@
   0.17 → 0.30 ms for Marc's whole list. What is left of the entry above is `task`'s own copy
   of the project-task half (a rule can't reach its own table through a relation).
 - **Wanted**: `table.where(|t| t.ref("a").exists() || t.ref("b").exists())` in a rule.
+- **P05 (2026-12-02)**: a project's chatter made it worse. The chatter tables (message,
+  follower, attachment, activity) are now readable for "a to-do or task todo_detail lets me
+  read, OR a project Odoo's project rule lets me read", which no relation rule can say. They
+  went back to raw SQL: one script included by three tables (`script: !include
+  ../lib/access/chatter_rule.rhai`) and a copy in `message` (its column is `model`, not
+  `res_model`). So the task half of the rule is now written three times again, and these
+  rules don't run in scenario tests. **Also wanted**: a parameter for an included rule script
+  (the column name), or rule scripts that can `import` from `lib/`.

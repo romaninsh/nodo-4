@@ -1,7 +1,8 @@
 # yaml-language-server: $schema=./page-schema-1.json
-# Admin (P04): My Tasks' and All Tasks' cards, both kinds, read only, with the move between my
-# personal columns as a row action.
-title: Work cards
+# Admin (P04, P05): the cards of every board, both kinds, read only, with the move between my
+# personal columns and a project card's one-click actions (move, state, stars, colour) as row
+# actions.
+title: Cards
 body:
   - kind: binder
     name: work_cards
@@ -24,4 +25,4 @@ body:
         date_deadline: { label: Deadline, date_precision: day }
       default_sort: { column: my_rank, direction: asc }
       filter: [kind, my_stage_id, project_id, state]
-      row_actions: [move_my_card]
+      row_actions: [move_my_card, move_task, set_task_state, set_task_priority, set_task_color]

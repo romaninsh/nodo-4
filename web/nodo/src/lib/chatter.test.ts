@@ -1,16 +1,37 @@
 import { describe, expect, it } from "vitest";
-import { bubbleOf, canEdit, chatterPerms, dayLabel, editableText, headerOf, highlight, isEmpty, mentionQuery, mentionedIn, mentionsOf, safeBody, sizeLabel, withDays, type ChatMessage } from "./chatter";
+import { bubbleOf, canEdit, chatterPerms, offeredSubtypes, dayLabel, editableText, headerOf, highlight, isEmpty, mentionQuery, mentionedIn, mentionsOf, safeBody, sizeLabel, withDays, type ChatMessage } from "./chatter";
 
 describe("chatter permissions (chunks 05 and 09)", () => {
   it("a to-do's follower keeps the list and Unfollow only", () => {
-    expect(chatterPerms("follower")).toEqual({ follow: false, ownPrefs: false, manageFollowers: false, editOwn: false, pin: false, files: false, activities: false });
+    expect(chatterPerms("follower")).toEqual({ follow: false, ownPrefs: false, manageFollowers: false, editOwn: false, pin: false, files: false, activities: false, post: true });
   });
   it("a project task's reader follows, pins and edits own messages; others' followers need a Project user", () => {
     const reader = chatterPerms("task-reader");
     expect(reader).toMatchObject({ follow: true, ownPrefs: true, editOwn: true, pin: true, manageFollowers: false });
     expect(chatterPerms("task-writer").manageFollowers).toBe(true);
-    // files and activities on tasks come with the Project area
-    expect(chatterPerms("task-writer")).toMatchObject({ files: false, activities: false });
+    // P05: anyone who reads a task plans activities; removing a file needs a Project user
+    expect(reader).toMatchObject({ activities: true, files: false, post: true });
+    expect(chatterPerms("task-writer")).toMatchObject({ files: true, activities: true });
+  });
+  it("a project: managers everything; readers follow and pin, posting greyed out with the reason (P05 Q-H5)", () => {
+    expect(Object.values(chatterPerms("project-manager")).every(Boolean)).toBe(true);
+    expect(chatterPerms("project-reader")).toEqual({
+      follow: true, ownPrefs: true, manageFollowers: false, editOwn: true, pin: true, files: false, activities: false, post: false,
+      postReason: "Only project managers can post on this project",
+    });
+  });
+  it("a project's preferences: generic and project subtypes, Task Waiting only with dependencies", () => {
+    const rows = [
+      { id: "1", label: "Messages", res_model: null, hidden: null, sequence: 0 },
+      { id: "29", label: "Task Created", res_model: "project.task", hidden: true, sequence: 1 },
+      { id: "40", label: "Task Created", res_model: "project.project", hidden: null, sequence: 10 },
+      { id: "42", label: "Task Rating", res_model: "project.project", hidden: true, sequence: 27 },
+      { id: "49", label: "Task Waiting", res_model: "project.project", hidden: false, sequence: 30, xml_name: "mt_project_task_waiting" },
+      { id: "2", label: "Notes", res_model: null, hidden: null, sequence: 90 },
+    ];
+    expect(offeredSubtypes(rows, "project.project").map((s) => s.id)).toEqual([1, 2, 40]);
+    expect(offeredSubtypes(rows, "project.project", true).map((s) => s.id)).toEqual([1, 2, 40, 49]);
+    expect(offeredSubtypes(rows, "project.task").map((s) => s.id)).toEqual([1, 2]);
   });
   it("a to-do's assignee has everything", () => {
     expect(Object.values(chatterPerms("assignee")).every(Boolean)).toBe(true);

@@ -15,58 +15,14 @@ columns:
   - { name: create_date, type: timestamp }
   - { name: write_date, type: timestamp }
 references:
-  # The record it follows (res_id); todo_detail holds the one "may I read it" rule.
-  record: { table: todo_detail, kind: has_many, keys: { id: res_id } }
   subtypes: { table: follower_subtype, kind: has_many, foreign_key: mail_followers_id }
 invariants:
   res_id:
-    script: |
-      // The followers of a record I may read: todo_detail's own rule applies inside the
-      // relation. Only the board's and the chatter's actions write.
-      table.where("res_model", "project.task");
-      table.where(|t| t.ref("record").exists());
-      table.before_insert(|record| throw "Followers are written by the board's actions only");
-      table.before_update(|record| throw "Followers are written by the board's actions only");
-      table.before_delete(|id| throw "Followers are written by the board's actions only");
-    exceptions:
-      # P03: the admin's Send pending emails writes a stage email or rating request (its body
-      # checks the sender and that the record is there; the rows carry the save's author).
-      - { type: action, name: send_pending_emails, when: 'session.uid != ()' }
-      # Chunk 09: the conversion and the task screen's Save (each checks Odoo's rules in its body).
-      - { type: action, name: convert_to_task, when: 'session.uid != ()' }
-      - { type: action, name: save_task, when: 'session.uid != ()' }
-      # P01, the project board (each body checks Odoo's task rules: lib/task_access.rhai).
-      - { type: action, name: move_task, when: 'session.uid != ()' }
-      - { type: action, name: set_task_state, when: 'session.uid != ()' }
-      - { type: action, name: set_task_priority, when: 'session.uid != ()' }
-      - { type: action, name: set_task_color, when: 'session.uid != ()' }
-      - { type: action, name: quick_add_task, when: 'session.uid != ()' }
-      # The chatter's follower writers. (Batch D: the chatter actions that only read "do I
-      # follow it?" need no exception now: todo_detail, excepted for them, ends the relation.)
-      - { type: action, name: follow, when: 'session.uid != ()' }
-      - { type: action, name: unfollow, when: 'session.uid != ()' }
-      - { type: action, name: add_followers, when: 'session.uid != ()' }
-      - { type: action, name: remove_follower, when: 'session.uid != ()' }
-      - { type: action, name: set_follower_subtypes, when: 'session.uid != ()' }
-      - { type: action, name: quick_add, when: 'session.uid != ()' }
-      - { type: action, name: duplicate, when: 'session.uid != ()' }
-      - { type: action, name: delete_todo, when: 'session.uid != ()' }
-      - { type: action, name: save_todo, when: 'session.uid != ()' }
-      # Chunk 05: the list's multi-edit of Assignees writes what save_todo writes, per row.
-      - { type: action, name: multi_edit, when: 'session.uid != ()' }
-      - { type: action, name: create_todo, when: 'session.uid != ()' }
-      # Chunk 04, activities: bodies check "I am an assignee" and that the activity is this to-do's.
-      - { type: action, name: schedule_activity, when: 'session.uid != ()' }
-      - { type: action, name: edit_activity, when: 'session.uid != ()' }
-      - { type: action, name: mark_activity_done, when: 'session.uid != ()' }
-      - { type: action, name: create_todo_from_anywhere, when: 'session.uid != ()' }
-      # P02, the full task form: each body checks Odoo's task rules itself (lib/task_access.rhai).
-      - { type: action, name: create_task, when: 'session.uid != ()' }
-      - { type: action, name: duplicate_task, when: 'session.uid != ()' }
-      - { type: action, name: archive_task, when: 'session.uid != ()' }
-      - { type: action, name: unarchive_task, when: 'session.uid != ()' }
-      - { type: action, name: delete_task, when: 'session.uid != ()' }
-      - { type: action, name: task_description_version, when: 'session.uid != ()' }
+    # The followers of a record I may read: a to-do or project task (todo_detail's rule), or a
+    # project (Odoo's project read rule), P05 Q-H6. One script for the three (res_model,
+    # res_id) chatter tables; only body-checked actions write (the shared list).
+    script: !include ../lib/access/chatter_rule.rhai
+    exceptions: !include ../lib/access/body_checked_actions.yaml
 hook:
   normalise: |
     // Audit columns; an insert that names them (backfill_created) keeps its own.

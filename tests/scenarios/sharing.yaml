@@ -186,27 +186,27 @@ scenarios:
         do: { action: multi_edit, args: { ids: [195], field: priority, value: "3" } }
         fails: "To-do 195 can't be changed: it is not one of yours"
       - step: Sam tries to add a follower
-        do: { record: $chatter_detail, action: add_followers, args: { user_ids: [5] } }
+        do: { action: add_followers, args: { model: "project.task", res_id: 195, user_ids: [5] } }
         fails: "Only its assignees can change this to-do"
       # Chunk 09: the follower actions moved to todo_detail; a to-do still keeps them for its
       # assignees (To-do privacy unchanged).
       - step: Sam tries to follow it again through Follow
-        do: { record: $chatter_detail, action: follow }
+        do: { action: follow, args: { model: "project.task", res_id: 195 } }
         fails: "Only its assignees can change this to-do"
       - step: Sam tries to pin a message on it
-        do: { record: $chatter_detail, action: pin_message, args: { message_id: 5202 } }
+        do: { action: pin_message, args: { model: "project.task", res_id: 195, message_id: 5202 } }
         fails: "Only its assignees can change this to-do"
       - step: Sam logs a note on it
-        do: { record: $chatter_detail, action: post_message, args: { body: "Seen, thanks", note: true } }
+        do: { action: post_message, args: { model: "project.task", res_id: 195, body: "Seen, thanks", note: true } }
         assert:
           - 'messages.where("res_id", 195).where("body", "<p>Seen, thanks</p>").count() == 1'
           - 'messages.where("res_id", 195).where("body", "<p>Seen, thanks</p>").first().author_id == 9'
           # the to-do row is not written by a post (Odoo doesn't)
           - 'chatter_todo.write_uid != 8'
       - step: Sam unfollows it; he can't post any more
-        do: { record: $chatter_detail, action: unfollow }
+        do: { action: unfollow, args: { model: "project.task", res_id: 195 } }
         assert:
           - 'followers.where("res_id", 195).where("partner_id", 9).count() == 0'
       - step: Sam tries to post again
-        do: { record: $chatter_detail, action: post_message, args: { body: "Hello?" } }
+        do: { action: post_message, args: { model: "project.task", res_id: 195, body: "Hello?" } }
         fails: "You are not on this to-do"

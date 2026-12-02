@@ -20,7 +20,8 @@ const BUBBLE = { mine: "bg-green-50 border-green-200", other: "bg-sky-50 border-
 
 export type ItemProps = {
   m: ChatMessage;
-  todoId: string;
+  // The record's own page, for Copy Message Link (/todo/195, /project/2/about).
+  recordPath: string;
   me: { partner_id: string; name: string };
   files: ChatFile[];
   reactions: Reaction[];
@@ -91,7 +92,7 @@ export function MessageItem(p: ItemProps) {
   }
   const pin = () => a && run(a.pin(m.id, !m.pinned_at), m.pinned_at ? "Message unpinned" : "Message pinned", m.pinned_at ? undefined : () => void a.pin(m.id, false));
   const copyText = () => void navigator.clipboard?.writeText(editableText(m.body)).then(() => toast("Text copied"));
-  const copyLink = () => void navigator.clipboard?.writeText(messageLink(location.origin, p.todoId, m.id)).then(() => toast("Message link copied"));
+  const copyLink = () => void navigator.clipboard?.writeText(messageLink(location.origin, p.recordPath, m.id)).then(() => toast("Message link copied"));
   const reply = () => p.onReply?.({ partner_id: String(m.author_id), name: m.author_name });
   // Send again (Q-V6): the author's own failed email; success says so in a toast.
   const sendAgain =

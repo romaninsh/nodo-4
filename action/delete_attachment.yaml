@@ -1,25 +1,28 @@
 # yaml-language-server: $schema=./action-schema-1.json
-# Remove a file of this to-do (the Files box's Remove): its message links, then the row. The
-# file's bytes stay on Odoo's disk (Q-C7). When it was the card's cover, the cover is cleared
-# on the to-do row. Any assignee may, as in Odoo.
+# Remove a file of a record (`model` + `res_id`; the Files box's Remove): its message links,
+# then the row. The file's bytes stay on Odoo's disk (Q-C7). When it was a to-do card's cover,
+# the cover is cleared on the to-do row (on a project task the database's ON DELETE SET NULL
+# does it). Who may: write on the record (a to-do's assignees, a project task's project users,
+# a project's managers), as Odoo's unlink of an attachment.
 # Spec: agents/chunks/03-chatter/notes/attachments.md.
 # atomic: the links, the cover and the file row go together.
 kind: script
 label: Remove
-table: todo
 atomic: true
 params:
+  model: { type: string }
+  res_id: { type: int }
   attachment_id: { type: int }
 body: |
-  import "task_access" as acc;
+  import "mail/records" as rec;
   let me = session.uid;
-  if me == () { fail("Sign in first"); }
-  let tid = parse_int(`${row.id}`);
-  let t = acc::require_todo(table("todo_user"), table("todo"), tid, me);
-  let a = table("attachment").get(args.attachment_id);
-  if a == () || a.res_model != "project.task" || parse_int(`${a.res_id}`) != tid { fail("That file isn't on this to-do"); }
+  let ctx = rec::require(rec::chatter(rec::handles(table("todo_detail"), table("todo_user"), table("follower"), table("person"), table("project")), args.model, args.res_id, me), "files");
+  let tid = ctx.res_id;
+  let a = if args.attachment_id == () { () } else { table("attachment").get(args.attachment_id) };
+  if a == () || a.res_model != ctx.model || parse_int(`${a.res_id}`) != tid { fail(`That file isn't on this ${rec::what(ctx)}`); }
   for l in table("message_attachment").where("attachment_id", a.id).list() { table("message_attachment").delete(l.id); }
-  if t.displayed_image_id != () && parse_int(`${t.displayed_image_id}`) == parse_int(`${a.id}`) {
+  let t = if ctx.kind == "todo" { table("todo").get(tid) } else { () };
+  if t != () && t.displayed_image_id != () && parse_int(`${t.displayed_image_id}`) == parse_int(`${a.id}`) {
     table("todo").patch(tid, #{ displayed_image_id: () });
   }
   table("attachment").delete(a.id);

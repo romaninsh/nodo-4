@@ -152,7 +152,7 @@ columns:
     expr: >-
       sql::expr("(SELECT m.deadline FROM project_milestone m WHERE m.project_id = project_project.id AND NOT coalesce(m.is_reached, false) ORDER BY m.deadline NULLS LAST, m.sequence, m.id LIMIT 1)")
   # Odoo's rating average: the consumed ratings of the project's tasks, from RATING_LIMIT_MIN
-  # (rating >= 1), as table/task.yaml and board_task.yaml count them (P03 review #8). One decimal,
+  # (rating >= 1), as table/task.yaml and work_card.yaml count them (P03 review #8). One decimal,
   # as the overview prints it ("4.5 / 5"); the mood (lib/rating.ts) reads the same number.
   - name: rating_avg
     type: float

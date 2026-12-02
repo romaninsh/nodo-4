@@ -252,13 +252,17 @@ export function filterWhere(f: SearchFilter): Record<string, unknown> {
   return {};
 }
 
-export const messageLink = (origin: string, todoId: string, messageId: string) => `${origin}${todoPath(todoId)}#message-${messageId}`;
+// A message's link: the record's own page (`path`, e.g. /todo/195 or /project/2/about) and the
+// message's anchor.
+export const messageLink = (origin: string, path: string, messageId: string) => `${origin}${path}#message-${messageId}`;
 
 // What the chatter offers, by who I am on the record (the server checks each again).
 // A to-do's assignee: everything. A to-do's follower (chunk 05, Q-S1 A): post, react, bookmark,
 // read marks, Unfollow. A project task's reader (chunk 09, Odoo's mail): also Follow, own
-// preferences, edit / delete own messages, pin; other followers only with write access (a
-// Project user); files and activities on tasks come with the Project area.
+// preferences, edit / delete own messages, pin and (P05) plan activities; other followers and
+// file removal only with write access (a Project user). A project (P05, Q-H5): its managers
+// everything; anyone else who reads it follows it, keeps their own preferences, pins and
+// reacts, and sees Send message, Log note and Activity greyed out with the reason.
 export type ChatterPerms = {
   follow: boolean; // Follow myself (Unfollow is always offered when I follow)
   ownPrefs: boolean; // my own notification preferences
@@ -267,18 +271,38 @@ export type ChatterPerms = {
   pin: boolean;
   files: boolean; // remove a file
   activities: boolean; // schedule and change activities
+  post: boolean; // Send message and Log note
+  // Why Send message, Log note and Activity are greyed out, when they are shown that way.
+  postReason?: string;
 };
-export type ChatterRole = "assignee" | "follower" | "task-writer" | "task-reader";
+export type ChatterRole = "assignee" | "follower" | "task-writer" | "task-reader" | "project-manager" | "project-reader";
+export const PROJECT_POST_REASON = "Only project managers can post on this project";
 export function chatterPerms(role: ChatterRole): ChatterPerms {
-  const all = role === "assignee";
+  const all = role === "assignee" || role === "project-manager";
   const task = role === "task-writer" || role === "task-reader";
+  const reader = task || role === "project-reader";
   return {
-    follow: all || task,
-    ownPrefs: all || task,
+    follow: all || reader,
+    ownPrefs: all || reader,
     manageFollowers: all || role === "task-writer",
-    editOwn: all || task,
-    pin: all || task,
-    files: all,
-    activities: all,
+    editOwn: all || reader,
+    pin: all || reader,
+    files: all || role === "task-writer",
+    activities: all || task,
+    post: role !== "project-reader",
+    ...(role === "project-reader" ? { postReason: PROJECT_POST_REASON } : {}),
   };
+}
+
+// The subtypes a follower of `model` may pick, in the preferences dialog's order (generic
+// ones first, then the model's own, by sequence): never hidden ones; on a project, Task Waiting
+// only when it uses task dependencies (Odoo's _mail_get_message_subtypes; P05).
+export type SubtypeRow = { id: string; label: string | null; res_model: string | null; hidden: boolean | null; sequence: number | null; xml_name?: string | null };
+export function offeredSubtypes(rows: readonly SubtypeRow[], model: string, dependencies = false): { id: number; label: string }[] {
+  return rows
+    .filter((s) => s.hidden !== true && (s.res_model == null || s.res_model === model))
+    .filter((s) => dependencies || s.xml_name !== "mt_project_task_waiting")
+    .map((s, i) => ({ id: Number(s.id), label: s.label ?? "", global: s.res_model == null, seq: s.sequence ?? 0, i }))
+    .sort((a, b) => Number(b.global) - Number(a.global) || a.seq - b.seq || a.i - b.i)
+    .map(({ id, label }) => ({ id, label }));
 }

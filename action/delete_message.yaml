@@ -1,30 +1,25 @@
 # yaml-language-server: $schema=./action-schema-1.json
-# Delete my own message or note, as Odoo does: the row stays with only the "edited" marker
-# as its body and no subject (Odoo: "This message has been removed"), its files are removed (their bytes stay on Odoo's
-# disk, Q-C7); recipients and notifications stay. Only the author, administrators included
-# (Q-C6). Spec: agents/chunks/03-chatter/notes/send-and-log.md, attachments.md.
+# Delete my own message or note on a record's chatter (`model` + `res_id`), as Odoo does: the
+# row stays with only the "edited" marker as its body and no subject (Odoo: "This message has
+# been removed"), its files are removed (their bytes stay on Odoo's disk, Q-C7); recipients and
+# notifications stay. Only the author, administrators included (Q-C6).
+# Spec: agents/chunks/03-chatter/notes/send-and-log.md, attachments.md; P05 notes/record-table.md.
 # atomic: the body and the file removals land together.
 kind: script
 label: Delete message
-# Chunk 09: on `todo_detail`, the record to-dos and project tasks share.
-table: todo_detail
 atomic: true
 params:
+  model: { type: string }
+  res_id: { type: int }
   message_id: { type: int }
 body: |
   import "odoo_mail" as m;
-  let me = session.uid;
-  if me == () { fail("Sign in first"); }
-  let tid = parse_int(`${row.id}`);
-  // A to-do: its assignees only (chunk 03). Chunk 09: a project task as Odoo's mail lets its
-  // readers (lib/task_access.rhai:chatter_may); the row rules are lifted, so asked here.
-  import "task_access" as acc;
-  let ctx = acc::chatter_context(table("todo_detail"), table("todo_user"), table("follower"), table("person"), "project.task", tid, me);
-  acc::require_chatter(ctx, "read");
-  let t = ctx.t;
+  import "mail/records" as rec;
+  // The row rules are lifted in this action: Odoo's rules for the record, checked here.
+  let ctx = rec::require(rec::chatter(rec::handles(table("todo_detail"), table("todo_user"), table("follower"), table("person"), table("project")), args.model, args.res_id, session.uid), "read");
   let author = ctx.person;
 
-  let msg = acc::message_on(table("message"), args.message_id, "project.task", tid);
+  let msg = rec::message_on(table("message"), ctx, args.message_id);
   if msg.message_type != "comment" { fail("Only messages and notes can be deleted"); }
   if msg.author_id == () || parse_int(`${msg.author_id}`) != author.partner_id { fail("You can only delete your own messages"); }
 
@@ -43,9 +38,9 @@ body: |
     if a != () {
       // A to-do's cover goes with its file (chunk 03). On a project task the database's own
       // ON DELETE SET NULL clears it, as when Odoo removes the file.
-      let cover = if t.project_id == () { table("todo").get(tid) } else { () };
+      let cover = if ctx.kind == "todo" { table("todo").get(ctx.res_id) } else { () };
       if cover != () && cover.displayed_image_id != () && parse_int(`${cover.displayed_image_id}`) == parse_int(`${aid}`) {
-        table("todo").patch(tid, #{ displayed_image_id: () });
+        table("todo").patch(ctx.res_id, #{ displayed_image_id: () });
       }
       table("attachment").delete(aid);
     }

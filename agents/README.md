@@ -383,6 +383,17 @@ Records added or changed in the Odoo demo while studying features (and by our pr
   archived 66's 232 kept); then Follow again on the project (786) and on tasks 62-65 (787-790),
   all {1} as before. Left in place: 263, 5442, 5443, 121. Screenshots in
   agents/chunks/P05-project-chatter/shots/
+- P05 implementer (2026-12-02 13:44-13:48), by nodo's web in its own isolated tab (closed after):
+  as Mitchell on R&D (project 2) note 5444 and message 5445 (rows as Odoo's 5442/5443: no
+  subject, parent the newest, company 1; no notification, he is the only follower); on
+  Renovations (project 3) my preferences Messages → + Task Created + Task Stage Changed (786
+  {1,40,41}, task followers 787-790 {1,29,30}; archived 66's 232 untouched) → back to Messages;
+  then Unfollow (asked "You'll also stop following its 4 tasks"): 786-790 removed, 232 and
+  Marc's/OdooBot's kept, no message; then Follow on the project (791 {1}) and on tasks 62-65
+  from their task pages (792-795 {1}) — the same state as before with new follower ids.
+  Task 256 "ImplP03: rating check" star Medium and back from Office Design's board (work_card
+  row action): tracking messages 5446, 5447, priority back to 0. As Marc: Renovations' page
+  (posting greyed out), R&D's page refused. Screenshots in shots/nodo-*.png (git-ignored)
 
 
 ## Decisions

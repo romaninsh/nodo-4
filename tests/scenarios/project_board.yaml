@@ -24,10 +24,10 @@ vars:
   t34: { record: task, id: 34 }
   office: { record: project, id: 1 }
   # the board's cards: the card actions run on them (P01 review #4)
-  c232: { record: board_task, id: 232 }
-  c30: { record: board_task, id: 30 }
-  c33: { record: board_task, id: 33 }
-  c34: { record: board_task, id: 34 }
+  c232: { record: work_card, id: 232 }
+  c30: { record: work_card, id: 30 }
+  c33: { record: work_card, id: 33 }
+  c34: { record: work_card, id: 34 }
 
 scenarios:
 

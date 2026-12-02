@@ -25,7 +25,8 @@ export type ActType = {
 
 export type Act = {
   id: string;
-  todoId: string;
+  todoId: string; // the record's id (a to-do's, a task's or, P05, a project's)
+  model?: string; // its Odoo model ("project.task" when absent; P05 "project.project")
   typeId: string | null;
   typeLabel: string;
   icon: string | null;

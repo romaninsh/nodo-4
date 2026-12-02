@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { ChatFile, ChatMessage, ChatterPerms, Person, Reaction, SearchFilter } from "@/lib/chatter";
 import type { EmailState, SendOutcome } from "@/lib/email";
 
@@ -7,7 +8,9 @@ export type Subtype = { id: number; label: string };
 // What the chatter shows (the connected Chatter reads it from the API; the gallery passes
 // sample data).
 export type ChatterData = {
-  todoId: string;
+  todoId: string; // the record's id (a to-do's, a task's or, P05, a project's)
+  // The record's own page, for message links (default: the to-do's, /todo/<id>).
+  recordPath?: string;
   me: { partner_id: string; name: string };
   messages: ChatMessage[]; // newest first, deleted ones included (hidden on screen)
   loading: boolean;
@@ -28,8 +31,11 @@ export type ChatterData = {
   follower?: boolean;
   // Chunk 09: what is offered (lib/chatter.ts chatterPerms); without it, from `follower`.
   perms?: ChatterPerms;
-  // "to-do" or "task", for the followers menu's words.
+  // "to-do", "task" or "project", for the followers menu's words.
   noun?: string;
+  // P05: a line under the preferences dialog's list (Q-H3: what a project's preferences also
+  // change; a task's: where to set them for new tasks). `mine`: my own preferences.
+  subtypeHint?: (f: Follower, mine: boolean) => ReactNode;
   // Chunk 09: the email envelope per message id (sent / sending / failed, with reasons).
   emails?: Record<string, EmailState>;
 };

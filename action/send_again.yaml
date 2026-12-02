@@ -3,31 +3,23 @@
 # (P01, the user's Q-B2: no email is sent inside an action): one `notify` event in nodo's
 # outbox for the recipients whose email failed, for the processor (P03) to deliver. Odoo's rows
 # stay as they are until the processor sends (it marks them sent or failed). Offered to the
-# message's author only, as Odoo offers its Retry, on a record they can open (assignee or
-# follower). Each run is in the audit log (application.yaml log_events).
+# message's author only, as Odoo offers its Retry, on a record they can open (`model` +
+# `res_id`). Each run is in the audit log (application.yaml log_events).
 # Returns #{ queued, partner_ids }.
-# Spec: agents/chunks/P01-boards/notes/events.md.
+# Spec: agents/chunks/P01-boards/notes/events.md; P05 notes/record-table.md.
 kind: script
 label: Send again
-# On `todo_detail`, the record assignees and followers both read (as post_message).
-table: todo_detail
 params:
+  model: { type: string }
+  res_id: { type: int }
   message_id: { type: int }
 body: |
-  import "task_access" as acc;
+  import "mail/records" as rec;
   import "outbox" as ob;
-  let me = session.uid;
-  if me == () { fail("Sign in first"); }
-  let tid = parse_int(`${row.id}`);
-  let mp = table("person").get(me);
-  if mp == () { fail("You are not on this to-do"); }
-  // Chunk 09: an assignee or follower of the to-do, or anyone Odoo's task rules let read the
-  // project task (lib/task_access.rhai).
-  let ctx = acc::chatter_context(table("todo_detail"), table("todo_user"), table("follower"), table("person"), "project.task", tid, me);
-  acc::require_chatter(ctx, "see");
-  let t = ctx.t;
+  let ctx = rec::require(rec::chatter(rec::handles(table("todo_detail"), table("todo_user"), table("follower"), table("person"), table("project")), args.model, args.res_id, session.uid), "see");
+  let mp = ctx.person;
   if args.message_id == () { fail("Which message?"); }
-  let msg = acc::message_on(table("message"), args.message_id, "project.task", tid);
+  let msg = rec::message_on(table("message"), ctx, args.message_id);
   if msg.author_id == () || parse_int(`${msg.author_id}`) != mp.partner_id { fail("Only its author can send this email again"); }
   let pids = [];
   let ch = #{};
@@ -39,6 +31,6 @@ body: |
   if pids.len() == 0 { fail("This message has no failed email"); }
   let at = now();
   // A retry is a new event each time (the dedupe key carries the moment).
-  ob::notify_event(table("outbox"), #{ id: parse_int(`${msg.id}`), model: "project.task", res_id: tid }, pids, ch, mp, t.name,
+  ob::notify_event(table("outbox"), #{ id: parse_int(`${msg.id}`), model: ctx.model, res_id: ctx.res_id }, pids, ch, mp, ctx.label,
     msg.record_company_id, #{ again: true, dedupe: `again@${at.format("%Y-%m-%dT%H:%M:%S%.3f")}` }, "send_again", at);
   #{ queued: pids.len(), partner_ids: pids }

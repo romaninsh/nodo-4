@@ -1,54 +1,48 @@
 # yaml-language-server: $schema=./action-schema-1.json
-# "Edit Notification Preferences" for a follower of this to-do: its subtypes become exactly
-# `subtype_ids` (offered ones only) and the follower row is written; an empty list removes
-# the follower, as Odoo's dialog does. Spec: agents/chunks/03-chatter/notes/followers.md.
-# atomic: the subtype rows and the follower change together.
+# "Edit Notification Preferences" for a follower of a record (`model` + `res_id`): its
+# subtypes become exactly `subtype_ids` (offered ones only) and the follower row is written; an
+# empty list removes the follower, as Odoo's dialog does (on a project, with its task follows,
+# as unfollow). On a project (Odoo's project.message_subscribe with subtypes), every ACTIVE task
+# of the project this person already follows gets the matching task subtypes, REPLACING its
+# own (done and cancelled tasks too, archived ones not); the web says so (P05 Q-H3). No message.
+# Who may: my own, anyone who reads the record; someone else's, write on the record.
+# Spec: agents/chunks/03-chatter/notes/followers.md; P05 notes/follow-a-project.md rule 3.
+# atomic: the subtype rows and the follower rows change together.
 kind: script
 label: Edit Notification Preferences
-# Chunk 09: on `todo_detail`, the record to-dos and project tasks share.
-table: todo_detail
 atomic: true
 params:
+  model: { type: string }
+  res_id: { type: int }
   follower_id: { type: int }
   subtype_ids: { type: array, required: false }
 body: |
-  import "odoo_mail" as m;
+  import "mail/followers" as fl;
+  import "mail/records" as rec;
   let me = session.uid;
-  if me == () { fail("Sign in first"); }
-  let tid = parse_int(`${row.id}`);
-  // A to-do: its assignees only (chunk 03). Chunk 09: a project task as Odoo's mail lets its
-  // readers (lib/task_access.rhai:chatter_may); the row rules are lifted, so asked here.
-  import "task_access" as acc;
-  let ctx = acc::chatter_context(table("todo_detail"), table("todo_user"), table("follower"), table("person"), "project.task", tid, me);
-  acc::require_chatter(ctx, "read");
-  let me_p = ctx.person;
-  let f = acc::follower_on(table("follower"), args.follower_id, "project.task", tid);
+  let ctx = rec::require(rec::chatter(rec::handles(table("todo_detail"), table("todo_user"), table("follower"), table("person"), table("project")), args.model, args.res_id, me), "read");
+  let f = rec::follower_on(table("follower"), ctx, args.follower_id);
   // Someone else's preferences: Odoo's message_subscribe for others needs write access.
-  if parse_int(`${f.partner_id}`) != me_p.partner_id { acc::require_chatter(ctx, "write"); }
+  if parse_int(`${f.partner_id}`) != ctx.person.partner_id { rec::require(ctx, "write"); }
+  let pid = parse_int(`${f.partner_id}`);
 
+  let subtypes = table("subtype").list();
   let wanted = [];
   if args.subtype_ids != () {
     for raw in args.subtype_ids {
       let sid = parse_int(`${raw}`);
       if wanted.contains(sid) { continue; }
-      if !m::offered_subtype(table("subtype").get(sid)) { fail("That notification type isn't available"); }
+      if !fl::offered(table("subtype").get(sid), ctx.model, ctx.t) { fail("That notification type isn't available"); }
       wanted.push(sid);
     }
   }
-  let current = table("follower_subtype").where("mail_followers_id", f.id).list();
+  let followed = if ctx.kind == "project" { fl::project_tasks_followed(table("follower"), table("task"), ctx.res_id, pid) } else { [] };
   if wanted.len() == 0 {
-    for s in current { table("follower_subtype").delete(s.id); }
-    table("follower").delete(f.id);
-    return #{ removed: f.id };
+    fl::remove_follower(table("follower"), table("follower_subtype"), f.id);
+    for tf in followed { fl::remove_follower(table("follower"), table("follower_subtype"), tf.id); }
+    return #{ removed: f.id, tasks: followed.len() };
   }
-  let have = [];
-  for s in current {
-    let sid = parse_int(`${s.mail_message_subtype_id}`);
-    if wanted.contains(sid) { have.push(sid); } else { table("follower_subtype").delete(s.id); }
-  }
-  for sid in wanted {
-    if !have.contains(sid) { table("follower_subtype").insert(#{ mail_followers_id: f.id, mail_message_subtype_id: sid }); }
-  }
-  // Odoo writes the follower row (write_uid, write_date: the normalise hook).
-  table("follower").patch(f.id, #{ write_uid: me });
-  #{ id: f.id, subtype_ids: wanted }
+  fl::replace_subtypes(table("follower"), table("follower_subtype"), f.id, wanted, me);
+  let task_ids = fl::task_subtypes(subtypes, wanted);
+  for tf in followed { fl::replace_subtypes(table("follower"), table("follower_subtype"), tf.id, task_ids, me); }
+  #{ id: f.id, subtype_ids: wanted, tasks: followed.len() }

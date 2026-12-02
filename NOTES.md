@@ -215,4 +215,20 @@ Measured on 2026-12-02 signed in as Mitchell in an isolated tab, query log on, o
 | All Tasks list (`/project/tasks`) | one `work_card` window of 80 (Load more grows the same window by 80), the same lookups | under 30 ms | the board view reads the same single window (up to 500 cards, Odoo's order): never two collections at once |
 | `move_my_card`, project task (drag 261 Today → This Week) | my assignee row by (task, user), the task-rule check (task, follower, assignee reads), ONE patch of my row, ONE patch of the task's stamps | well under a second; the card moves through NOTIFY | no message, no event, no sequence written (Q-M1) |
 | `move_my_card`, to-do (drag 260 Today → This Week, below 139) | my row, the column's to-dos in one `in` read, my row patch, the stamps, the to-dos renumbered from the drop down (2 UPDATEs here) | well under a second | project tasks in the column untouched (53, 103, 259 kept their numbers) |
-| card clicks on My Tasks / All Tasks (stars, state, done, colour) | one `get` of the kind's own row (todos / board_tasks) at a card's first click, then the action | | the record stays in the client afterwards; FEEDBACK.md "A row action can only run on its action's own table" |
+| card clicks on My Tasks / All Tasks (stars, state, done, colour) | one `get` of the kind's own row (todos / board_tasks) at a card's first click, then the action | | the record stays in the client afterwards; FEEDBACK.md "A row action can only run on its action's own table". Since P05 a project task card's clicks are `work_cards` row actions (no extra get); a to-do card's still get `todos` once |
+
+### Project chatter and the project page (P05)
+
+Measured on 2026-12-02 (psql `EXPLAIN ANALYZE` on odoo3-db; the page in an isolated tab as
+Mitchell and Marc, not profiled further).
+
+| screen / action | queries | slowest | notes |
+|---|---|---|---|
+| chatter window on a project (Marc, Renovations), with the new "task OR project" rule | one `chatter` window of 30 | 0.10 ms | the rule is one raw-SQL condition (lib/access/chatter_rule.rhai; `message`'s copy); `chatter_message` reaches it through its `row` relation |
+| project page `/project/:id/about` | one `project_records` get, the chatter's collections (chatter, pinned, files, followers, follower subtypes, reactions, bookmarks, notices, activities), people, tags | under the 1 s budget by eye (first draw well under a second) | the same collections as a task's chatter, now each filtered on (model, res_id) |
+| the project board after the work_card merge | one `work_cards` window per board (was `board_tasks`) | as before | work_card's rule (todo_detail through `detail`, P04) narrows the same task ids for a project board |
+| `set_follower_subtypes` / `unfollow` on a project | the person's task followers read once, filtered by the project's active task ids (no per-task read) | well under a second | Renovations: 4 task followers rewritten in one action |
+
+Groundwork #2 (P04 review #9, `task`'s rule through `todo_detail`): not done in P05. The Step C
+spike already showed relation rules refusing task inserts and untyped write-check parameters
+(FEEDBACK.md); `task` keeps its own raw-SQL copy until Vantage can do that.

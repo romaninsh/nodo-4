@@ -103,7 +103,7 @@ scenarios:
     clock: 2026-11-29T05:00:00Z
     steps:
       - step: Mitchell presses Send again on his message whose email to Marc failed
-        do: { record: $todo195, action: send_again, args: { message_id: 5203 } }
+        do: { action: send_again, args: { model: "project.task", res_id: 195, message_id: 5203 } }
         assert:
           - result.queued == 1
           - result.partner_ids == [6]
@@ -119,7 +119,7 @@ scenarios:
           - 'table("mail_mail").count() == 1'
       - step: Pressing it again queues another event
         clock: +1m
-        do: { record: $todo195, action: send_again, args: { message_id: 5203 } }
+        do: { action: send_again, args: { model: "project.task", res_id: 195, message_id: 5203 } }
         assert:
           - 'table("outbox").count() == 2'
         what_if: [send-again-not-mine, send-again-nothing-failed, send-again-other-todo]
@@ -127,20 +127,36 @@ scenarios:
   send-again-not-mine:
     steps:
       - step: Mitchell tries Send again on Marc's failed message
-        do: { record: $todo195, action: send_again, args: { message_id: 5200 } }
+        do: { action: send_again, args: { model: "project.task", res_id: 195, message_id: 5200 } }
         fails: "Only its author can send this email again"
 
   send-again-nothing-failed:
     steps:
       - step: Mitchell tries Send again on a message whose email went
-        do: { record: $todo195, action: send_again, args: { message_id: 5199 } }
+        do: { action: send_again, args: { model: "project.task", res_id: 195, message_id: 5199 } }
         fails: "This message has no failed email"
 
   send-again-other-todo:
     steps:
       - step: Mitchell names a message of another to-do
-        do: { record: $todo195, action: send_again, args: { message_id: 5300 } }
+        do: { action: send_again, args: { model: "project.task", res_id: 195, message_id: 5300 } }
         fails: "That message isn't on this to-do"
+
+  # P05 review #5 (was an access case before the chatter actions became top-level): Marc only
+  # follows to-do 195 (follower 651); he may retry his own failed email there, not Mitchell's.
+  send-again-follower-only:
+    session: { app: nodo, uid: 5, name: "Marc Demo" }
+    clock: 2026-11-29T05:00:00Z
+    steps:
+      - step: Marc presses Send again on his own message whose email to Joel failed
+        do: { action: send_again, args: { model: "project.task", res_id: 195, message_id: 5200 } }
+        assert:
+          - result.queued == 1
+          - result.partner_ids == [8]
+          - 'table("outbox").first().message_id == 5200'
+      - step: Marc tries Send again on Mitchell's message
+        do: { action: send_again, args: { model: "project.task", res_id: 195, message_id: 5203 } }
+        fails: "Only its author can send this email again"
 
   # Without a stub deliver_email runs for real and writes the in-memory email_out row: what
   # nodo-4 hands the provider.
