@@ -34,12 +34,14 @@ const refused = (label, reply) => check(label, ["rejected", "error"].includes(re
 
 // One socket. `send` resolves with the reply to its id; `invoke` resolves with the run's last
 // frame (finished or failed). A hello the server refuses resolves `hello` with that frame.
-function connect(token) {
+// `mayRefuse`: the server may refuse a spent token at the handshake; that resolves as a
+// "rejected" hello instead of aborting.
+function connect(token, { mayRefuse = false } = {}) {
   const url = api.replace(/^http/, "ws") + "/v1/ws";
   return new Promise((resolve) => {
     const ws = new WebSocket(url);
     const pending = new Map(), runs = new Map();
-    let id = 0, closing = false;
+    let id = 0, closing = false, endsSession = false;
     const wait = (map, key, what) => new Promise((res) => {
       const timer = setTimeout(() => abort(`no reply to ${what} in ${REPLY_WAIT_MS / 1000} s`), REPLY_WAIT_MS);
       map.set(key, (f) => { clearTimeout(timer); map.delete(key); res(f); });
@@ -62,11 +64,28 @@ function connect(token) {
       if (f.t === "run" && runs.has(f.run) && (f.status === "finished" || f.status === "failed" || f.error || f.result !== undefined)) runs.get(f.run)(f);
       else if (f.id && pending.has(f.id)) pending.get(f.id)(f);
     };
-    ws.onerror = () => abort(`can't reach ${url}`);
-    ws.onclose = () => { if (!closing && (pending.size || runs.size)) abort(`${url} closed the connection`); };
+    let opened = false;
+    ws.onerror = () => {
+      if (mayRefuse && !opened) return resolve({ hello: { t: "rejected", message: "handshake refused" }, close: () => {} });
+      if (endsSession && opened) return; // the server closing on sign-out; onclose resolves the run
+      abort(`can't reach ${url}`);
+    };
+    // Signing out ends the session, and the server may close the socket before the run's reply
+    // arrives: `endsSession` lets that run resolve as "closed" (the next check, that the token is
+    // spent, proves the sign-out). Any other close while waiting is a failure.
+    ws.onclose = () => {
+      if (closing) return;
+      if (endsSession && !pending.size) { for (const done of [...runs.values()]) done({ t: "closed" }); return; }
+      if (pending.size || runs.size) abort(`${url} closed the connection`);
+    };
     ws.onopen = async () => {
+      opened = true;
       const hello = await send({ t: "hello", protocol: 1, ...(token ? { token } : {}) });
-      resolve({ hello, send, invoke, close: () => { closing = true; ws.close(); } });
+      resolve({
+        hello, send, invoke,
+        signOut: () => { endsSession = true; return invoke("sign_out"); },
+        close: () => { closing = true; ws.close(); },
+      });
     };
   });
 }
@@ -90,13 +109,13 @@ for (const table of ["stages", "todos", "tags"]) {
   const reply = await me.send({ t: "open_table", table, limit: 5 });
   ok(`${LOGIN} opens ${table}`, reply);
 }
-const out = await me.invoke("sign_out");
-check(`${LOGIN} signs out`, out.status !== "failed" && out.t !== "error", out.error?.message ?? outcome(out));
+const out = await me.signOut();
+check(`${LOGIN} signs out`, out.t === "closed" || (out.status !== "failed" && out.t !== "error"), out.error?.message ?? outcome(out));
 me.close();
 
 // The token is spent.
 // The token is spent: the hello is refused, or the socket is signed out and refused the board.
-const again = await connect(token);
+const again = await connect(token, { mayRefuse: true });
 const board = again.hello.t === "welcome" ? await again.send({ t: "open_table", table: "todos", limit: 1 }) : again.hello;
 refused("the signed-out token no longer opens the board (must be refused)", board);
 again.close();
