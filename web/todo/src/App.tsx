@@ -1,9 +1,10 @@
 import { Suspense, lazy, useState } from "react";
-import { Route, Routes, useLocation } from "react-router";
+import { Navigate, Route, Routes, useLocation, useParams } from "react-router";
 import { observer, useConnection } from "@vantage-ui/client/react";
 import { auth } from "./auth";
 import { SignIn } from "./pages/SignIn";
 import { Shell } from "./pages/Shell";
+import { TODO_HOME, taskPath, viewPath } from "./lib/routes";
 const TaskPage = lazy(() => import("./pages/TaskPage").then((m) => ({ default: m.TaskPage })));
 const Gallery = lazy(() => import("./pages/Gallery").then((m) => ({ default: m.Gallery })));
 
@@ -36,20 +37,35 @@ export const App = observer(() => {
   }
   return (
     <Routes>
-      <Route path="/list" element={<Shell uid={uid} view="list" onSignedOut={refresh} />} />
-      <Route path="/calendar" element={<Shell uid={uid} view="calendar" onSignedOut={refresh} />} />
-      <Route path="/activity" element={<Shell uid={uid} view="activity" onSignedOut={refresh} />} />
-      {/* Chunk 09: the first task screen, where a conversion lands. */}
+      <Route path={TODO_HOME} element={<Shell uid={uid} view="board" onSignedOut={refresh} />} />
+      <Route path={viewPath("list")} element={<Shell uid={uid} view="list" onSignedOut={refresh} />} />
+      <Route path={viewPath("calendar")} element={<Shell uid={uid} view="calendar" onSignedOut={refresh} />} />
+      <Route path={viewPath("activity")} element={<Shell uid={uid} view="activity" onSignedOut={refresh} />} />
+      <Route path={`${TODO_HOME}/:id`} element={<Shell uid={uid} view={behind} onSignedOut={refresh} panel />} />
+      {/* Chunk 09: the first task screen, where a conversion lands; Project's area. */}
       <Route
-        path="/task/:id"
+        path={taskPath(":id")}
         element={
           <Suspense fallback={<p className="p-6">Loading…</p>}>
             <TaskPage uid={uid} />
           </Suspense>
         }
       />
-      <Route path="/todo/:id" element={<Shell uid={uid} view={behind} onSignedOut={refresh} panel />} />
-      <Route path="*" element={<Shell uid={uid} view="board" onSignedOut={refresh} />} />
+      {/* The old addresses (before the areas), kept for links and bookmarks. */}
+      <Route path="/list" element={<Moved to={viewPath("list")} />} />
+      <Route path="/calendar" element={<Moved to={viewPath("calendar")} />} />
+      <Route path="/activity" element={<Moved to={viewPath("activity")} />} />
+      <Route path="/task/:id" element={<MovedTask />} />
+      {/* `/` and anything unknown: the To-do area, the only one so far. */}
+      <Route path="*" element={<Moved to={TODO_HOME} />} />
     </Routes>
   );
 });
+
+// A redirect that keeps the query, the hash and the history state (filters, PanelFrom).
+const Moved = ({ to }: { to: string }) => {
+  const { search, hash, state } = useLocation();
+  return <Navigate to={`${to}${search}${hash}`} state={state} replace />;
+};
+
+const MovedTask = () => <Moved to={taskPath(useParams().id ?? "")} />;

@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Admin (chunk 09): sales order items, read only; "Convert to Task" picks one for a billable
+# project's task by Odoo's rule.
+title: Sales order items
+body:
+  - kind: binder
+    name: sale_lines
+    observe: sale_line
+    params:
+      columns:
+        order_name: { label: Order }
+        name: { label: Description }
+        product_label: { label: Product }
+        customer_name: { label: Customer }
+        order_date: { label: Order date, date_precision: day }
+        state: { label: Status }
+        is_service: { label: Service }
+        remaining_hours: { label: Hours left }
+      default_sort: { column: order_date, direction: desc }

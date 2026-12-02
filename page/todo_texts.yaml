@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Admin (chunk 02): each to-do's description and its version history as stored, read only;
+# written by "Save to-do", "Description version", "Duplicate" and the create actions.
+title: To-do texts
+body:
+  - kind: binder
+    name: todo_texts
+    observe: todo_text
+    params:
+      allow_add: false
+      allow_edit: false
+      allow_delete: false
+      columns:
+        description: { label: Description }
+        write_date: { label: Last changed, render: relative }
+        create_date: { label: Created, date_precision: day }
+      default_sort: { column: write_date, direction: desc }

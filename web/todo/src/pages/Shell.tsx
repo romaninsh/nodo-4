@@ -27,13 +27,14 @@ import { auth } from "../auth";
 import { Board } from "./Board";
 import { TagsProvider } from "@/components/tags/TagsProvider";
 import { TodoList } from "./TodoList";
+import { todoPath, viewPath } from "@/lib/routes";
 
 // The view switcher: Kanban, List, Calendar (chunk 08), Activity, in Odoo's order.
 const VIEWS: { view: View; path: string; title: string; icon: typeof Kanban }[] = [
-  { view: "board", path: "/", title: "Kanban", icon: Kanban },
-  { view: "list", path: "/list", title: "List", icon: List },
-  { view: "calendar", path: "/calendar", title: "Calendar", icon: CalendarDays },
-  { view: "activity", path: "/activity", title: "Activity", icon: Clock },
+  { view: "board", path: viewPath("board"), title: "Kanban", icon: Kanban },
+  { view: "list", path: viewPath("list"), title: "List", icon: List },
+  { view: "calendar", path: viewPath("calendar"), title: "Calendar", icon: CalendarDays },
+  { view: "activity", path: viewPath("activity"), title: "Activity", icon: Clock },
 ];
 
 export type PageProps = {
@@ -66,7 +67,7 @@ const ShellCore = observer(({ uid, view, onSignedOut, panel }: { uid: number; vi
   const search = q.toString() ? `?${q.toString()}` : "";
   const location = useLocation();
   const onOpen = useCallback(
-    (id: string, opts?: { focus?: boolean }) => navigate(`/todo/${id}${search}`, { state: { view, focus: opts?.focus } satisfies PanelFrom & { focus?: boolean } }),
+    (id: string, opts?: { focus?: boolean }) => navigate(`${todoPath(id)}${search}`, { state: { view, focus: opts?.focus } satisfies PanelFrom & { focus?: boolean } }),
     [navigate, search, view],
   );
   // Copies made by Duplicate (card ⋮, list Actions, panel ⋮): the first opens in the panel with
@@ -79,13 +80,13 @@ const ShellCore = observer(({ uid, view, onSignedOut, panel }: { uid: number; vi
       if (!ids.length) return;
       for (const id of ids) copies.current.add(id);
       if (ids.length > 1) toast(`${ids.length} copies made`);
-      navigate(`/todo/${ids[0]}${search}`, { state: { view, focus: true, select: true } satisfies PanelFrom & { focus?: boolean; select?: boolean } });
+      navigate(`${todoPath(ids[0]!)}${search}`, { state: { view, focus: true, select: true } satisfies PanelFrom & { focus?: boolean; select?: boolean } });
     },
     [navigate, search, view, toast],
   );
   const closePanel = useCallback(() => {
     if (panelId && copies.current.has(panelId)) setFlash(panelId);
-    navigate(view === "list" ? `/list${search}` : view === "activity" ? `/activity${search}` : view === "calendar" ? `/calendar${search}` : `/${search}`);
+    navigate(`${viewPath(view)}${search}`);
   }, [navigate, search, view, panelId]);
   useEffect(() => {
     if (!flash) return;
@@ -200,7 +201,7 @@ const ShellCore = observer(({ uid, view, onSignedOut, panel }: { uid: number; vi
             id={panelId}
             uid={uid}
             order={order}
-            onOpenId={(id) => navigate(`/todo/${id}${search}`, { state: { view } satisfies PanelFrom, replace: true })}
+            onOpenId={(id) => navigate(`${todoPath(id)}${search}`, { state: { view } satisfies PanelFrom, replace: true })}
             onClose={closePanel}
             focus={!!(location.state as { focus?: boolean } | null)?.focus}
             select={!!(location.state as { select?: boolean } | null)?.select}

@@ -1,6 +1,7 @@
 # yaml-language-server: $schema=./page-schema-1.json
 # Admin: each to-do's description and its description versions (read only; saved through
-# the To-dos page's "Save to-do" row action).
+# the To-dos page's "Save to-do" row action), and the chatter's actions on a to-do (chunks 03,
+# 05, 09): the web form's chatter runs these on the same record.
 title: To-do descriptions
 body:
   - kind: binder
@@ -8,3 +9,5 @@ body:
     observe: todo_detail
     params:
       columns: [name, description, revisions, project_id]
+      row_actions: [post_message, edit_message, delete_message, pin_message, unpin_message, react, toggle_bookmark,
+        mark_read, mark_unread, send_again, follow, unfollow, add_followers, remove_follower, set_follower_subtypes]

@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Admin: the two query tables behind dates, each shown for one sample input. Deadline label is
+# how Odoo words a deadline in a tracking note ("Deadline" changes), in a time zone; Local today
+# is today's date in a time zone (activity due dates). Both take args, so the grids pass them.
+title: Date helpers
+body:
+  - kind: row
+    children:
+      - kind: grid
+        name: deadline_labels
+        observe:
+          script: 'scenery("deadline_label").args(#{ ts: "2026-12-05 09:00:00", tz: "Europe/Brussels" })'
+        params:
+          columns:
+            label: { label: "Deadline 2026-12-05 09:00 UTC, in Europe/Brussels" }
+      - kind: grid
+        name: local_today
+        observe:
+          script: 'scenery("local_today").args(#{ tz: "Europe/Brussels" })'
+        params:
+          columns:
+            day: { label: "Today in Europe/Brussels" }

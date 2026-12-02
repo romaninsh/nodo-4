@@ -1,30 +1,59 @@
 # yaml-language-server: $schema=./menu-schema-1.json
+# The admin desktop, one section per area of the staff app (To-do, Project; CRM comes later)
+# and the shared plumbing below them: chatter and mail, people and settings.
 title: Nodo admin
 items:
-  - { page: todos, label: To-dos, icon: ListChecks }
-  - { page: todo_details, label: To-do descriptions, icon: FileText }
-  - { page: assignees, label: Assignees, icon: Users }
-  - { page: personal_stages, label: Personal stages, icon: Kanban }
-  - { page: tags, label: Tags, icon: Tag }
-  - { page: tag_links, label: Tag links, icon: Link }
-  - { page: todo_activities, label: To-do activities, icon: AlarmClock }
-  - { page: activities, label: Activities, icon: CalendarCheck }
-  - { page: activity_types, label: Activity types, icon: ClipboardList }
-  - { page: activity_cells, label: Activity view cells, icon: LayoutGrid }
-  - { page: my_todo_activities, label: My to-do activities, icon: Clock }
-  - { page: unusual_days, label: Public holidays, icon: CalendarDays }
-  - { page: followers, label: Followers, icon: Eye }
-  - { page: follower_subtypes, label: Follower subtypes, icon: Layers }
-  - { page: messages, label: Messages, icon: MessageSquare }
-  - { page: message_partners, label: Message recipients, icon: Send }
-  - { page: notifications, label: Notifications, icon: Bell }
-  - { page: shared_notices, label: Shared with me, icon: Share2 }
-  - { page: subtypes, label: Message subtypes, icon: Tags }
-  - { page: reactions, label: Reactions, icon: ThumbsUp }
-  - { page: bookmarks, label: Bookmarks, icon: Bookmark }
-  - { page: attachments, label: Files, icon: Paperclip }
-  - { page: message_files, label: Message files, icon: FileText }
-  - { page: people, label: People, icon: User }
-  - { page: partners, label: Partners, icon: CircleUser }
-  - { page: odoo_users, label: Sign-in users, icon: Key }
-  - { page: sessions, label: Web sessions, icon: Clock }
+  - section: To-do
+    icon: ListChecks
+    children:
+      - { page: todos, label: To-dos, icon: ListChecks }
+      - { page: todo_details, label: To-do descriptions, icon: FileText }
+      - { page: todo_texts, label: To-do texts, icon: FileText }
+      - { page: assignees, label: Assignees, icon: Users }
+      - { page: personal_stages, label: Personal stages, icon: Kanban }
+      - { page: tags, label: Tags, icon: Tag }
+      - { page: tag_links, label: Tag links, icon: Link }
+      - { page: todo_activities, label: To-do activities, icon: AlarmClock }
+      - { page: my_todo_activities, label: My to-do activities, icon: Clock }
+  - section: Project
+    icon: Briefcase
+    children:
+      - { page: tasks, label: Tasks, icon: ClipboardCheck }
+      - { page: projects, label: Projects, icon: FolderOpen }
+      - { page: task_assignees, label: Task assignees, icon: Users }
+      - { page: task_tags, label: Task tags, icon: Tag }
+      - { page: sale_lines, label: Sales order items, icon: Receipt }
+  - section: Chatter & mail
+    icon: MessageSquare
+    children:
+      - { page: messages, label: Messages, icon: MessageSquare }
+      - { page: chatter_messages, label: Chatter messages, icon: MessageCircle }
+      - { page: message_partners, label: Message recipients, icon: Send }
+      - { page: notifications, label: Notifications, icon: Bell }
+      - { page: shared_notices, label: Shared with me, icon: Share2 }
+      - { page: followers, label: Followers, icon: Eye }
+      - { page: follower_subtypes, label: Follower subtypes, icon: Layers }
+      - { page: subtypes, label: Message subtypes, icon: Tags }
+      - { page: reactions, label: Reactions, icon: ThumbsUp }
+      - { page: bookmarks, label: Bookmarks, icon: Bookmark }
+      - { page: attachments, label: Files, icon: Paperclip }
+      - { page: message_files, label: Message files, icon: FileText }
+      - { page: queued_emails, label: Queued emails, icon: Mail }
+      - { page: mail_templates, label: Email templates, icon: Inbox }
+  - section: Activities
+    icon: CalendarCheck
+    children:
+      - { page: activities, label: Activities, icon: CalendarCheck }
+      - { page: activity_types, label: Activity types, icon: ClipboardList }
+      - { page: activity_cells, label: Activity view cells, icon: LayoutGrid }
+      - { page: unusual_days, label: Public holidays, icon: CalendarDays }
+      - { page: date_helpers, label: Date helpers, icon: Calendar }
+  - section: People & settings
+    icon: Settings
+    children:
+      - { page: people, label: People, icon: User }
+      - { page: partners, label: Partners, icon: CircleUser }
+      - { page: companies, label: Companies, icon: Building2 }
+      - { page: odoo_users, label: Sign-in users, icon: Key }
+      - { page: sessions, label: Web sessions, icon: Clock }
+      - { page: action_log, label: Action log, icon: Activity }

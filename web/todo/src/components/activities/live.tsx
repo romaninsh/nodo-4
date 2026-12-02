@@ -6,6 +6,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Sheet } from "@/components/chatter/bits";
 import { cn } from "@/lib/utils";
 import { useMedia } from "@/lib/useMedia";
+import { viewPath } from "@/lib/routes";
 import { menuCounts, todayYmd, type ActFilter } from "@/lib/activities";
 import { useDb } from "../../db";
 import { useActivityHub } from "./ActivityHub";
@@ -92,7 +93,7 @@ export const LiveActivitiesMenu = observer(({ phone }: { phone?: boolean }) => {
       loading={mine.loadState === "idle" || mine.loadState === "loading"}
       error={mine.error ?? undefined}
       onRetry={() => setAttempt((a) => a + 1)}
-      onOpenList={(f: ActFilter) => navigate(`/list?open=1&act=${f}`)}
+      onOpenList={(f: ActFilter) => navigate(`${viewPath("list")}?open=1&act=${f}`)}
       onAdd={() => hub?.addTodo()}
       phone={phone}
     />

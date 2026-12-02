@@ -377,7 +377,7 @@ API=todo`, `.github/workflows/checks.yaml:69,78`, `deploy-nodo.yaml:1,18`.
 | B | `arch-02-guards` | `lib/task_access.rhai`: `require_on_todo`, `chatter_context`, `require_chatter`, `message_on` in 35 actions (#3); colour range in todo/task hooks, set_color and set_tag_color checks removed (#5 server) | ~38 | low: refusal texts unchanged; all scenarios and access tests green |
 | C | `arch-03-writers` | `lib/mail/followers.rhai`, `lib/mail/notify.rhai`, `lib/task/assignees.rhai` (#4); random tag colour in `tags::create` (#5); fold convert.yaml into project_tasks.yaml (#12) | ~20 | medium: rows must match Odoo exactly; scenarios assert them; check one quick add in Odoo |
 | D | `arch-04-rules` | Spike first on `message`. Then chatter rules through `record`/`message` (#1); session fields `partner_id`, `company_ids`, `is_project_manager`, `is_project_user` set at sign-in; `is_tag_manager` renamed (#9); FEEDBACK.md updated; the #2 step-2 spike result written in this file | ~25 | medium: access tests and perf budget for the chatter; ask the user the group-change question first |
-| E | `arch-05-structure` | Admin pages for 12 tables and row actions on `task` (#7); menu sections; `/todo/...` routes with redirects from the old paths | ~22 | low |
+| E | `arch-05-structure` | Admin pages for 12 tables and row actions on `task` (#7); menu sections; `/todo/...` routes with redirects from the old paths | ~22 | low: **done**, see PR E below |
 
 ### PR A: done (2026-12-02, branch `arch-01-shared`)
 
@@ -549,6 +549,45 @@ and a has_many with `narrow_via: res_id` isn't found by `t.ref`; `keys:` works.
 - Left: #2 step 2 (the relation-based to-do rule, set_color spike) not attempted here; no access
   case tells a manager from a non-manager on a task (the demo data has no task Mitchell reaches
   only as a manager); upgrading `@vantage-ui/client` to 0.7.x to drop the cast.
+
+### PR E: done (2026-12-02, branch `arch-05-structure`)
+
+25 files. The folder rename (api/todo → api/nodo, web/todo → web/nodo; agents/README.md
+Decisions, 2026-12-02: one staff app "nodo") is the next, rename-only PR.
+- **Admin pages (#7)**, 12 new: `tasks` (row action Save task; adds, edits and deletes off, as
+  every task write goes through save_task / convert_to_task; a funnel on project, state, title,
+  because the desktop's lifted rule shows to-dos too), `projects`, `task_assignees`,
+  `task_tags`, `sale_lines`, `mail_templates`, `queued_emails` (mail_mail; toolbar Send email),
+  `action_log`, `companies`, `chatter_messages`, `todo_texts`, and `date_helpers` (both query
+  tables, `deadline_label` and `local_today`, through `scenery(...).args(...)` with a sample
+  input). Labels, `link:` cells that show the target's title, state and priority labels and
+  colours, no id columns. `table/task.yaml` gains the `assignees` relation (task_user tab).
+  **email_out has no page**: it is write-only (`api: read: false`, the provider's send
+  endpoint), so a grid has nothing to read and an Add would send a real email; its attempts
+  are on Action log.
+- **Every action reachable on the desktop**: To-dos page gains rename, toggle_done,
+  set_priority, set_deadline, set_color, move_card, duplicate, archive, unarchive, delete_todo,
+  delete_attachment, convert_to_task as row actions and quick_add, multi_edit,
+  ensure_my_columns, backfill_created on the toolbar (ambiguous labels renamed: "Done / not
+  done", "Mark activity done", "Delete to-do", "Remove a file"); To-do descriptions gains the 15
+  chatter actions (post_message … set_follower_subtypes, send_again). Not on a page:
+  deliver_email (send_email's provider call only), sign_in / sign_out (session actions).
+- **Menu**: sections To-do, Project, Chatter & mail, Activities, People & settings (39 links).
+  No icon rail yet: the review's rail threshold (more than ~4 sections) is reached, but the
+  desktop is an admin tool; revisit when CRM adds its section.
+- **Web routes**: `/todo` (board), `/todo/list`, `/todo/calendar`, `/todo/activity`,
+  `/todo/:id` (the panel, unchanged), `/project/task/:id` (Project's area). `web/todo/src/lib/
+  routes.ts` (`viewPath`, `todoPath`, `taskPath`, `TODO_HOME`) replaces every hard-coded path
+  (Shell, TodoPanel, TaskPage, ActivityHub, activities/live, chatter's message link). Old
+  addresses redirect, keeping query, hash and state: `/` and anything unknown → `/todo`,
+  `/list` `/calendar` `/activity` → `/todo/...`, `/task/:id` → `/project/task/:id`. No email or
+  lib link pointed at a web route (`lib/email.rhai` `record_link` is `()`). Checked in a
+  browser: each old address lands on its new one, `/task/224` opens the task, the list's
+  View → `/todo/140` → Close returns to `/todo/list`.
+- Left: "`/` redirects to the last area" and the Shell's area switcher wait for the Project
+  area (only one area exists, so `/` → `/todo`).
+- Tests: scenarios 207 green; access 187 green; `vantage-server test --strict` exit 0; web
+  tsc clean, vitest 141, build ok; every new page opened with no log errors.
 
 A and D are independent of the others. B comes before C, because C edits some of the same
 actions. E can go last. The API rename (#13) is a decision for the user, not a batch.

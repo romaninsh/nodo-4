@@ -1,6 +1,7 @@
 // The chatter's view rules, pure: which bubble a message gets, the day separators, hidden
 // (deleted) messages, mentions in the composer, bodies made safe to show.
 // Spec: agents/chunks/03-chatter/notes/message-list.md, send-and-log.md.
+import { todoPath } from "./routes";
 
 export type ChatMessage = {
   id: string;
@@ -222,7 +223,7 @@ export function filterWhere(f: SearchFilter): Record<string, unknown> {
   return {};
 }
 
-export const messageLink = (origin: string, todoId: string, messageId: string) => `${origin}/todo/${todoId}#message-${messageId}`;
+export const messageLink = (origin: string, todoId: string, messageId: string) => `${origin}${todoPath(todoId)}#message-${messageId}`;
 
 // What the chatter offers, by who I am on the record (the server checks each again).
 // A to-do's assignee: everything. A to-do's follower (chunk 05, Q-S1 A): post, react, bookmark,

@@ -1,0 +1,20 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Admin (chunk 09): the projects a to-do can be converted into (read only; projects are
+# Odoo's until the Project area).
+title: Projects
+body:
+  - kind: binder
+    name: projects
+    observe: project
+    params:
+      columns:
+        label: { label: Name }
+        partner_id: { label: Customer, link: partner }
+        privacy_visibility:
+          label: Visibility
+          labels: { followers: Invited internal users, employees: All internal users, portal: Invited portal users and all internal users }
+        allow_billable: { label: Billable }
+        first_stage_name: { label: First stage }
+        company_id: { label: Company, link: company }
+        active: { label: Active }
+      default_sort: { column: label, direction: asc }
