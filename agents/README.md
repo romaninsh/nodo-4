@@ -334,6 +334,15 @@ Records added or changed in the Odoo demo while studying features (and by our pr
   the stage_template events of 252's create (pending, nothing sent)
 
 ## Decisions
+- **No scheduled jobs (the user, 2026-12-02, P03 Q-E1):** nothing runs on a schedule (Vantage on
+  Cloud Run can't run jobs yet; no hidden background sending). The mailout is an explicit desktop
+  admin action, "Send pending emails" on the Pending events page: delivers what is waiting, shows
+  sent/failed counts, logs each attempt. The same rule for every other scheduled action (reminders,
+  repeats, digests, clean-ups): a button an admin presses, never a timer or loop. Events stay in
+  SQLite. The sender acts as Mitchell Admin, named in one setting (Q-E3); messages still show the
+  person whose change caused them; revisit with a dedicated user before production. Rating request
+  emails are held until the Customer portal's rating page exists (Q-E2); the rating row and the
+  chatter message are written now.
 - **Rule exceptions (the user, 2026-12-02, P02 review #1):** keep the write-only table rules
   (no Step A). The raw-SQL root rules (task, todo, todo_detail, todo_text, project, activity,
   mail_mail, partner, datasource/odoo.yaml) share one list,
