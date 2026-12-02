@@ -1,11 +1,12 @@
 # yaml-language-server: $schema=./table-schema-1.json
 # nodo's events (P01; the user, Q-B1/Q-B2, 2026-12-02): every notice and every customer email
 # Odoo would send leaves one row here, in nodo's own SQLite file (tests/schema.sql), written by
-# the same action as Odoo's rows (lib/outbox.rhai emit, lib/mail/notify.rhai). Nothing is sent
-# by an action; the processor (P03) delivers each event and marks it done, failed or skipped.
+# the same action as Odoo's rows (lib/outbox.rhai, lib/mail/notify.rhai). Nothing is sent by an
+# action; an admin's "Send pending emails" (action/send_pending_emails.yaml, P03) delivers each
+# event and marks it. Nothing runs on a schedule (the user, P03 Q-E1).
 # Losses on a crash or a redeploy are accepted (Q-B1). No API entity: web clients never read it;
 # the desktop's "Pending events" page does.
-# Spec: agents/chunks/P01-boards/notes/events.md.
+# Spec: agents/chunks/P01-boards/notes/events.md, agents/chunks/P03-emails/notes/processor.md.
 datasource: sessions
 title: Event
 columns:
@@ -23,11 +24,16 @@ columns:
   - { name: payload, type: json, label: Payload }
   - { name: action, type: string, label: Action }
   - { name: dedupe_key, type: string, label: Key }
+  # pending → done | retry (tried again on the next press) | failed | skipped | held (a rating
+  # request waiting for the customer's rating page, Q-E2).
   - name: state
     type: string
     label: State
-    enum: [pending, done, failed, skipped]
+    enum: [pending, retry, done, failed, skipped, held]
   - { name: attempts, type: int, label: Attempts }
+  - { name: sent_count, type: int, label: Emails sent }
+  # Put back by the admin (lib/outbox.rhai requeue_patch); cleared when it is handled.
+  - { name: requeued, type: bool, label: Put back }
   - { name: error, type: string, label: Error }
   - { name: created_at, type: timestamp, label: Created }
   - { name: created_uid, type: int, label: By }

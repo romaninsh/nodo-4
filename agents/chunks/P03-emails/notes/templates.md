@@ -114,7 +114,7 @@ from the database run as code.
 
 ## How it is checked
 
-Scenarios in `tests/scenarios/emails.yaml`: `stage-email-sent` (rows as 5333, a follower added
+Scenarios in `tests/scenarios/customer_emails.yaml`: `stage-email-sent` (rows as 5333, a follower added
 for the customer of task 30, email sent), `stage-email-no-customer` is P01's behaviour carried
 over (Odoo's 5305; the convert scenario `convert_nodo.yaml` already asserts it), and
 `unrenderable-template-fails`. Byte equality for 28 stays in `convert_nodo.yaml` (moved to the

@@ -15,4 +15,28 @@ for col in "lang TEXT" "partner_id INTEGER" "company_ids TEXT" "is_project_manag
     sqlite3 data/sessions.db "ALTER TABLE session ADD COLUMN $col"
   fi
 done
+# P03: the audit log names the event of each delivery attempt.
+if ! sqlite3 data/sessions.db "SELECT event_id FROM action_log LIMIT 0" >/dev/null 2>&1; then
+  sqlite3 data/sessions.db "ALTER TABLE action_log ADD COLUMN event_id INTEGER"
+fi
+# P03: outbox gained the states retry and held and the column sent_count. SQLite can't alter a
+# CHECK, so an older file's table is rebuilt in one transaction, keeping every row.
+if ! sqlite3 data/sessions.db "SELECT sql FROM sqlite_master WHERE name = 'outbox'" | grep -q "'held'"; then
+  sqlite3 data/sessions.db <<'SQL'
+BEGIN;
+ALTER TABLE outbox RENAME TO outbox_old;
+DROP INDEX IF EXISTS outbox_state;
+.read tests/schema.sql
+INSERT INTO outbox (id, kind, model, res_id, template_id, message_id, partner_ids, payload, action,
+  dedupe_key, state, attempts, error, created_at, created_uid, processed_at)
+SELECT id, kind, model, res_id, template_id, message_id, partner_ids, payload, action,
+  dedupe_key, state, attempts, error, created_at, created_uid, processed_at FROM outbox_old;
+DROP TABLE outbox_old;
+COMMIT;
+SQL
+fi
+# P03 architecture review #4: an event the admin put back is marked.
+if ! sqlite3 data/sessions.db "SELECT requeued FROM outbox LIMIT 0" >/dev/null 2>&1; then
+  sqlite3 data/sessions.db "ALTER TABLE outbox ADD COLUMN requeued INTEGER NOT NULL DEFAULT 0"
+fi
 echo "data/sessions.db ready"

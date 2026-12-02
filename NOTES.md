@@ -178,3 +178,15 @@ Measured on 2026-12-02 signed in as Mitchell in an isolated tab, query log on, o
 | board open (`/project/1`, warm) | one `board_task` window (18 cards, 6.6 ms), one `project_column` window (4 rows, 3.6 ms), the project by id, people, tags, subtypes | 6.6 ms | no per-card query, nothing repeated; settled within a second |
 | task page (`/project/task/250`, warm, P02) | the task by id (one get, 33 ms with P02's read-only columns: sub-task and blocker rows as JSON, counts, recurrence label, timesheet flag), the `projects` window for the Project picker (one, 22–33 ms), people, tags, the chatter windows; the customer search only while its picker is open, the picked project's columns only while a move is unsaved | 33 ms | title on screen 0.32 s after navigation; no per-row query, nothing repeated (`most_repeated` ≤ 4, all session/people reads of the e2e run). Sub-tasks and Blocked by are JSON columns of the task row, not lists per tab |
 | `move_task` (one drag New → In Progress) | one transaction: the task by id, the target column's cards (one list), the stages, the tracking message, 9 sequence UPDATEs (Odoo's resequence of the column), one outbox INSERT in SQLite when the stage writes to the customer | the move lands in well under a second; the board follows through NOTIFY | the web reads the task by id first (row actions are on `tasks`, the board lists `board_tasks`): one extra get per click |
+
+### Customer emails and ratings (P03)
+
+Measured on 2026-12-02 on the desktop (Pending events page) and in an isolated tab as Mitchell.
+
+| screen / action | queries | slowest | notes |
+|---|---|---|---|
+| Pending events page | one `outbox` window (SQLite, 11 rows) | under 5 ms | binder over nodo's own SQLite file; nothing per row |
+| Send pending emails, writing Odoo's rows | per stage / rating event: the event, the task, its project and company, the stage, the template, the author, the open rating (one list); then ONE atomic block (message, partner rel, follower and its subtype, notification, access token or rating row, the event's message id) | the 10 old events' rows written in 0.4 s (4 messages, 1 rating) | no per-row query beyond one event's reads |
+| Send pending emails, delivering | one POST per recipient to the Mailtrap sandbox, then one notification patch | the first send 0.8 s; every further send 16 s apart (6 emails in 81 s) | the sandbox throttles (free plan) and Vantage's api-client retries the 429 itself before answering; acceptable for a button an admin presses, noted in FEEDBACK.md. A run holds the button until it ends |
+| task page with ratings (`/project/task/28`) | the task by id (three more `expr:` subqueries: average, count, open requests); the `ratings` window only when the chip is opened | under 10 ms | chip on screen with the page; no list until clicked |
+| board card smiley | two more `expr:` columns on the one `board_task` window | no measurable change | no per-card query |

@@ -100,7 +100,7 @@ design). We copy the row (complement), but never expose `access_token` through t
 
 ## How it is checked
 
-Scenarios (`tests/scenarios/emails.yaml`): `rating-request` (rows as 9 and 5335, held),
+Scenarios (`tests/scenarios/customer_emails.yaml`): `rating-request` (rows as 9 and 5335, held),
 `rating-reuses-open-request`, `rating-names-the-assignee`. Display: checked on the running app
 against task 28 (rated 5, Done: smiley Happy, Last rating "Happy") and 100 (open request);
 access: an `access_test_run` case that a project user reads ratings of a task they can read and

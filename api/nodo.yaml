@@ -64,10 +64,22 @@ entities:
         allow_milestones, allow_timesheets, allow_task_dependencies, allow_billable, dependent_count, blocked_by_count,
         recurrence_label, recurring_count, has_timesheets, has_files, allocated_hours, remaining_hours, effective_hours,
         progress, date_assign, create_date, date_last_stage_update, date_end, working_hours_open, working_hours_close,
-        working_days_open, working_days_close, subtask_rows, blocker_rows]
+        working_days_open, working_days_close, subtask_rows, blocker_rows,
+        # P03: the "Last rating" chip (answered ratings' average and count, open requests).
+        rating_avg, rating_count, rating_open_count]
       # P02: the ⋮ menu (duplicate-archive-delete.md, description-history.md).
       row_actions: [save_task, duplicate_task, archive_task, unarchive_task, delete_task, task_description_version]
     api: { list: false }
+  # P03: a task's ratings, read-only (the "Last rating" list), for whoever reads the task. The
+  # access token (it lets anyone answer for the customer) is never served: not in `columns`.
+  - name: ratings
+    observe: rating
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [res_id, partner_id, partner_name, rated_partner_name, rating, rating_text, feedback, consumed, rated_on, create_date]
+      filter: [res_id, consumed]
+      default_sort: { column: create_date, direction: desc }
+    api: { sortable: [create_date, rated_on] }
   # P02: the task form's Customer picker (customer.md): partners, searched by name or email;
   # the page keeps those of the task's company or none (Odoo's domain).
   - name: customers
@@ -87,7 +99,9 @@ entities:
       columns: [name, priority, state, active, sequence, color, stage_id, project_id, partner_id, partner_name,
         milestone_name, milestone_deadline, milestone_late, allow_milestones, date_deadline, subtask_count,
         closed_subtask_count, remaining_hours, allocated_hours, allow_timesheets, tag_ids, assignee_ids,
-        parent_id, display_in_project, board_rank, is_blocked, recurring_task, can_edit, date_last_stage_update]
+        parent_id, display_in_project, board_rank, is_blocked, recurring_task, can_edit, date_last_stage_update,
+        # P03: the card's smiley.
+        rating_avg, rating_active]
       filter: [project_id, stage_id, state, active, name, display_in_project, priority, date_deadline,
         has_template_ancestor, is_mine, unassigned]
       default_sort: board_rank

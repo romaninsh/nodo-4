@@ -26,6 +26,8 @@ columns:
   - { name: rating_template_id, type: int, label: Rating template, references: mail_template }
   - { name: rating_active, type: bool, label: Rating requests }
   - { name: rating_status, type: string, enum: [stage, periodic] }
+  # P03: the rating template's "sent weekly" line (periodic requests are around the request).
+  - { name: rating_status_period, type: string }
   - { name: auto_validation_state, type: bool }
   - { name: create_uid, type: int }
   - { name: write_uid, type: int }

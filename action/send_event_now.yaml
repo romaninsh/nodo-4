@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# "Send again" on the Pending events page (P03, desktop admin): Try again and Send pending emails
+# for this one event, at once. A held rating request stays held (Q-E2). A failed or held event
+# is put back by retry_event; the work is send_pending_emails' (event_id).
+# Returns send_pending_emails' answer.
+kind: script
+label: Send again
+icon: Send
+table: outbox
+when: 'row.state != "done" && row.state != "skipped"'
+body: |
+  import "mail/sender" as snd;
+  import "outbox" as ob;
+  let desktop = false;
+  try { desktop = session.is_desktop(); } catch (err) { }
+  let refused = snd::refusal(session.uid, desktop, table("person"));
+  if refused != () { fail(refused); }
+  let ev = table("outbox").get(parse_int(`${row.id}`));
+  if ev == () { fail("That event isn't there any more"); }
+  if ev.state == "done" || ev.state == "skipped" { fail("This event is finished"); }
+  if ob::can_requeue(ev) { actions.retry_event(row); }
+  actions.send_pending_emails(#{ event_id: parse_int(`${ev.id}`) })

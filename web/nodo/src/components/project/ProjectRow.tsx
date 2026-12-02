@@ -6,6 +6,8 @@ import { idList, initials } from "@/lib/format";
 import { tagClass } from "@/lib/palette";
 import { hours, projectDates, statusOf } from "@/lib/project";
 import { relativeTime } from "@/lib/projectTime";
+import { MOOD_LABEL, ratingMood } from "@/lib/rating";
+import { RatingSmiley } from "@/components/rating/Rating";
 
 // One project as the overview shows it (API entity `projects`), plain values so the gallery
 // can draw it from sample data.
@@ -91,12 +93,13 @@ export function ProjectRow({ p, favorite, lookups, phone, onStar, to }: { p: Pro
       <div className="h-full bg-green-600" style={{ width: `${pct}%` }} />
     </div>
   );
+  const mood = ratingMood(p.rating_avg);
   const glance = (
     <div className="flex flex-wrap items-center gap-2 px-3 pb-3 text-sm sm:pl-12">
       <span className="text-muted-foreground">At a glance:</span>
       {Number(p.rating_count ?? 0) > 0 && (
-        <span className="flex items-center gap-1 rounded border px-2 py-0.5">
-          <Smile className="size-3.5" /> Rating {p.rating_avg} / 5
+        <span className="flex items-center gap-1 rounded border px-2 py-0.5" title={mood ? `Average rating: ${MOOD_LABEL[mood]}` : undefined}>
+          {mood ? <RatingSmiley mood={mood} /> : <Smile className="size-3.5" />} {mood ? `${MOOD_LABEL[mood]} · ` : ""}Rating {p.rating_avg} / 5
         </span>
       )}
       {p.allow_timesheets && p.remaining_hours != null && (

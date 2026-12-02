@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# ir_config_parameter, read-only and only the one key nodo needs (P03): web.base.url, the base of
+# the absolute links Odoo writes into a template's message (/rate/… becomes http://…/rate/…).
+datasource: odoo
+table: ir_config_parameter
+title: Setting
+allow: { actions: [] }
+columns:
+  - { name: id, type: int, flags: [id] }
+  - { name: key, type: string, flags: [title] }
+  - { name: value, type: string }
+invariants:
+  key:
+    script: |
+      table.where("key", "web.base.url");

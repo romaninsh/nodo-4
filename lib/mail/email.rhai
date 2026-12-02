@@ -1,4 +1,5 @@
-// nodo-4's outgoing email: what send_email puts in an `email_out` row (the provider's own
+// nodo-4's outgoing email: what Send pending emails (lib/mail/deliver.rhai) puts in an
+// `email_out` row (the provider's own
 // request shape lives in table/email_out.yaml). Helpers read no tables: the action passes what
 // they need. Spec: agents/chunks/09-convert/notes/email.md.
 

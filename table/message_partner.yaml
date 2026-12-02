@@ -20,6 +20,9 @@ invariants:
       table.before_update(|record| throw "Messages are written by the board's actions only");
       table.before_delete(|id| throw "Messages are written by the board's actions only");
     exceptions:
+      # P03: the admin's Send pending emails writes a stage email or rating request (its body
+      # checks the sender and that the record is there; the rows carry the save's author).
+      - { type: action, name: send_pending_emails, when: 'session.uid != ()' }
       # Chunk 09: the conversion and the task screen's Save (each checks Odoo's rules in its body).
       - { type: action, name: convert_to_task, when: 'session.uid != ()' }
       - { type: action, name: save_task, when: 'session.uid != ()' }

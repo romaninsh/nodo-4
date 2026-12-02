@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=./table-schema-1.json
 # One outgoing email, posted to the provider's send API; lists nothing. Only action
-# deliver_email inserts here (called by send_email). The insert waits for the provider and
-# throws when it refuses, so send_email knows the outcome.
+# deliver_email inserts here (called by send_pending_emails). The insert waits for the provider
+# and throws when it refuses, so the caller knows the outcome.
 #
 # THE PROVIDER-SPECIFIC PART is `api.endpoint` and `api.insert.body` below (plus the URL and key
 # in the profile's secrets, datasource/mailer.yaml). Today: a Mailtrap sandbox inbox, its HTTP
@@ -35,15 +35,14 @@ api:
     accept: [200]
     # Not idempotent: a send that timed out may have gone, so it isn't repeated on its own.
     idempotent: false
+    # One expression (the body compiler takes no statements): the Message-Id header always, and
+    # Reply-To when the message has one. References are never set by nodo today.
     body: |
-      let headers = #{ "Message-Id": record.message_id };
-      if record.references != () && record.references != "" { headers["References"] = record.references; }
-      if record.reply_to != () && record.reply_to != "" { headers["Reply-To"] = record.reply_to; }
       #{
         from: #{ email: record.from_email, name: record.from_name ?? "" },
         to: [#{ email: record.to_email, name: record.to_name ?? "" }],
         subject: record.subject ?? "",
         html: record.html ?? "",
         text: record.text ?? "",
-        headers: headers
+        headers: if record.reply_to != () && record.reply_to != "" { #{ "Message-Id": record.message_id, "Reply-To": record.reply_to } } else { #{ "Message-Id": record.message_id } }
       }

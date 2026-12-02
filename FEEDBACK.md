@@ -283,3 +283,37 @@
   body-checked action is one line there). Tables whose rule only throws keep their own lists
   (the user kept those rules). Wanted still: exceptions that follow a relation, or rules that
   run in scenario tests without raw SQL (an OR of relation closures).
+
+## An api-client `insert.body` with a `let` fails at first use, with the caller's line (P03)
+- **Wanted**: `table/email_out.yaml`'s `api.insert.body` building the Mailtrap request with a
+  couple of statements (`let headers = …; if … { headers[…] = … }; #{ … }`).
+- **Happened**: the file loads `valid=true`; the first `table("email_out")` anywhere fails with
+  `load_vista failed … api.insert.body does not compile (reason: "Unexpected 'let' (line 1,
+  column 20)` and the snippet shown is the CALLER's script (`table("email_out").capabilities()`),
+  not the body. Scenario tests stub `deliver_email`, so nothing caught it before the live run.
+- **Workaround**: one expression (`#{ …, headers: if … { #{…} } else { #{…} } }`). Wanted: the
+  body compiled and reported at load time, with its own text in the message, and statements
+  allowed (other script surfaces take them).
+
+## `app.*` variables are empty in scenario tests and absent from `run_data_script` (P03)
+- **Wanted**: the email sender's account as one `application.yaml` variable
+  (`mail_sender_uid`), read by the action body (`app.mail_sender_uid`, documented for script
+  bodies).
+- **Happened**: in `test_run` the value was empty (`parse_int("")` failed); `run_data_script`
+  answers `unknown name app in scope`.
+- **Workaround**: the setting is a `lib/mail/sender.rhai` constant. Wanted: `app.*` with the
+  declared defaults in scenario tests and data scripts.
+
+## The desktop's session has no uid unless someone is picked, and MCP can't pick (P03)
+- **Happened**: with `session.desktop: '#{ uid: user_id, … }'` and nobody chosen in the title
+  bar, the desktop's own session has `uid: ()`; `ui_interact` can't drive the `user:` picker
+  (the title bar reports no items), so an agent can't press a button that checks `session.uid`.
+- **Workaround**: Send pending emails lets `session.is_desktop()` with no uid act as the sender
+  (the desktop has full access anyway). Wanted: `ui_interact` on the user picker, or a way to
+  name the desktop's person in an agent session.
+
+## A throttled send holds 16 s per email with no word about it (P03)
+- **Happened**: the Mailtrap sandbox (free plan) answers 429 after the first email; the
+  api-client retries on its own, so each later send took exactly 16 s and the button ran 81 s
+  for 6 emails, with nothing in the log about the waits.
+- **Wanted**: a log line per retried 429 (and its wait), so an admin sees why a run is slow.

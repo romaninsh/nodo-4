@@ -1,0 +1,182 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# "Send pending emails" (P03; the user, Q-E1/Q-E2/Q-E3, 2026-12-02): the desktop admin's button
+# on the Pending events page that delivers what nodo's events (table/outbox.yaml) are waiting
+# for. Nothing runs on a schedule: an event that failed and may be retried is tried again on
+# the next press; the 6th failure gives up. Only the sender named in lib/mail/sender.rhai
+# (Mitchell Admin on the demo) may press it; the rows it writes carry the person whose change
+# caused them (the event's author), as Odoo's do. An admin job (lib/admin_job.rhai): the gate,
+# the pick and the tally are shared; this body holds the selection and the per-event work.
+#
+# Per event, oldest first (`limit`, default 50), or the one `event_id` (the page's Send again):
+# - notify: the message's email notifications for the event's email recipients are sent (inbox
+#   ones were done by the save); Send again (`again`) or an event the admin put back
+#   (`requeued`) sends the failed ones too.
+# - stage_template / rating_request on a project task: lib/mail/customer_email.rhai reads and
+#   renders (plan), then writes Odoo's rows in one atomic block (write), as Odoo's Reception
+#   5339 and rating request 5335 / rating 9. No customer: the "Dear customer," note only. A
+#   template nodo can't fill in writes nothing and fails the event with the expression. The
+#   rating request email is HELD until the Customer portal's rating page exists (Q-E2).
+# - The record or message is gone, or a customer event on another model: `skipped`, with why.
+# Idempotent: the Odoo rows of an event carry a Message-Id built from the event, so a second
+# run finds them instead of writing them again; a sent notification is never sent again.
+# A failed send never throws: the event keeps the reason. Every attempt is one audit entry
+# (log_event: email_sent / email_failed / email_retry).
+# Returns #{ done, retry, failed, skipped, held, sent, items, errors: [#{ id, reason }], text }.
+# Spec: agents/chunks/P03-emails/notes/processor.md, templates.md, ratings.md.
+# (A toolbar entry: its body must never hold the word r-o-w, or the page disables it.)
+kind: script
+label: Send pending emails
+icon: Send
+params:
+  limit: { type: int, required: false }
+  event_id: { type: int, required: false }
+body: |
+  import "outbox" as ob;
+  import "admin_job" as job;
+  import "mail/email" as em;
+  import "mail/deliver" as dl;
+  import "mail/notify" as nt;
+  import "mail/customer_email" as ce;
+  import "mail/sender" as snd;
+
+  let desktop = false;
+  try { desktop = session.is_desktop(); } catch (err) { }
+  let refused = snd::refusal(session.uid, desktop, table("person"));
+  if refused != () { fail(refused); }
+
+  // The events to handle: one, or the oldest waiting ones.
+  let ids = [];
+  if args.event_id != () {
+    ids.push(parse_int(`${args.event_id}`));
+  } else {
+    for state in ["pending", "retry"] {
+      for e in table("outbox").where("state", state).list() { ids.push(parse_int(`${e.id}`)); }
+    }
+    ids = job::pick(ids, if args.limit == () { 50 } else { parse_int(`${args.limit}`) });
+  }
+
+  let setting = table("odoo_setting").where("key", "web.base.url").first();
+  let base_url = if setting == () { () } else { setting.value };
+  let mail = nt::handles(table("message"), table("message_partner"), table("notification"), table("follower"), table("follower_subtype"), table("person"), table("outbox"), "send_pending_emails");
+  let h = ce::handles(mail, table("partner"), table("person"), table("company"), table("project"), table("task_stage"), table("mail_template"), table("rating"), table("odoo_model"), table("task"), table("subtype"));
+  let res = job::tally(["done", "retry", "failed", "skipped", "held", "sent"]);
+
+  for id in ids {
+    let ev = table("outbox").get(id);
+    if ev == () || (ev.state != "pending" && ev.state != "retry") { continue; }
+    let at = now();
+    let p = if type_of(ev.payload) == "map" { ev.payload } else { #{} };
+    let tid = if ev.res_id == () { () } else { parse_int(`${ev.res_id}`) };
+    let mid = if ev.message_id == () { () } else { parse_int(`${ev.message_id}`) };
+    let outcome = ();
+    let error = ();
+    let sent = 0;
+    let written = ();
+    // whom to email once the message is there: () = nobody
+    let want = ();
+
+    try {
+      if ev.kind == "notify" {
+        if mid == () || table("message").get(mid) == () {
+          outcome = "skipped"; error = "The message is gone";
+        } else {
+          want = [];
+          let chs = p.channels;
+          for raw in (if ev.partner_ids == () { [] } else { ev.partner_ids }) {
+            let k = `${raw}`;
+            if chs == () || chs[k] == () || chs[k] == "email" { want.push(parse_int(k)); }
+          }
+        }
+      } else if !ce::supported(ev.model) {
+        outcome = "skipped"; error = `nodo can't send ${ev.model} emails yet`;
+      } else {
+        let rec = if tid == () { () } else { table("task").get(tid) };
+        if rec == () {
+          outcome = "skipped"; error = "The task is gone";
+        } else {
+          let have = ce::written_before(h, ev);
+          if have != () {
+            mid = parse_int(`${have.id}`);
+          } else {
+            let plan = ce::plan(h, ev, rec, base_url, at);
+            if plan.refused != () { fail(plan.refused); }
+            mid = atomic { ce::write(h, plan, ev, at) };
+            written = mid;
+          }
+          let next = ce::next_step(ev);
+          outcome = next.outcome; error = next.error; want = next.want;
+        }
+      }
+
+      // Deliver the message's email notifications to `want`.
+      if want != () {
+        let msg = table("message").get(mid);
+        let from_partner = if msg.author_id == () { () } else { table("partner").get(parse_int(`${msg.author_id}`)) };
+        let cid = msg.record_company_id;
+        if cid == () && p.author_uid != () {
+          let a = table("person").get(parse_int(`${p.author_uid}`));
+          if a != () { cid = a.company_id; }
+        }
+        let company = if cid == () { () } else { table("company").get(parse_int(`${cid}`)) };
+        // The email's heading: the record's name from the event, else (a task) the task's,
+        // else the message subject.
+        let title = ob::record_name(ev, ());
+        if title == () && tid != () && ev.model == "project.task" {
+          let rec = table("todo_detail").get(tid);
+          if rec != () { title = rec.name; }
+        }
+        if title == () { title = msg.subject; }
+        let passing = ();
+        let failed_for_good = ();
+        for n in dl::pending(table("notification"), mid, want, ob::sends_failed(ev)) {
+          let to = table("partner").get(parse_int(`${n.res_partner_id}`));
+          let prep = dl::prepare(msg, n, to, from_partner, title, company);
+          let entry = ();
+          if prep.refusal != () {
+            entry = dl::settle(table("notification"), table("mail_mail"), n, prep.refusal, mid, prep.name, (), id);
+            failed_for_good = prep.refusal.reason;
+          } else {
+            let failure = ();
+            try { actions.deliver_email(#{ email: prep.email }); } catch (err) { failure = dl::classify(err); }
+            if failure == () {
+              entry = dl::settle(table("notification"), table("mail_mail"), n, (), mid, prep.name, to.email, id);
+              sent += 1;
+            } else if failure.permanent || ob::gives_up(ev) {
+              entry = dl::settle(table("notification"), table("mail_mail"), n, failure, mid, prep.name, (), id);
+              failed_for_good = failure.reason;
+            } else {
+              entry = dl::retry_entry(mid, prep.pid, prep.name, failure.reason, id);
+              passing = failure.reason;
+            }
+          }
+          try { log_event(entry); } catch (err) { }
+        }
+        if passing != () {
+          outcome = "retry"; error = passing;
+        } else if failed_for_good != () && sent == 0 {
+          outcome = "failed"; error = failed_for_good;
+        } else {
+          outcome = "done"; error = failed_for_good;
+        }
+      }
+    } catch (err) {
+      outcome = "failed";
+      error = em::reason(err);
+    }
+
+    table("outbox").patch(id, ob::settle(ev, outcome, error, sent, written, at));
+    res = job::count(res, outcome, id, error, ["retry", "failed", "skipped"]);
+    res.sent += sent;
+  }
+
+  // The summary the admin sees.
+  let s = job::summary(res, [
+      #{ key: "sent", one: "email sent", many: "emails sent", always: true },
+      #{ key: "failed", one: "failed", many: "failed" },
+      #{ key: "retry", one: "to try again", many: "to try again" },
+      #{ key: "held", one: "rating request held", many: "rating requests held" },
+      #{ key: "skipped", one: "skipped", many: "skipped" },
+    ], ["failed", "retry"], "Nothing is waiting to be sent");
+  res.text = s.text;
+  try { toast(s.text, s.level); } catch (err) { }
+  res

@@ -1,0 +1,75 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# rating_rating (P03): the customer ratings of project tasks. Written by nodo's "Send pending
+# emails" only (a rating request: the row as Odoo's rating 9), read by whoever may read the task
+# (the same relation rule as the chatter). Answering is the customer's, on the Customer portal's
+# rating page (postponed), so nothing here edits a rating.
+# The access token lets anyone answer for the customer: hidden, never in grids or the API.
+# Spec: agents/chunks/P03-emails/notes/ratings.md.
+datasource: odoo
+table: rating_rating
+title: Rating
+deny: { actions: [delete_all] }
+columns:
+  - { name: id, type: int, flags: [id, auto] }
+  - { name: res_model, type: string, label: Model }
+  - { name: res_model_id, type: int, flags: [hidden] }
+  - { name: res_id, type: int, label: Task }
+  - { name: res_name, type: string, label: Task name, flags: [title, searchable] }
+  - { name: parent_res_model, type: string, label: Parent model }
+  - { name: parent_res_model_id, type: int, flags: [hidden] }
+  - { name: parent_res_id, type: int, label: Project }
+  - { name: parent_res_name, type: string, label: Project name }
+  - { name: partner_id, type: int, label: Customer, references: partner }
+  - { name: partner_name, type: string, label: Customer name, expr: 'table.ref("partner").field("name")' }
+  - { name: rated_partner_id, type: int, label: Rated person }
+  - name: rated_partner_name
+    type: string
+    label: Rated person name
+    expr: sql::expr("(SELECT p.name FROM res_partner p WHERE p.id = rating_rating.rated_partner_id)")
+  # 0 until answered; then 1 (Unhappy), 3 (Neutral) or 5 (Happy).
+  - { name: rating, type: float, label: Rating }
+  - { name: rating_text, type: string, label: Rating text, enum: [top, ok, ko, none] }
+  - { name: feedback, type: string, label: Comment }
+  - { name: consumed, type: bool, label: Answered }
+  - { name: rated_on, type: timestamp, label: Answered on }
+  - { name: is_internal, type: bool }
+  - { name: message_id, type: int }
+  - { name: access_token, type: string, flags: [hidden] }
+  - { name: create_uid, type: int }
+  - { name: write_uid, type: int }
+  - { name: create_date, type: timestamp, label: Asked on }
+  - { name: write_date, type: timestamp }
+references:
+  # The task it rates; todo_detail holds the one "may I read it" rule (as the chatter's).
+  record: { table: todo_detail, kind: has_many, keys: { id: res_id } }
+postgres:
+  listen: [rating_rating]
+invariants:
+  res_id:
+    script: |
+      // The ratings of a task I may read: todo_detail's own rule applies inside the relation.
+      table.where("res_model", "project.task");
+      table.where(|t| t.ref("record").exists());
+      // The token lets anyone answer for the customer: no signed-in person reads it (the
+      // rating request, excepted below, reuses an open one's).
+      table.remove_column("access_token");
+      table.before_insert(|record| throw "Ratings are written when a rating is requested only");
+      table.before_update(|record| throw "Ratings are written when a rating is requested only");
+      table.before_delete(|id| throw "Ratings are written when a rating is requested only");
+    exceptions:
+      # P03: the admin's Send pending emails writes the rating request (its body checks the sender).
+      - { type: action, name: send_pending_emails, when: 'session.uid != ()' }
+hook:
+  normalise: |
+    // Audit columns; the rating request names its author's uid itself (the save's author).
+    if op == "insert" {
+      if session != () && session.uid != () {
+        if record.create_uid == () { record.create_uid = session.uid; }
+        if record.write_uid == () { record.write_uid = session.uid; }
+      }
+      if record.create_date == () { record.create_date = now(); }
+      if record.write_date == () { record.write_date = now(); }
+    } else {
+      record.write_date = now();
+    }
+    record

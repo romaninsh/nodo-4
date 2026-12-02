@@ -1,4 +1,5 @@
-# nodo-4's email service (chunk 09, first PR): send_email and Send again.
+# nodo-4's email service (chunk 09, first PR): Send again, and (P03) the admin's Send pending
+# emails delivering a message's email notifications (send_email is retired into it).
 # Spec: agents/chunks/09-convert/notes/email.md; the user's Q-V2 (own HTTP email API) and Q-V6
 # (nodo-4 owns sending; Send again). The provider is the action deliver_email, stubbed here
 # ("answers 200" / "is down"); the real call to Mailpit is checked on the running app.
@@ -18,6 +19,8 @@ vars:
 
 scenarios:
 
+  # P03: send_email is retired; a message's emails go out when the admin presses Send pending
+  # emails on its event (here a Send again event for Marc's failed email and Joel's waiting one).
   send-success:
     session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-11-29T05:00:00Z
@@ -25,11 +28,15 @@ scenarios:
       deliver_email: { ok: true }
     steps:
       - step: Mitchell's message is sent to its two email recipients
-        do: { action: send_email, args: { message_id: 5203, record_name: "Analyst3: chatter test" } }
+        before: |
+          set("outbox", 1, #{ kind: "notify", model: "project.task", res_id: 195, message_id: 5203, partner_ids: [6, 8], payload: #{ channels: #{ "6": "email", "8": "email" }, again: true, author_uid: 2, author_partner_id: 3, record_name: "Analyst3: chatter test" }, action: "send_again", dedupe_key: "notify:project.task:195:m5203:again", state: "pending", attempts: 0, sent_count: 0, created_at: "2026-11-29T04:59:00Z", created_uid: 2 });
+        do: { action: send_pending_emails, args: {} }
         assert:
           - result.sent == 2
           - result.failed == 0
           - result.errors.len() == 0
+          - 'table("outbox").get(1).state == "done"'
+          - 'table("outbox").get(1).sent_count == 2'
           # Odoo's end state after its own send: sent, no failure, no queued email left
           - to_marc.notification_status == "sent"
           - to_marc.failure_type == ()
@@ -42,9 +49,10 @@ scenarios:
           - inbox_sam.notification_type == "inbox"
           # Emails are sent by nodo's own service, not queued here
           - 'table("mail_mail").count() == 0'
-        what_if: [provider-down, not-the-author, nothing-to-send]
+        what_if: [provider-down, provider-refuses, nothing-to-send]
 
-  # The provider is down: nothing is thrown, both notifications show the failure (red envelope).
+  # The provider is down: nothing is thrown, the event is tried again on the next press; the
+  # envelopes stay as they were meanwhile.
   provider-down:
     steps:
       - step: The email service answers with an error
@@ -52,34 +60,44 @@ scenarios:
           deliver_email: { fails: "server responded 503: unavailable" }
         assert:
           - result.sent == 0
-          - result.failed == 2
+          - result.retry == 1
           - 'result.errors[0].reason == "server responded 503: unavailable"'
           - to_marc.notification_status == "exception"
+          - to_joel.notification_status == "ready"
+          - 'table("outbox").get(1).state == "retry"'
+
+  # The provider refuses the email (a 4xx): permanent, both show the failure (red envelope).
+  provider-refuses:
+    steps:
+      - step: The email service refuses the emails
+        stub:
+          deliver_email: { fails: "server responded 422: invalid sender" }
+        assert:
+          - result.sent == 0
+          - result.failed == 1
+          - to_marc.notification_status == "exception"
           - to_marc.failure_type == "unknown"
-          - 'to_marc.failure_reason == "server responded 503: unavailable"'
+          - 'to_marc.failure_reason == "server responded 422: invalid sender"'
           - to_joel.notification_status == "exception"
-          - to_joel.failure_reason.contains("503")
+          - to_joel.failure_reason.contains("422")
           # Odoo's queued email is gone all the same: Odoo's Retry has nothing to send twice
           - odoo_queued == ()
           - to_marc.mail_mail_id == ()
-
-  not-the-author:
-    steps:
-      - step: Mitchell tries to send Marc's message
-        do: { action: send_email, args: { message_id: 5200 } }
-        fails: "Only its author can send this email"
+          - 'table("outbox").get(1).state == "failed"'
 
   nothing-to-send:
     steps:
-      - step: A message already sent is sent again by its caller
-        do: { action: send_email, args: { message_id: 5199 } }
+      - step: An event for a message whose email already went sends nothing
+        before: |
+          set("outbox", 1, #{ kind: "notify", model: "project.task", res_id: 195, message_id: 5199, partner_ids: [6], payload: #{ channels: #{ "6": "email" }, author_uid: 2, author_partner_id: 3 }, action: "send_again", dedupe_key: "notify:project.task:195:m5199", state: "pending", attempts: 0, sent_count: 0, created_at: "2026-11-29T04:59:00Z", created_uid: 2 });
         assert:
           - result.sent == 0
           - result.failed == 0
+          - result.done == 1
           - 'table("notification").get(915).notification_status == "sent"'
 
-  # P01 (the user's Q-B2): Send again queues the failed recipients again as one event; the
-  # processor (P03) sends and marks Odoo's rows. Nothing is sent or changed in Odoo here.
+  # P01 (the user's Q-B2): Send again asks again for the failed recipients as one event; Send
+  # pending emails (P03) sends and marks Odoo's rows. Nothing is sent or changed in Odoo here.
   send-again:
     session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-11-29T05:00:00Z
@@ -131,11 +149,11 @@ scenarios:
     clock: 2026-11-29T05:00:00Z
     steps:
       - step: The email for Joel, as handed to the provider
-        do: { action: send_email, args: { message_id: 5203, record_name: "Analyst3: chatter test" } }
+        before: |
+          set("outbox", 1, #{ kind: "notify", model: "project.task", res_id: 195, message_id: 5203, partner_ids: [6, 8], payload: #{ channels: #{ "6": "email", "8": "email" }, again: true, author_uid: 2, author_partner_id: 3, record_name: "Analyst3: chatter test" }, action: "send_again", dedupe_key: "notify:project.task:195:m5203:again", state: "pending", attempts: 0, sent_count: 0, created_at: "2026-11-29T04:59:00Z", created_uid: 2 });
+        do: { action: send_pending_emails, args: {} }
         assert:
           - result.sent == 2
-          - result.attempts.len() == 2
-          - result.attempts[1].event == "email_sent"
           - 'table("email_out").count() == 2'
           - 'table("email_out").get("<111.1764331200.000000-openerp-195-project.task@nodo>:8").to_email == "joel.willis63@example.com"'
           - 'table("email_out").get("<111.1764331200.000000-openerp-195-project.task@nodo>:8").to_name == "Joel Willis"'

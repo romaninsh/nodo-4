@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=./table-schema-1.json
-# Odoo's email templates (mail_template), read-only (chunk 09): a project's first stage sends
-# its template's message when a task enters it ("Reception of …", template 28). nodo-4 renders
-# the stored template itself (lib/convert.rhai), never through Odoo. Spec: notes/email.md.
+# Odoo's email templates (mail_template), read-only (chunk 09, P03): a stage's template ("Reception
+# of …", 28) and its rating template ("Satisfaction Survey", 29). nodo renders the stored template
+# itself (lib/mail/templates.rhai), never through Odoo. Spec: agents/chunks/P03-emails/notes/templates.md.
 datasource: odoo
 table: mail_template
 title: Email template
@@ -17,3 +17,7 @@ columns:
   - { name: use_default_to, type: bool }
   - { name: email_to, type: string }
   - { name: partner_to, type: string }
+  # P03: `{{ … }}` expressions (template 29: the rating's operator, else the author; the
+  # customer's language).
+  - { name: email_from, type: string }
+  - { name: lang, type: string }

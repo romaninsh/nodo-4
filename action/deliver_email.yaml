@@ -1,8 +1,9 @@
 # yaml-language-server: $schema=./action-schema-1.json
-# Hands one email to the provider (table email_out → datasource mailer). Called by send_email
-# only, one email per call; never listed in an API. It throws with the provider's error when
-# the send fails, so send_email can record the failure. A separate action so scenario tests can
-# stub the provider ("answers 200" / "is down") without reaching outside.
+# Hands one email to the provider (table email_out → datasource mailer). Called by
+# send_pending_emails only, one email per call; never listed in an API. It throws with the
+# provider's error when the send fails, so the caller can record the failure (lib/mail/deliver.rhai
+# classify: a 4xx is permanent, anything else is tried again on the next press). A separate action
+# so scenario tests can stub the provider ("answers 200" / "is down") without reaching outside.
 kind: script
 label: Deliver email
 params:

@@ -1,5 +1,11 @@
 # The event processor (nodo's sender)
 
+> **As built (2026-12-02), binding over this note** (questions.md "Answered"): no worker, loop,
+> start script, Cloud Run job or backoff. The action is `send_pending_emails`, a desktop toolbar
+> button on Pending events (plus Send again / Try again / Skip per event); a passing failure is
+> tried again on the next press, the 6th gives up; no `next_attempt_at`; the sender is a
+> `lib/mail/sender.rhai` constant; `send_email` is retired into it.
+
 P01 writes one `outbox` row (nodo's SQLite, `data/sessions.db`) for every notice and every
 customer email Odoo would send, and nothing is sent inside a save (README Decisions,
 "Notifications", "Emails are event-driven"). P03 builds the processor: it takes the pending
@@ -221,7 +227,7 @@ move to a processor step.
 
 ## How it is checked
 
-- Scenarios `tests/scenarios/emails.yaml` (all `skip: until built`): stage email sent, provider
+- Scenarios `tests/scenarios/customer_emails.yaml` (all `skip: until built`): stage email sent, provider
   down then retried, gives up, no address, run twice, task gone, unrenderable template, rating
   request (held, reused open request, assignee as operator), Send again delivered, inbox-only
   notice.

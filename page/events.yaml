@@ -1,6 +1,9 @@
 # yaml-language-server: $schema=./page-schema-1.json
-# Admin (P01): nodo's events waiting for the processor (P03): every notice and customer email
-# Odoo would send, as the actions wrote them (agents/chunks/P01-boards/notes/events.md).
+# Admin (P01, P03): nodo's events, every notice and customer email Odoo would send, as the
+# actions wrote them (agents/chunks/P01-boards/notes/events.md). Nothing goes out on its own
+# (the user, P03 Q-E1): "Send pending emails" delivers what is waiting and says how many were
+# sent or failed; per event, Send again (now), Try again (on the next press) and Skip. Every
+# attempt is on the Action log page.
 title: Pending events
 body:
   - kind: binder
@@ -17,15 +20,23 @@ body:
           labels: { notify: Notice, stage_template: Stage email, rating_request: Rating request }
         state:
           label: State
-          labels: { pending: Pending, done: Done, failed: Failed, skipped: Skipped }
-          color: { warning: [pending], success: [done], danger: [failed], muted: [skipped] }
+          labels: { pending: Waiting, retry: To try again, done: Done, failed: Failed, skipped: Skipped, held: Held }
+          color: { warning: [pending, retry], success: [done], danger: [failed], muted: [skipped], info: [held] }
         model: { label: Model }
         res_id: { label: Record }
         message_id: { label: Message }
         template_id: { label: Template }
         partner_ids: { label: Recipients }
         action: { label: Action }
-        attempts: { label: Attempts }
-        error: { label: Error }
+        attempts: { label: Tries }
+        sent_count: { label: Emails sent }
+        error: { label: Why }
+        processed_at: { label: Last try, render: relative }
       default_sort: { column: id, direction: desc }
       filter: [state, kind, action, res_id]
+      toolbar:
+        - send_pending_emails
+      row_actions:
+        - send_event_now
+        - retry_event
+        - skip_event

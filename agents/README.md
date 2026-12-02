@@ -20,6 +20,8 @@
   Q-V1..V5 answered 2026-11-29 (see Decisions: scope is now all of Odoo; email via HTTP API).
 - Project P01 (branch project-01-boards): built 2026-12-02 by the implementer, final round done
   (repeating tasks, architecture fixes, screen text, To-do notices by preference); not committed.
+- Project P03 (branch project-03-emails): built 2026-12-02 by the implementer (Send pending
+  emails, stage templates, ratings); not committed; architecture and UX reviews not run.
 - Next areas after To-do: Project, then CRM (Decisions, "Scope: all of Odoo").
 - Known tool glitch (2026-11-29): `run_data_script` answers "no project is open yet" since 03:04
   while ui_tree and test_run work; read the DB with psql instead.
@@ -332,6 +334,20 @@ Records added or changed in the Odoo demo while studying features (and by our pr
   gone ✓. To-do 254 "ImplP02 panel check" created, renamed (Ctrl+S / Alt+S, message 5418) and
   deleted from the to-do panel (to-do panel behaviour check), gone ✓. nodo's SQLite outbox got
   the stage_template events of 252's create (pending, nothing sent)
+- P03 implementer (2026-12-02 10:29-10:35), by nodo's desktop "Send pending emails" (two
+  presses on the Pending events page) on the 10 events left waiting by P01/P02: Odoo rows
+  written for them: messages 5421 and 5423 (Receptions on 234, Joel follower 772, access token
+  set), 5424 (Reception on 248, follower 773), 5422 (rating request on 234 + rating_rating 10,
+  held), notifications 369-372; Marc's notices 5391/5395/5397 (notifications 361-363) and the
+  Receptions 369/371/372 emailed to the Mailtrap sandbox (6 emails, notifications now `sent`;
+  370 stays `ready`, held); events 8-10 skipped (tasks 252/253/255 gone). The first press failed
+  every send ("load_vista failed": email_out's body didn't compile), fixed, the second sent.
+  Then in nodo's web in an isolated tab as Mitchell (closed after): project.task 256 "ImplP03:
+  rating check" (quick add in Office Design's In Progress, then dragged to Done; messages
+  5425-5426, event 11) → Send pending emails: rating_rating 11 (row 9's shape) and request 5427
+  (held). 256 left in Done. nodo's SQLite: outbox rebuilt by ingress.sh (states retry/held,
+  sent_count), action_log gained event_id. tests/notify.sql re-run: `rating_rating` trigger added
+  (21 tables), still no tables or columns
 
 ## Decisions
 - **No scheduled jobs (the user, 2026-12-02, P03 Q-E1):** nothing runs on a schedule (Vantage on

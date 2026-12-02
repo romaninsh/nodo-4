@@ -73,10 +73,9 @@ fn tell(mail, msg_row, recipients, force, author, at) {
         pids.push(pid);
         channels[`${pid}`] = ch.kind;
     }
-    ob::emit(mail.outbox, "notify", msg_row.model, msg_row.res_id,
-        #{ message_id: msg_row.id, partner_ids: pids,
-           payload: #{ channels: channels, author_uid: author.id, author_partner_id: author.partner_id, subject: msg_row.subject } },
-        mail.action, author.id, at)
+    // The record's name, when the message builder knew it (`record_name`, kept out of the
+    // message row by notify()); else the sender falls back to the message's subject.
+    ob::notify_event(mail.outbox, msg_row, pids, channels, author, msg_row.record_name, msg_row.record_company_id, #{}, mail.action, at)
 }
 
 // Inserts `msg` and notifies `users` (rows with `partner_id`: person rows, or #{ partner_id })
@@ -84,7 +83,10 @@ fn tell(mail, msg_row, recipients, force, author, at) {
 // the message id. The "assigned to you" notices of to-dos, tasks and activities, invitations,
 // the conversion's notice.
 fn notify(mail, msg, users, author, at) {
-    let mid = mail.messages.insert(msg);
+    // `record_name` (set by builders such as m::assigned) is for the event, not a column.
+    let ins = msg;
+    if ins.contains("record_name") { ins.remove("record_name"); }
+    let mid = mail.messages.insert(ins);
     for u in users { mail.message_partners.insert(#{ mail_message_id: mid, res_partner_id: u.partner_id }); }
     let row = msg;
     row.id = mid;
@@ -103,12 +105,12 @@ fn followers(mail, mid, msg, partner_ids, author, at) {
     tell(mail, row, rs, (), author, at)
 }
 
-// A customer email on message `mid` (already written, `msg` its row map): its message_partner
-// row, an email notification for `partner` (a `partner` row, with `email`) and the event (the
-// conversion's Reception).
-fn notify_email(mail, mid, msg, partner, author, at) {
-    mail.message_partners.insert(#{ mail_message_id: mid, res_partner_id: partner.id });
-    let row = msg;
-    row.id = mid;
-    tell(mail, row, [#{ partner_id: partner.id, email: partner.email, share: true }], "email", author, at)
+// Addresses message `mid` (already written) to `partner` (a `partner` row, with `email`) by
+// email: its message_partner row and an email notification left `ready`, by
+// `author_partner_id`. No event: the caller is the sender handling one (P03: a stage email or
+// rating request to the customer; later a message posted to a customer from the composer).
+fn address_email(mail, mid, partner, author_partner_id, at) {
+    let pid = parse_int(`${partner.id}`);
+    mail.message_partners.insert(#{ mail_message_id: mid, res_partner_id: pid });
+    mail.notifications.insert(notification_row(mid, pid, #{ kind: "email", email: partner.email }, #{ partner_id: author_partner_id }, at));
 }

@@ -2,7 +2,7 @@ import { Mail, Smile } from "lucide-react";
 
 // The cue on a project column's title when moving a task there writes to the customer (the
 // user's Q-B6): an envelope (the stage's email template) and a smiley (a rating request).
-// Nothing is sent by the move itself: the email is queued for the processor (P03).
+// Nothing is sent by the move itself: the admin's Send pending emails sends it (P03).
 export function ColumnCue({ hasTemplate, rates, templateName }: { hasTemplate?: boolean | null; rates?: boolean | null; templateName?: string | null }) {
   if (!hasTemplate && !rates) return null;
   return (

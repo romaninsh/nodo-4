@@ -52,6 +52,11 @@ export function shortDateTime(iso: string, now = new Date()) {
   return d.toLocaleString("en-US", { month: "short", day: "numeric", ...year, hour: "numeric", minute: "2-digit" });
 }
 
+// A server timestamp as UTC: Odoo's datetimes come without a zone ("2026-12-02T01:13:26").
+export function fromServer(iso: string): string {
+  return iso.endsWith("Z") || iso.includes("+") ? iso : `${iso}Z`;
+}
+
 // A date without time ("2028-11-28"): "Nov 28", with the year when it isn't this year.
 export function shortDate(ymd: string, now = new Date()) {
   const [y, m, d] = ymd.slice(0, 10).split("-").map(Number);
