@@ -4,6 +4,8 @@
 // tables: the action passes the rows. The guards at the end take table handles and refuse
 // with the actions' texts. Spec: agents/chunks/09-convert/notes/task-screen.md, "Who may open it".
 
+import "mail/followers" as fl;
+
 fn has_id(list, id) {
     if list == () { return false; }
     let want = parse_int(`${id}`);
@@ -62,7 +64,7 @@ fn chatter_may(t, person, assignee, follower, need) {
 // The refusal when chatter_may says no.
 fn chatter_refusal(t, person, assignee, follower) {
     if t != () && t.project_id != () && task_level(t, person, assignee, follower) != () {
-        return "Only Project users can change this task's followers";
+        return "Only project users can change this task's followers";
     }
     if t != () && t.project_id == () && follower { return "Only its assignees can change this to-do"; }
     not_on_it(t)
@@ -129,6 +131,29 @@ fn require_chatter(ctx, need) {
         fail(chatter_refusal(ctx.t, ctx.person, ctx.assignee, ctx.follower));
     }
     ctx
+}
+
+// ---- P01, the project board's actions (agents/chunks/P01-boards/notes/move-task.md).
+
+// A Project user or manager (Odoo's project.group_project_user), else refused.
+fn require_project_user(person) {
+    if person == () || !(person.is_project_user == true || person.is_project_manager == true) {
+        fail("Only project users can change tasks");
+    }
+}
+
+// May `person` change project task `t` (a `task` row)? A Project user who can read it (Odoo's
+// task rules, task_level); refused in the actions' words. `assignees` is table("task_user"),
+// `followers` table("follower").
+fn require_task_write(assignees, followers, t, person) {
+    require_project_user(person);
+    if t == () || t.project_id == () { fail("You can't open this task"); }
+    let me = parse_int(`${person.id}`);
+    let assignee = is_assignee(assignees, parse_int(`${t.id}`), me);
+    let follower = fl::is_following(followers, "project.task", parse_int(`${t.id}`), person.partner_id);
+    let level = task_level(t, person, assignee, follower);
+    if level == () { fail("You can't open this task"); }
+    if level != "write" { fail("Only project users can change tasks"); }
 }
 
 // The message `mid` (a `messages` handle), refused unless it is on record (model, res_id).

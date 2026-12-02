@@ -4,8 +4,12 @@ import { observer, useConnection } from "@vantage-ui/client/react";
 import { auth } from "./auth";
 import { SignIn } from "./pages/SignIn";
 import { Shell } from "./pages/Shell";
-import { TODO_HOME, taskPath, viewPath } from "./lib/routes";
+import { PROJECT_HOME, TODO_HOME, lastArea, projectPath, projectTaskPanelPath, taskPath, viewPath } from "./lib/routes";
 const TaskPage = lazy(() => import("./pages/TaskPage").then((m) => ({ default: m.TaskPage })));
+// The Project area loads only when opened (the To-do board stays light on a phone).
+const ProjectsPage = lazy(() => import("./pages/ProjectsPage").then((m) => ({ default: m.ProjectsPage })));
+const ProjectOnly = lazy(() => import("./pages/ProjectsPage").then((m) => ({ default: m.ProjectOnly })));
+const ProjectBoard = lazy(() => import("./pages/ProjectBoard").then((m) => ({ default: m.ProjectBoard })));
 const Gallery = lazy(() => import("./pages/Gallery").then((m) => ({ default: m.Gallery })));
 
 // Where the form panel was opened from (board or list, with their filters), so closing it
@@ -51,12 +55,17 @@ export const App = observer(() => {
           </Suspense>
         }
       />
+      {/* P01: the projects overview and a project's board (with a task's side panel). */}
+      <Route path={PROJECT_HOME} element={<Suspense fallback={<p className="p-6">Loading…</p>}><ProjectOnly uid={uid}><ProjectsPage uid={uid} onSignedOut={refresh} /></ProjectOnly></Suspense>} />
+      <Route path={projectPath(":projectId")} element={<Suspense fallback={<p className="p-6">Loading…</p>}><ProjectOnly uid={uid}><ProjectBoard uid={uid} onSignedOut={refresh} /></ProjectOnly></Suspense>} />
+      <Route path={projectTaskPanelPath(":projectId", ":taskId")} element={<Suspense fallback={<p className="p-6">Loading…</p>}><ProjectOnly uid={uid}><ProjectBoard uid={uid} onSignedOut={refresh} /></ProjectOnly></Suspense>} />
       {/* The old addresses (before the areas), kept for links and bookmarks. */}
       <Route path="/list" element={<Moved to={viewPath("list")} />} />
       <Route path="/calendar" element={<Moved to={viewPath("calendar")} />} />
       <Route path="/activity" element={<Moved to={viewPath("activity")} />} />
       <Route path="/task/:id" element={<MovedTask />} />
-      {/* `/` and anything unknown: the To-do area, the only one so far. */}
+      {/* `/`: the area used last (P01); anything unknown: To-do. */}
+      <Route path="/" element={<Moved to={lastArea() === "project" ? PROJECT_HOME : TODO_HOME} />} />
       <Route path="*" element={<Moved to={TODO_HOME} />} />
     </Routes>
   );

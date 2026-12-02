@@ -25,6 +25,7 @@ body: |
   // A to-do: its assignees only (chunk 03). Chunk 09: a project task as Odoo's mail lets its
   // readers (lib/task_access.rhai:chatter_may); the row rules are lifted, so asked here.
   import "task_access" as acc;
+  let mail = nt::handles(table("message"), table("message_partner"), table("notification"), table("follower"), table("follower_subtype"), table("person"), table("outbox"), "add_followers");
   let ctx = acc::chatter_context(table("todo_detail"), table("todo_user"), table("follower"), table("person"), "project.task", tid, me);
   acc::require_chatter(ctx, "write");
   let t = ctx.t;
@@ -57,6 +58,6 @@ body: |
     let text = if args.message == () { "" } else { `${args.message}` };
     let to = [];
     for pid in added { to.push(#{ partner_id: pid }); }
-    notice = nt::notify_inbox(table("message"), table("message_partner"), table("notification"), m::invite(tid, t.name, text, author, at), to, author);
+    notice = nt::notify(mail, m::invite(tid, t.name, text, author, at), to, author, at);
   }
   #{ added: added.len(), message_id: notice }

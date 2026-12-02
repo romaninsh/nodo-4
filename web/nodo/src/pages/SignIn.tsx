@@ -46,7 +46,7 @@ export function SignIn({ notice, onSignedIn }: { notice?: string; onSignedIn: ()
     <div className="flex min-h-dvh items-center justify-center p-4">
       <Card className="w-full max-w-sm p-6">
         <h1 className="mb-1 text-xl font-semibold">To-do</h1>
-        <p className="mb-5 text-sm text-muted-foreground">Sign in with your Odoo login.</p>
+        <p className="mb-5 text-sm text-muted-foreground">Sign in with your company login.</p>
         <form onSubmit={submit} className="space-y-3">
           <label className="block text-sm font-medium">
             Login

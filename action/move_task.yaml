@@ -1,0 +1,90 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Drag a card to another stage of its project's board, or within one (Shift+←/→ too). Odoo's
+# write() with a stage, through the one stage writer (lib/task/write.rhai): stage,
+# date_last_stage_update, date_end (folded stages), duration_tracking, the state back to In
+# Progress unless closed or waiting, ONE tracking message (Stage Changed) under the newest
+# message, its followers told (Odoo's rows by their preference, and an event); the stage's
+# template and rating request as events for the processor (P03), nothing sent here. Then Odoo's
+# resequence of the target column. The assignees' personal columns are never touched.
+# A row action of the board's cards (`board_task`); the body works on the task's `task` row.
+# Spec: agents/chunks/P01-boards/notes/move-task.md, events.md.
+# atomic: the task, the column's sequences, the message, its notifications and the events
+# land together or not at all.
+# Returns #{ stage_id, sequence, events: [kinds] } (the board's message, Q-B6).
+kind: script
+label: Move to stage
+table: board_task
+atomic: true
+params:
+  stage_id: { type: int }
+  # The card it was dropped below (() = the top of the column).
+  after_id: { type: int, required: false }
+  # The board shows closed tasks too (the "Closed" filter): they count in the resequence.
+  include_closed: { type: bool, required: false }
+body: |
+  import "task_access" as acc;
+  import "task/stage" as st;
+  import "task/write" as wr;
+  import "mail/notify" as nt;
+
+  let me = session.uid;
+  if me == () { fail("Sign in first"); }
+  let tid = parse_int(`${row.id}`);
+  let t = table("task").get(tid);
+  let author = table("person").get(me);
+  // The row rules are lifted in this action: Odoo's task rules, checked here.
+  acc::require_task_write(table("task_user"), table("follower"), t, author);
+  if args.stage_id == () { fail("Pick a stage"); }
+  let pid = parse_int(`${t.project_id}`);
+  let new_stage = st::project_stage(table("project_column"), table("task_stage"), pid, args.stage_id);
+  let sid = parse_int(`${new_stage.id}`);
+  let old_stage = if t.stage_id == () { () } else { table("task_stage").get(parse_int(`${t.stage_id}`)) };
+  let at = now();
+  let same = t.stage_id != () && parse_int(`${t.stage_id}`) == sid;
+  let mail = nt::handles(table("message"), table("message_partner"), table("notification"), table("follower"), table("follower_subtype"), table("person"), table("outbox"), "move_task");
+  let w = wr::handles(mail, table("task"), table("task_stage"), table("project_column"), table("task_dependency"), table("project"), table("task_recurrence"), table("task_user"), table("personal_stage"), table("task_tag"));
+
+  // The target column as the board shows it, before the drop (one query).
+  let with_closed = args.include_closed == true;
+  let cards = [];
+  for c in table("task").where("project_id", pid).where("stage_id", sid).list() {
+    if !st::shown(c, with_closed) { continue; }
+    c.nid = parse_int(`${c.id}`);
+    cards.push(c);
+  }
+  let before = st::task_order(cards);
+
+  // The stage write, its message, notices and events.
+  let events = [];
+  let change = st::combine(t, st::stage_change(t, old_stage, new_stage, at), ());
+  if change != () {
+    events = wr::write(w, t, change, old_stage, new_stage, author, at).events;
+  }
+
+  // Odoo's resequence of the target column (a drop on a folded column doesn't reorder).
+  let seq = t.sequence;
+  if new_stage.fold != true || args.after_id != () || same {
+    let moved = #{ nid: tid, priority: t.priority, sequence: t.sequence, state: if change != () && change.state != () { change.state } else { t.state }, date_deadline: t.date_deadline };
+    let after = if args.after_id == () { () } else { parse_int(`${args.after_id}`) };
+    // Same column and same place: no write at all.
+    let unchanged = false;
+    if same {
+      let old_pos = -1;
+      let new_pos = 0;
+      let k = 0;
+      for c in before {
+        if c.nid == tid { old_pos = k; continue; }
+        k += 1;
+        if after != () && c.nid == after { new_pos = k; }
+      }
+      unchanged = old_pos == new_pos;
+    }
+    if !unchanged {
+      let writes = st::resequence(before, moved, after, same);
+      for w2 in writes {
+        table("task").patch(w2.id, #{ sequence: w2.sequence });
+        if w2.id == tid { seq = w2.sequence; }
+      }
+    }
+  }
+  #{ stage_id: sid, sequence: seq, events: events }

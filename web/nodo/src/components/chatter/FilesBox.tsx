@@ -6,7 +6,7 @@ import { fullDate, sizeLabel, type ChatFile } from "@/lib/chatter";
 import { useConfirm } from "@/components/Confirm";
 import type { Act } from "./types";
 
-export const NO_FILE_CONTENTS = "Add and open files in Odoo for now.";
+export const NO_FILE_CONTENTS = "Adding and opening files comes later.";
 
 // The Files box: name, size, who, when, and Remove (Q-C4 option A, Q-C7). With two or more
 // files, "Select files" deletes several after one confirmation.

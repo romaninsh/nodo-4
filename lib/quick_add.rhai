@@ -75,6 +75,41 @@ fn parse(text) {
     #{ keywords: true, priority: priority, tag_words: tag_words, user_words: user_words, tokens: out, raw: text }
 }
 
+// The person an @word names among `people` (person rows: colleagues): the exact login, else
+// the only one whose name contains the word; () when none or several. To-do's quick add and
+// the project board's (P01) both read @words this way.
+fn match_user(word, people) {
+    let found = [];
+    for x in people { if x.login == word { found.push(x); } }
+    if found.len() != 1 {
+        found = [];
+        let lw = word.to_lower();
+        for x in people {
+            let n = x["partner.name"];
+            if n != () && n.to_lower().contains(lw) { found.push(x); }
+        }
+    }
+    if found.len() == 1 { found[0] } else { () }
+}
+
+// The people the @words name (P01 review #7): `people` the colleague rows, `skip_uid` a user
+// never added (To-do: me, already on it; () for none). Returns #{ users, resolved }: person
+// rows with `uid`, without repeats, and the words that named someone (they leave the title).
+fn resolve_users(people, words, skip_uid) {
+    let users = [];
+    let resolved = [];
+    for w in words {
+        let u = match_user(w, people);
+        if u == () { continue; }
+        resolved.push(w);
+        let uid = parse_int(`${u.id}`);
+        let dup = skip_uid != () && uid == skip_uid;
+        for x in users { if x.uid == uid { dup = true; } }
+        if !dup { u.uid = uid; users.push(u); }
+    }
+    #{ users: users, resolved: resolved }
+}
+
 // The cleaned title: taken words go with the whitespace before them; an @word stays unless
 // it is in `resolved` (the user words the action could assign). Trimmed.
 fn name(parsed, resolved) {

@@ -85,6 +85,25 @@ fn create(tags, name, lang, color) {
     id
 }
 
+// The quick adds' #words (P01 review #7): each cleaned word's tag, found by name (`find`) or
+// created (`create`), one per spelling group; returns the tag ids. `tags` is table("tag").
+fn ids_for_words(tags, words, lang) {
+    let all = tags.list();
+    let out = [];
+    for n in clean_names(words) {
+        let id = find(all, n.name, lang, ());
+        if id == () { id = create(tags, n.name, lang, ()); }
+        if !out.contains(id) { out.push(id); }
+    }
+    out
+}
+
+// ids_for_words, then a link row per tag on `task_id` (`links` is the link table: todo_tag,
+// task_tag).
+fn link_words(tags, links, task_id, words, lang) {
+    for id in ids_for_words(tags, words, lang) { links.insert(#{ project_task_id: task_id, project_tags_id: id }); }
+}
+
 // `names` renamed to `label` in `lang`: that key set, en_US too when it is missing, the other
 // languages kept (Odoo's write on a translated field).
 fn renamed(names, label, lang) {

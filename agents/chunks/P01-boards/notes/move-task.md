@@ -94,6 +94,35 @@ of the save (Odoo's single message per write: Title 1, Priority 2, Assignees 3, 
 Deadline 7), posted with subtype 30 when the stage changed, the state's subtype when only the
 state changed, else a note (as now). No resequence (Odoo's form doesn't). Same events.
 
+## Closing frees waiting tasks (as Odoo, studied 2026-12-02 02:35-02:37)
+
+The user's Q-B3. Odoo: `state` is a stored computed field depending on `depend_on_ids.state`
+(`_compute_state` :398), recomputed on every task waiting on the one whose state changed;
+mail.thread tracks computed fields (`_compute_field_value`), so each changed dependant gets its
+own tracking message. Observed in Office Design (dependencies on) with 240 "blocker one", 241
+"blocker two", 242 waiting on 240, 243 waiting on 240 and 241, 244 waiting on 240 but forced Done:
+
+| action | the closed/reopened task | each dependant whose state changes | dependants that don't change |
+|---|---|---|---|
+| 240 → Done (02:36:15) | state, `date_last_stage_update`, stamps; tracking 5379 `In Progress → <b>Done</b> <i>(State)</i>`, subtype 35, under its newest message | 242 Waiting → In Progress: **only** `state` and `write_uid`/`write_date` (the closer, same instant); `date_last_stage_update` and `duration_tracking` **not** touched; ONE tracking message 5380 `<div>Waiting → <b>In Progress</b> <i>(State)</i>\n</div>`, `message_type` tracking, subtype **Task In Progress (31)**, author the closer (partner 3), `record_company_id` 1, `email_add_signature` true, parent = 242's newest message (5373, its Reception), posted after the closed task's | 243 (still waits on 241) and 244 (closed): no write, no message |
+| 240 → In Progress (02:36:29) | tracking 5381 `Done → <b>In Progress</b>`, subtype 31, under 5379 | 242 In Progress → Waiting: `state` + write stamps only; message 5382 `<div>In Progress → <b>Waiting</b> <i>(State)</i>\n</div>`, subtype **Task Waiting (36)**, parent 5380 | 243, 244 untouched |
+
+- No `mail_notification` rows for 5380/5382: nobody followed subtypes 31/36 on 242. Followers
+  of those subtypes would be notified like any tracking message (`st::post_tracking` does).
+- Only dependants in a project with `allow_task_dependencies` are recomputed; a closed dependant
+  never changes; a dependant still waiting on another open task stays Waiting.
+- Rule for an open dependant when a blocker reopens: any open state (In Progress, Changes
+  Requested, Approved) → Waiting.
+- Closing a **repeating** task whose next occurrence is created: the dependants wait on the new
+  occurrence (Odoo copies the dependency rows), so the net is no change: no write, no message
+  (237 in recurrence-next.md). Compute the dependants after creating the occurrence.
+
+**The implementer's build matches this**: `set_task_state` / `save_task` patch only `state`
+(the hook stamps `write_*`) and post one State line with the new state's subtype through
+`st::post_tracking` (newest-message parent, followers told), after the closed task's message.
+Scenario `close-frees-waiting` asserts it; it now also asserts the untouched
+`date_last_stage_update` and the Waiting message's subtype 36.
+
 ## How it is checked
 
 Scenario `move-to-in-progress` (+ 6 what-ifs), `reorder-in-column`, `panel-saves-stage`.

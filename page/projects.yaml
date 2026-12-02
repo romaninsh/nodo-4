@@ -18,3 +18,5 @@ body:
         company_id: { label: Company, link: company }
         active: { label: Active }
       default_sort: { column: label, direction: asc }
+      # P01: the star (toggle_favorite writes my favourite row and the project's stamps).
+      row_actions: [toggle_favorite]

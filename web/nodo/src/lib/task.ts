@@ -41,9 +41,11 @@ export function timeInStage(tracking: unknown, now = new Date()): string | undef
 }
 
 // What convert_to_task answers, and the toast that says it (mockups/convert.html §3).
-export type ConvertResult = { task_id: number | string; project: string; email: "sent" | "failed" | "none"; email_to?: string | null; email_error?: string | null };
+// P01 (the user's Q-B2): the email is queued as an event, never sent inside the conversion.
+export type ConvertResult = { task_id: number | string; project: string; email: "sent" | "failed" | "queued" | "none"; email_to?: string | null; email_error?: string | null };
 export function convertToast(r: ConvertResult): { text: string; warn: boolean } {
   const head = `Converted to a task in ${r.project}.`;
+  if (r.email === "queued") return { text: `${head} ${r.email_to} will be emailed.`, warn: false };
   if (r.email === "sent") return { text: `${head} Email sent to ${r.email_to}.`, warn: false };
   if (r.email === "failed") return { text: `${head} The email to ${r.email_to} wasn't sent: ${r.email_error ?? "unknown error"}.`, warn: true };
   return { text: head, warn: false };
@@ -55,3 +57,27 @@ export type ConvertPreview = { project: string; stage?: string | null; customer?
 // A to-do's old link after it became a project task, and the panel's line about it.
 export const convertedNote = (project: string | null | undefined) =>
   `This to-do was converted into a task${project ? ` in ${project}` : ""}.`;
+
+// A task's states on a card's state button and in its menu (P01, card-actions.md), with
+// Odoo's colours: grey ring In Progress, orange ! Changes Requested, green ✓ Approved, red ✕
+// Cancelled, green ✔ Done, blue Waiting.
+export type TaskState = "01_in_progress" | "02_changes_requested" | "03_approved" | "04_waiting_normal" | "1_done" | "1_canceled";
+export const MENU_STATES: TaskState[] = ["01_in_progress", "02_changes_requested", "03_approved", "1_canceled", "1_done"];
+export const STATE_STYLE: Record<string, { ring: string; mark: string; bar: string }> = {
+  "01_in_progress": { ring: "border-muted-foreground/40 text-transparent", mark: "", bar: "bg-muted-foreground/30" },
+  "02_changes_requested": { ring: "border-amber-500 text-amber-600", mark: "!", bar: "bg-amber-500" },
+  "03_approved": { ring: "border-green-600 text-green-700", mark: "✓", bar: "bg-green-400" },
+  "04_waiting_normal": { ring: "border-sky-600 text-sky-700", mark: "❚❚", bar: "bg-sky-500" },
+  "1_done": { ring: "border-green-600 bg-green-600 text-white", mark: "✔", bar: "bg-green-600" },
+  "1_canceled": { ring: "border-red-600 text-red-600", mark: "✕", bar: "bg-red-500" },
+};
+// The column's progress bar order (Odoo's project progressbar).
+export const BAR_STATES: TaskState[] = ["1_done", "03_approved", "02_changes_requested", "04_waiting_normal", "1_canceled", "01_in_progress"];
+
+// The priority groups of a board grouped by priority (To-do and project boards).
+export const PRIORITY_GROUPS: readonly { value: string; label: string }[] = [
+  { value: "3", label: "Urgent" },
+  { value: "2", label: "High" },
+  { value: "1", label: "Medium" },
+  { value: "0", label: "Low" },
+];

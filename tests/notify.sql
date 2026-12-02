@@ -49,7 +49,13 @@ BEGIN
     'mail_message_reaction',
     'mail_message_res_partner_bookmarked_rel',
     'message_attachment_rel',
-    'ir_attachment'
+    'ir_attachment',
+    -- P01, projects and their boards (agents/chunks/P01-boards/notes/project-board.md "Data")
+    'project_task_type_rel',
+    'project_project',
+    'project_favorite_user_rel',
+    'project_update',
+    'project_milestone'
   ] LOOP
     EXECUTE format('DROP TRIGGER IF EXISTS app_notify ON %I', t);
     EXECUTE format('CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON %I '

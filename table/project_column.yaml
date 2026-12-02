@@ -1,0 +1,57 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# A project board's columns: one row per stage of a project (project_task_type_rel) with what
+# the board shows of the stage, in one query per board (API entity `project_columns`). Read-only.
+# `has_template`: moving a task here asks the customer by email (the stage's template, Odoo's
+# "Request Acknowledgment"); `rates`: it asks for a rating. Both show as a cue on the column
+# title (the user's Q-B6).
+# Spec: agents/chunks/P01-boards/notes/project-board.md, "Data".
+datasource: odoo
+table: project_task_type_rel
+title: Project column
+allow: { actions: [] }
+columns:
+  - { name: id, type: string, flags: [id], expr: 'sql::concat([sql::ident("project_id"), ":", sql::ident("type_id")])' }
+  - { name: project_id, type: int, label: Project, references: project }
+  - { name: type_id, type: int, label: Stage, references: task_stage }
+  - name: label
+    type: string
+    label: English name
+    expr: >-
+      sql::expr("(SELECT st.name->>'en_US' FROM project_task_type st WHERE st.id = project_task_type_rel.type_id)")
+  - name: name_local
+    type: string
+    label: Name
+    flags: [title]
+    expr: >-
+      sql::expr("(SELECT coalesce(st.name->>{}, st.name->>'en_US') FROM project_task_type st WHERE st.id = project_task_type_rel.type_id)", [if session.lang == () || session.lang == "" { "en_US" } else { session.lang }])
+  - name: sequence
+    type: int
+    expr: >-
+      sql::expr("(SELECT st.sequence FROM project_task_type st WHERE st.id = project_task_type_rel.type_id)")
+  - name: fold
+    type: bool
+    label: Folded
+    expr: >-
+      sql::expr("(SELECT coalesce(st.fold, false) FROM project_task_type st WHERE st.id = project_task_type_rel.type_id)")
+  - name: has_template
+    type: bool
+    label: Emails the customer
+    expr: >-
+      sql::expr("(SELECT st.mail_template_id IS NOT NULL FROM project_task_type st WHERE st.id = project_task_type_rel.type_id)")
+  - name: template_name
+    type: string
+    label: Email
+    expr: >-
+      sql::expr("(SELECT t.name->>'en_US' FROM project_task_type st JOIN mail_template t ON t.id = st.mail_template_id WHERE st.id = project_task_type_rel.type_id)")
+  - name: rates
+    type: bool
+    label: Asks for a rating
+    expr: >-
+      sql::expr("(SELECT coalesce(st.rating_active, false) AND st.rating_status = 'stage' AND st.rating_template_id IS NOT NULL FROM project_task_type st WHERE st.id = project_task_type_rel.type_id)")
+  # Odoo's column order (sequence, id) as one sortable key.
+  - name: rank
+    type: string
+    expr: >-
+      sql::expr("(SELECT lpad(coalesce(st.sequence, 0)::text, 10, '0') || '|' || lpad(st.id::text, 10, '0') FROM project_task_type st WHERE st.id = project_task_type_rel.type_id)")
+postgres:
+  listen: [project_task_type, project_task_type_rel]

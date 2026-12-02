@@ -25,6 +25,7 @@ body: |
   import "mail/followers" as fl;
   import "mail/notify" as nt;
   import "task/assignees" as asg;
+  let mail = nt::handles(table("message"), table("message_partner"), table("notification"), table("follower"), table("follower_subtype"), table("person"), table("outbox"), "create_todo");
 
   let me = session.uid;
   if me == () { fail("Sign in first"); }
@@ -111,6 +112,6 @@ body: |
   // "Task Created", then a notice per co-assignee (Odoo's inbox only, Q1/Q2).
   table("message").insert(m::created(id, author, at));
   for u in users {
-    nt::notify_inbox(table("message"), table("message_partner"), table("notification"), m::assigned(id, title, u, author, at), [u], author);
+    nt::notify(mail, m::assigned(id, title, u, author, at), [u], author, at);
   }
   #{ id: id }

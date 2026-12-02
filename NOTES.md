@@ -167,3 +167,13 @@ session was writing at the same time, so the app's numbers are loose.
 | project rule (6 / 8) | 0.12 / 0.09 ms | 0.04 / 0.05 ms | |
 | board open (`/`, Marc, then Mitchell; app) | todo window 10–20 ms (rows above) | todo window 44 ms, under load; todo_user 14 ms | the board's queries didn't change (todo, todo_user, personal_stage rules untouched); the difference is the concurrent writer |
 | task screen and chatter (app) | chatter window 13.1 ms (chunk 09 row) | chatter_message 21.7 ms/query, todo_detail 28 ms, task window 61–66 ms (100 rows) | under the same load; no repeated query, no per-row query |
+
+### Projects and a project's board (P01)
+
+Measured on 2026-12-02 signed in as Mitchell in an isolated tab, query log on, on the demo data.
+
+| screen / action | queries | slowest | notes |
+|---|---|---|---|
+| projects overview (`/project`) | one `projects` window (8 rows, every figure an `expr:` subquery of the same query), people, tags | under 10 ms each | no per-row query, nothing repeated; favourites first is the server's `overview_rank` |
+| board open (`/project/1`, warm) | one `board_task` window (18 cards, 6.6 ms), one `project_column` window (4 rows, 3.6 ms), the project by id, people, tags, subtypes | 6.6 ms | no per-card query, nothing repeated; settled within a second |
+| `move_task` (one drag New → In Progress) | one transaction: the task by id, the target column's cards (one list), the stages, the tracking message, 9 sequence UPDATEs (Odoo's resequence of the column), one outbox INSERT in SQLite when the stage writes to the customer | the move lands in well under a second; the board follows through NOTIFY | the web reads the task by id first (row actions are on `tasks`, the board lists `board_tasks`): one extra get per click |

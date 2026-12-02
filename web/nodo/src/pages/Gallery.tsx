@@ -13,6 +13,7 @@ import { TagsGallery } from "./TagsGallery";
 import { ColumnsGallery } from "./ColumnsGallery";
 import { CalendarGallery } from "./CalendarGallery";
 import { ColourGallery } from "./ColourGallery";
+import { ProjectGallery } from "./ProjectGallery";
 import { AssigneeCell } from "@/components/AssigneeCell";
 import { SharedMark } from "@/components/TodoCard";
 
@@ -239,6 +240,7 @@ export function Gallery() {
       <ColumnsGallery />
       <CalendarGallery />
       <ColourGallery />
+      <ProjectGallery />
     </div>
   );
 }

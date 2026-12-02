@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { CardColorDot, ColorGrid } from "@/components/ColorGrid";
-import { ColorLine } from "@/components/TodoCard";
+import { ColorLine } from "@/components/board/CardShell";
 import { ODOO_COLORS, colorHex, colorName, tagClass, tagDot } from "@/lib/palette";
 import { cn } from "@/lib/utils";
 

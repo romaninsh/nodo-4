@@ -31,7 +31,22 @@ the study). The rows it writes are the spec for P03's processor:
 | `rating_request` | `rating_rating` (res_model project.task, res_id, partner = customer, rated_partner = the single assignee's partner or none, parent project, token, rating 0), message `notification` subtype Note with the survey body, `rating_last_value` 0, `mail_notification`, `mail_mail` | task enters a stage with `rating_active` and `rating_status = 'stage'`, has a customer who isn't the mover |
 | `notify_email` | `mail_notification` (type email) for a partner on a message already written, and the email | a follower or assignee who reads notifications by email (assignment notice 5343 to Marc; Stage Changed / Task Created followers) (Q-B2) |
 
-## Our design
+## As built (2026-12-02, after Q-B1/Q-B2)
+
+- The table is `outbox` in nodo's own SQLite file (data/sessions.db, tests/schema.sql), key
+  `outbox` (table/outbox.yaml), not Odoo's Postgres (Q-B1: losses accepted). Written in the same
+  atomic action as the Odoo rows; SQLite commits after Postgres.
+- Kinds: `stage_template`, `rating_request`, and one channel-neutral `notify` per notice message
+  (`partner_ids` all recipients, `payload.channels` inbox/email per partner), written by the one
+  notice writer lib/mail/notify.rhai for To-do and Project alike (Q-B2). The `notify_email`
+  kind below became `notify`.
+- Project notices write Odoo's notification by the recipient's preference (email ones left
+  `ready`, never mail_mail); To-do's stay inbox (chunk 01's Q1) until the user revisits it.
+- Convert to Task emits `notify` for its notice and Reception instead of calling send_email;
+  Send again emits a `notify` with `payload.again`.
+- Desktop page "Pending events" (page/events.yaml). No API entity.
+
+## Our design (the analyst's, before Q-B1)
 
 ### Table (Q-B1 decides where; recommended: Odoo's Postgres, own table)
 

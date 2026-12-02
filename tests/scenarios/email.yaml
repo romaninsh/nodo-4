@@ -40,7 +40,7 @@ scenarios:
           # an inbox notification isn't email: untouched
           - inbox_sam.notification_status == "sent"
           - inbox_sam.notification_type == "inbox"
-          # nodo-4 never queues email in Odoo
+          # Emails are sent by nodo's own service, not queued here
           - 'table("mail_mail").count() == 0'
         what_if: [provider-down, not-the-author, nothing-to-send]
 
@@ -62,17 +62,6 @@ scenarios:
           # Odoo's queued email is gone all the same: Odoo's Retry has nothing to send twice
           - odoo_queued == ()
           - to_marc.mail_mail_id == ()
-      - step: The service is back and Mitchell presses Send again on the message
-        stub:
-          deliver_email: { ok: true }
-        do: { record: $todo195, action: send_again, args: { message_id: 5203 } }
-        assert:
-          - result.sent == 2
-          - result.failed == 0
-          - to_marc.notification_status == "sent"
-          - to_marc.failure_reason == ()
-          - to_joel.notification_status == "sent"
-          - to_joel.failure_type == ()
 
   not-the-author:
     steps:
@@ -89,41 +78,33 @@ scenarios:
           - result.failed == 0
           - 'table("notification").get(915).notification_status == "sent"'
 
+  # P01 (the user's Q-B2): Send again queues the failed recipients again as one event; the
+  # processor (P03) sends and marks Odoo's rows. Nothing is sent or changed in Odoo here.
   send-again:
     session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-11-29T05:00:00Z
-    stub:
-      deliver_email: { ok: true }
     steps:
       - step: Mitchell presses Send again on his message whose email to Marc failed
         do: { record: $todo195, action: send_again, args: { message_id: 5203 } }
         assert:
-          - result.sent == 2
-          - to_marc.notification_status == "sent"
-          - to_marc.mail_mail_id == ()
-          - odoo_queued == ()
-        what_if: [send-again-fails-again, send-again-no-address, send-again-not-mine, send-again-nothing-failed, send-again-other-todo]
-
-  send-again-fails-again:
-    steps:
-      - step: The email service still can't be reached
-        stub:
-          deliver_email: { fails: "Runtime error: the write gave up after 180s (table: \"mailer_email_out-08db8ccdd231fa95.b_todo\")" }
-        assert:
-          - result.sent == 0
-          - result.failed == 2
+          - result.queued == 1
+          - result.partner_ids == [6]
+          - 'table("outbox").count() == 1'
+          - 'table("outbox").first().kind == "notify"'
+          - 'table("outbox").first().message_id == 5203'
+          - 'table("outbox").first().partner_ids == [6]'
+          - 'table("outbox").first().payload.again == true'
+          - 'table("outbox").first().action == "send_again"'
+          # Odoo's rows wait for the processor
           - to_marc.notification_status == "exception"
-          - 'to_marc.failure_reason == "The email service couldn''t be reached (gave up after 180s)"'
-
-  send-again-no-address:
-    steps:
-      - step: The recipient has no email address
-        do: { record: $todo195, action: send_again, args: { message_id: 5202 } }
+          - to_joel.notification_status == "ready"
+          - 'table("mail_mail").count() == 1'
+      - step: Pressing it again queues another event
+        clock: +1m
+        do: { record: $todo195, action: send_again, args: { message_id: 5203 } }
         assert:
-          - result.failed == 1
-          - result.errors[0].reason == "No Address Ltd has no email address"
-          - 'table("notification").get(913).notification_status == "exception"'
-          - 'table("notification").get(913).failure_type == "mail_email_missing"'
+          - 'table("outbox").count() == 2'
+        what_if: [send-again-not-mine, send-again-nothing-failed, send-again-other-todo]
 
   send-again-not-mine:
     steps:

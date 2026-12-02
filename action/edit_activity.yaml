@@ -22,6 +22,7 @@ body: |
   import "mail/followers" as fl;
   import "mail/notify" as nt;
   import "board" as b;
+  let mail = nt::handles(table("message"), table("message_partner"), table("notification"), table("follower"), table("follower_subtype"), table("person"), table("outbox"), "edit_activity");
   let me = session.uid;
   if me == () { fail("Sign in first"); }
   let tid = parse_int(`${row.id}`);
@@ -67,7 +68,7 @@ body: |
       let sent = `${args.note_text}`;
       sent.replace("\r", "");
       sent.trim();
-      if sent != shown { fail("This note has formatting from Odoo and is kept as it is"); }
+      if sent != shown { fail("This note has formatting that is kept as it is"); }
     } else if new_note != a.note { patch.note = new_note; }
   }
   let old_uid = if a.user_id == () { () } else { parse_int(`${a.user_id}`) };
@@ -96,8 +97,7 @@ body: |
         let ty = if type_id == () { () } else { table("activity_type").get(type_id) };
         label = if ty == () { "" } else { ty.label };
       }
-      nt::notify_inbox(table("message"), table("message_partner"), table("notification"),
-        m::activity_assigned(tid, if a.res_name == () { t.name } else { a.res_name }, label, new_assignee, author, deadline, at), [new_assignee], author);
+      nt::notify(mail, m::activity_assigned(tid, if a.res_name == () { t.name } else { a.res_name }, label, new_assignee, author, deadline, at), [new_assignee], author, at);
     }
   }
   #{ id: aid }

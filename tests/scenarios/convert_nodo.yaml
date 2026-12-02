@@ -2,8 +2,8 @@
 # the task screen's Save (Q-V7). Each root reproduces one of the analyst's reference
 # conversions in Odoo: Office Design with a customer (task 224), AGR - S00035 billable and done
 # (225), Research & Development adding Marc (226), plus Home Construction (the fallback sales
-# order item). The email provider is the action deliver_email, stubbed here; the real send to
-# Mailpit is checked on the running app.
+# order item). P01 (the user's Q-B2): the Reception email is no longer sent by the action; it
+# is an event in nodo's outbox, delivered by P03's processor.
 # Spec: agents/chunks/09-convert/notes/convert.md, email.md, sale-line.md, task-screen.md.
 #
 # Fixture `convert` (built from the board fixture and the demo's rows by read-only SELECTs):
@@ -25,8 +25,6 @@ scenarios:
   nodo-converts-customer:
     session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-11-29T05:00:00Z
-    stub:
-      deliver_email: { ok: true }
     steps:
       - step: The dialog says what will happen in Office Design
         do: { record: $plumber_todo, action: convert_to_task, args: { project_id: 1, preview: true } }
@@ -41,7 +39,8 @@ scenarios:
         do: { record: $plumber_todo, action: convert_to_task, args: { project_id: 1, tag_ids: [9] } }
         assert:
           - result.task_id == 137
-          - result.email == "sent"
+          # P01 (Q-B2): queued as an event, never sent inside the action
+          - result.email == "queued"
           - result.email_to == "Joel Willis"
           - plumber.project_id == 1
           - plumber.stage_id == 1
@@ -82,28 +81,22 @@ scenarios:
           - 'table("message").where("res_id", 137).where("message_type", "auto_comment").first().email_add_signature == false'
           - '`${table("message").where("res_id", 137).where("message_type", "auto_comment").first().parent_id}` == `${table("message").where("res_id", 137).where("subtype_id", 30).first().id}`'
           - 'table("message_partner").where("res_partner_id", 8).count() == 1'
-          # sent by nodo-4: no queued email Odoo could send again
-          - 'table("notification").where("res_partner_id", 8).first().notification_status == "sent"'
+          # Odoo's email notification, left `ready` (P03's processor sends it and marks it);
+          # no queued email Odoo could send itself
+          - 'table("notification").where("res_partner_id", 8).first().notification_status == "ready"'
           - 'table("notification").where("res_partner_id", 8).first().notification_type == "email"'
           - 'table("notification").where("res_partner_id", 8).first().mail_email_address == "joel.willis63@example.com"'
           - 'table("notification").where("res_partner_id", 8).first().is_read == true'
           - 'table("mail_mail").count() == 0'
-        what_if: [nodo-converts-email-fails, convert-refusals]
-
-  nodo-converts-email-fails:
-    steps:
-      - step: The email service answers with an error
-        stub:
-          deliver_email: { fails: "server responded 503: unavailable" }
-        assert:
-          - result.email == "failed"
-          - 'result.email_error == "server responded 503: unavailable"'
-          # the conversion stands; the message shows the failure (Odoo's red envelope)
-          - plumber.project_id == 1
-          - 'table("message").where("res_id", 137).where("subtype_id", 30).count() == 1'
-          - 'table("notification").where("res_partner_id", 8).first().notification_status == "exception"'
-          - 'table("notification").where("res_partner_id", 8).first().failure_type == "unknown"'
-          - 'table("notification").where("res_partner_id", 8).first().failure_reason.contains("503")'
+          # one event for the Reception, to Joel by email (lib/outbox.rhai)
+          - 'table("outbox").count() == 1'
+          - 'table("outbox").first().kind == "notify"'
+          - '`${table("outbox").first().message_id}` == `${table("message").where("res_id", 137).where("message_type", "auto_comment").first().id}`'
+          - 'table("outbox").first().partner_ids == [8]'
+          - 'table("outbox").first().payload.channels["8"] == "email"'
+          - 'table("outbox").first().action == "convert_to_task"'
+          - 'table("outbox").first().state == "pending"'
+        what_if: [convert-refusals]
 
   convert-refusals:
     steps:
@@ -121,7 +114,7 @@ scenarios:
         before: |
           set("todo_user", 990, #{ task_id: 137, user_id: 6, stage_id: 5 });
         do: { record: $plumber_todo, action: convert_to_task, args: { project_id: 1 } }
-        fails: "Only Project users can convert to-dos"
+        fails: "Only project users can convert to-dos"
       - step: Marc tries Research & Development, a team-members-only project he isn't in
         as: { app: nodo, uid: 5, name: "Marc Demo" }
         before: |
@@ -147,8 +140,6 @@ scenarios:
   nodo-converts-billable:
     session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-11-29T05:00:00Z
-    stub:
-      deliver_email: { ok: true }
     steps:
       - step: The dialog says Acme is billed on S00035
         before: |
@@ -162,7 +153,7 @@ scenarios:
       - step: Mitchell's done to-do is converted into AGR - S00035
         do: { record: $plumber_todo, action: convert_to_task, args: { project_id: 13 } }
         assert:
-          - result.email == "sent"
+          - result.email == "queued"
           - plumber.company_id == 1
           - plumber.partner_id == 10
           - plumber.partner_phone == "(603)-996-3829"
@@ -176,7 +167,8 @@ scenarios:
           - 'table("follower").where("res_model", "project.task").where("res_id", 137).where("partner_id", 10).count() == 1'
           - 'table("message").where("res_id", 137).where("subtype_id", 30).first().body == "<div>None → <b>AGR - S00035 - Acme Corporation - Sales Order</b> <i>(Project)</i><br>None → <b>New</b> <i>(Stage)</i><br>None → <b>Acme Corporation</b> <i>(Customer)</i><br>None → <b>S00035 - Senior Architect (Invoice on Timesheets) (Acme Corporation)</b> <i>(Sales Order Item)</i>\n</div>"'
           - 'table("message").where("res_id", 137).where("message_type", "auto_comment").first().body.contains("Dear Acme Corporation,")'
-          - 'table("notification").where("res_partner_id", 10).first().notification_status == "sent"'
+          - 'table("notification").where("res_partner_id", 10).first().notification_status == "ready"'
+          - 'table("outbox").where("kind", "notify").count() == 1'
       # The task screen's Save on the converted task (Q-V7): Odoo's tracking note, as on a to-do.
       - step: Mitchell renames the task, lowers the stars and adds Marc on the task screen
         # The in-memory store keeps one store per table key: the assignee row the conversion
@@ -198,7 +190,7 @@ scenarios:
         before: |
           set(plumber, #{ project_privacy: "portal", project_member_ids: [] });
         do: { record: $plumber, action: save_task, args: { priority: "3" } }
-        fails: "Only Project users can change tasks"
+        fails: "Only project users can change tasks"
       - step: Nothing to save writes nothing
         do: { record: $plumber, action: save_task, args: { priority: "1" } }
         assert:
@@ -209,8 +201,6 @@ scenarios:
   nodo-converts-fallback-line:
     session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-11-29T05:00:00Z
-    stub:
-      deliver_email: { ok: true }
     steps:
       - step: Mitchell converts Call the plumber into Home Construction
         do: { record: $plumber_todo, action: convert_to_task, args: { project_id: 5 } }
@@ -240,4 +230,7 @@ scenarios:
           # "Dear customer", no recipient, nothing to send
           - 'table("message").where("res_id", 137).where("message_type", "auto_comment").first().body.contains("Dear customer,")'
           - 'table("message_partner").count() == 1'
-          - 'table("notification").where("notification_type", "email").count() == 0'
+          # the only email notification is Marc's assignment notice (his preference); the
+          # Reception has no recipient
+          - 'table("notification").where("notification_type", "email").count() == 1'
+          - 'table("notification").where("notification_type", "email").first().res_partner_id == 6'

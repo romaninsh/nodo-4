@@ -1,6 +1,7 @@
 # yaml-language-server: $schema=./action-schema-1.json
 # Mark a message that notified me as read (Odoo's inbox): my notification on it gets
-# is_read and read_date. Nothing when it didn't notify me.
+# is_read and read_date. Nothing when it didn't notify me. An email notice (already read in
+# Odoo's rows) is remembered as seen in nodo's own file (notice_seen, P01).
 # Spec: agents/chunks/03-chatter/notes/send-and-log.md.
 kind: script
 label: Mark as Read
@@ -22,7 +23,15 @@ body: |
   let msg = acc::message_on(table("message"), args.message_id, "project.task", tid);
   let n = 0;
   for x in table("notification").where("mail_message_id", msg.id).where("res_partner_id", author.partner_id).list() {
-    if x.is_read != true {
+    if x.notification_type == "email" {
+      // An email notification is born read (Odoo's row stays as it is): nodo remembers that I
+      // opened it, so To-do's "New · shared by" mark goes (P01, table/email_notice.yaml).
+      let mid = parse_int(`${msg.id}`);
+      if table("notice_seen").where("partner_id", author.partner_id).where("message_id", mid).count() == 0 {
+        table("notice_seen").insert(#{ partner_id: author.partner_id, message_id: mid, seen_at: now() });
+        n += 1;
+      }
+    } else if x.is_read != true {
       table("notification").patch(x.id, #{ is_read: true, read_date: now() });
       n += 1;
     }

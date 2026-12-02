@@ -22,7 +22,7 @@ describe("who may change a tag", () => {
     expect(lockReason(marcs, "5", false)).toBeUndefined();
   });
   it("blocks deleting a tag project tasks use", () => {
-    expect(deleteBlock(tag("1", "Bug", { projectTaskCount: 1 }))).toBe("Used by 1 project task: delete it in Odoo's Project app.");
+    expect(deleteBlock(tag("1", "Bug", { projectTaskCount: 1 }))).toBe("Used by 1 project task, so it can't be deleted here yet.");
     expect(deleteBlock(tag("2", "New Feature", { projectTaskCount: 4 }))).toMatch(/^Used by 4 project tasks/);
     expect(deleteBlock(marcs)).toBeUndefined();
   });

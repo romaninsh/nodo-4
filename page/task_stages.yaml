@@ -1,0 +1,20 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Admin (P01): the stages of projects (read only until P07), each with the projects that use it.
+title: Task stages
+body:
+  - kind: binder
+    name: task_stages
+    observe: task_stage
+    params:
+      allow_add: false
+      allow_edit: false
+      allow_delete: false
+      columns:
+        name_local: { label: Name }
+        sequence: { label: Sequence }
+        fold: { label: Folded }
+        mail_template_id: { label: Email template, link: mail_template }
+        rating_active: { label: Rating requests }
+        rating_template_id: { label: Rating template, link: mail_template }
+        active: { label: Active }
+      default_sort: { column: sequence, direction: asc }

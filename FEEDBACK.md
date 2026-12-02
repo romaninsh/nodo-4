@@ -213,3 +213,43 @@
 - **Workaround**: `schema: schema as never` in `web/nodo/src/main.tsx`, with a comment. The web
   never traverses these relations (they exist for the access rules). Upgrading the client to
   0.7.x removes the cast; not done in this batch.
+
+## `null()` doesn't load in a datasource rule script (P01)
+- **Wanted**: the project stages only, `table.where("user_id", "is", null())`, in the `odoo`
+  datasource's `user_id` rule (multi-tenant.md lists `"is", null()` for rules).
+- **Happened**: the datasource reloaded `valid=false` with ``'null' is a reserved keyword``;
+  `where("user_id", "is", ())` loads but fails at run time ("use null() to match NULL"). The
+  same `null()` works in `run_data_script`.
+- **Workaround**: `with_condition(sql::expr("user_id IS NULL"))` for `task_stage`, which can't
+  run in scenario tests, so the Project actions that read stages are rule exceptions.
+
+## One API entity per table forces a second table key (P01)
+- **Wanted**: `board_tasks` (a project's cards, listed) beside `tasks` (one task by id, its
+  row actions), both over `table/task.yaml`.
+- **Happened**: `entities tasks and board_tasks both observe table task; one entity per
+  table`. And a row action must run on the entity's own table, so `board_tasks` can't offer
+  `move_task`.
+- **Workaround**: `table/board_task.yaml`, a second read-only key over project_task whose rule
+  reaches `task`'s through a `row` relation (no copied SQL). The card actions are now
+  `table: board_task` (their bodies write `task`), so no extra read per click. What stays: 8
+  computed columns are copied from `task.yaml` (same SQL, "keep in step" comments). A
+  `postgres: base: task, inherit: columns` query table read the same rows under the rule
+  (spike, P01 review #4) but can't add the board's own columns next to inherited ones as plainly,
+  and row actions on a query table are unproven. Wanted: one entity's list and by-id reads with
+  different column sets, or a table that extends another's columns.
+- **Also**: scenario steps must name a `board_task` record for these actions (`$c232`), with the
+  fixture carrying the same tasks under both keys (see "Two table keys over one SQL table").
+
+## A row action's awaited result is the record, not the body's answer (P01)
+- **Wanted**: `await task.move_task({...})` to give `move_task`'s `#{ events }` for the toast.
+- **Happened**: `ActionResult.value` is the model; the body's return is only on
+  `$run.<action>.start(args).done`.
+- **Workaround**: the board runs the card's `$run.<action>.start(...)` (as To-do's duplicate does).
+
+## Writes of one action get different `write_date`s (P01)
+- **Wanted**: Odoo's resequence stamps every rewritten card with the transaction's time (task
+  232's column: all `01:13:11`).
+- **Happened**: the `task` hook's `now()` runs per write, so nine cards of one `move_task` get
+  nine timestamps a few ms apart (they can straddle a second).
+- **Workaround**: none; harmless for Odoo. Wanted: a run-level `now()` (the action's clock) in
+  hooks.

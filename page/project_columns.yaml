@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Admin (P01): each project board's columns (its stages, in Odoo's order) with the email and
+# rating cues the web board shows on their titles. Read only.
+title: Project columns
+body:
+  - kind: binder
+    name: project_columns
+    observe: project_column
+    params:
+      allow_add: false
+      allow_edit: false
+      allow_delete: false
+      columns:
+        project_id: { label: Project, link: project }
+        name_local: { label: Column }
+        sequence: { label: Sequence }
+        fold: { label: Folded }
+        has_template: { label: Emails the customer }
+        template_name: { label: Email }
+        rates: { label: Asks for a rating }
+      default_sort: { column: rank, direction: asc }
+      filter: [project_id]

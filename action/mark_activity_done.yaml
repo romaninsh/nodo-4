@@ -19,6 +19,7 @@ body: |
   import "mail/followers" as fl;
   import "mail/notify" as nt;
   import "board" as b;
+  let mail = nt::handles(table("message"), table("message_partner"), table("notification"), table("follower"), table("follower_subtype"), table("person"), table("outbox"), "mark_activity_done");
   let me = session.uid;
   if me == () { fail("Sign in first"); }
   let tid = parse_int(`${row.id}`);
@@ -41,8 +42,8 @@ body: |
   let parent = b::post_parent(table("message").where("model", "project.task").where("res_id", tid).list());
   let mid = table("message").insert(m::activity_done(tid, a, if ty == () { () } else { ty.icon }, args.feedback, originally, author, parent, at));
   // Followers of "Activities" who are internal users, minus me; inbox only.
-  nt::inbox(table("notification"), mid,
-    fl::subtype_recipients(table("follower"), table("follower_subtype"), table("person"), "project.task", tid, 3, author.partner_id), author);
+  nt::followers(mail, mid, #{ model: "project.task", res_id: tid },
+    fl::subtype_recipients(table("follower"), table("follower_subtype"), table("person"), "project.task", tid, 3, author.partner_id), author, at);
   let fb = if args.feedback == () { "" } else { `${args.feedback}` };
   let fb_check = fb;
   fb_check.trim();

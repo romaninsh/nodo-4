@@ -4,15 +4,16 @@
 # and tag changes (notices, followers, personal stage rows), the project, its first stage, its
 # company, the customer and phone (billable projects), the sales order item by Odoo's rule, the
 # state and stage stamps, duration tracking, the project's followers, ONE tracking message
-# (Stage Changed), and the first stage's "Reception of …" message to the customer, whose email
-# nodo-4 then sends itself (Q-V2). Spec: agents/chunks/09-convert/notes/convert.md, email.md,
-# sale-line.md; mockups/convert.html.
+# (Stage Changed), and the first stage's "Reception of …" message to the customer, its email
+# notification left `ready`. P01 (the user's Q-B2): the email is not sent here any more; an
+# event in nodo's outbox (lib/outbox.rhai) asks the processor (P03) to deliver it.
+# Spec: agents/chunks/09-convert/notes/convert.md, email.md, sale-line.md; mockups/convert.html;
+# agents/chunks/P01-boards/notes/events.md.
 #
 # `preview: true` checks and computes the same, writes nothing and returns what would happen
 # (the dialog's consequence line).
-# The writes are one atomic block; the email is sent after it (actions can't run inside one),
-# and a failed send never undoes the conversion: it is returned and the message shows it.
-# Returns #{ task_id, project, email: "sent" | "failed" | "none", email_to, email_error }.
+# The writes and their events are one atomic block.
+# Returns #{ task_id, project, email: "queued" | "none", email_to, email_error: () }.
 kind: script
 label: Convert to Task
 table: todo
@@ -35,6 +36,7 @@ body: |
   import "convert" as cv;
   import "sale_line" as sl;
   import "task_access" as acc;
+  import "task/create" as cr;
 
   let me = session.uid;
   if me == () { fail("Sign in first"); }
@@ -53,7 +55,7 @@ body: |
   if t == () { fail("You are not on this to-do"); }
   if t.project_id != () || t.parent_id != () || t.is_template == true { fail("Only to-dos can be converted"); }
   let author = table("person").get(me);
-  if author == () || author.is_project_user != true { fail("Only Project users can convert to-dos"); }
+  if author == () || author.is_project_user != true { fail("Only project users can convert to-dos"); }
   if args.project_id == () || `${args.project_id}` == "" { fail("Choose a project"); }
   let project = table("project").get(parse_int(`${args.project_id}`));
   if !cv::pickable(project, author) { fail("That project can't be picked"); }
@@ -136,6 +138,7 @@ body: |
   }
 
 
+  let mail = nt::handles(table("message"), table("message_partner"), table("notification"), table("follower"), table("follower_subtype"), table("person"), table("outbox"), "convert_to_task");
   let result = atomic {
     // 4. The assignee and tag links, while the row is still a to-do.
     for r in rels {
@@ -155,31 +158,20 @@ body: |
     for id in link_add { table("todo_tag").insert(#{ project_task_id: tid, project_tags_id: id }); }
     for u in add {
       if u.uid == me { continue; }
-      nt::notify_inbox(table("message"), table("message_partner"), table("notification"), m::assigned(tid, t.name, u, author, at), [u], author);
+      nt::notify(mail, m::assigned(tid, t.name, u, author, at), [u], author, at);
     }
 
     // 5. The task row.
-    let patch = #{
-      project_id: pid,
-      stage_id: stage_id,
-      company_id: company_id,
-      partner_id: customer_id,
-      partner_phone: if customer == () { () } else { project.partner_phone },
-      sale_line_id: if line == () { () } else { line.sale_line_id },
-      sale_order_id: if line == () { () } else { line.sale_order_id },
-      duration_tracking: cv::duration(t.duration_tracking, stage_id, at),
-      write_uid: me,
-    };
+    let patch = cr::project_fields(project, customer, line);
+    patch.stage_id = stage_id;
+    patch.duration_tracking = cv::duration(t.duration_tracking, stage_id, at);
+    patch.write_uid = me;
     if !cv::keeps_state(t.state) {
       patch.state = "01_in_progress";
       patch.date_last_stage_update = m::seconds(at);
     }
     if old_ids.len() == 0 && add.len() > 0 { patch.date_assign = m::seconds(at); }
-    if emailed {
-      let hex = "0123456789abcdef";
-      patch.access_token = random_string(8, hex) + "-" + random_string(4, hex) + "-4" + random_string(3, hex) + "-"
-        + random_string(1, "89ab") + random_string(3, hex) + "-" + random_string(12, hex);
-    }
+    if emailed { patch.access_token = cr::access_token(); }
     table("task").patch(tid, patch);
 
     // 6. The project's followers follow the task (their task subtypes added; none removed).
@@ -192,21 +184,12 @@ body: |
       if f.subtypes != () { for s in f.subtypes { wanted_subtypes.push(parse_int(`${s}`)); } }
       fl::subscribe_adding(table("follower"), table("follower_subtype"), "project.task", tid, fpid, wanted_subtypes);
     }
+    // Told of the conversion by their preference, and an event (lib/mail/notify.rhai).
     let notice_id = ();
     if notify.len() > 0 {
-      notice_id = table("message").insert(cv::converted_notice(tid, author, at));
-      for p in notify {
-        table("message_partner").insert(#{ mail_message_id: notice_id, res_partner_id: p });
-        let u = table("person").where("partner_id", p).first();
-        if u != () && u.share != true && u.active == true {
-          table("notification").insert(m::inbox_notification(notice_id, #{ partner_id: p }, author));
-        } else {
-          let pr = table("partner").get(p);
-          table("notification").insert(#{ author_id: author.partner_id, mail_message_id: notice_id, res_partner_id: p,
-            mail_email_address: if pr == () { () } else { pr.email }, notification_type: "email",
-            notification_status: "ready", is_read: true, read_date: m::seconds(at) });
-        }
-      }
+      let to = [];
+      for p in notify { to.push(#{ partner_id: p }); }
+      notice_id = nt::notify(mail, cv::converted_notice(tid, author, at), to, author, at);
     }
 
     // 7. ONE tracking message: Stage Changed, under the task's last message.
@@ -222,42 +205,22 @@ body: |
     tracking.subtype_id = 30;
     let tracking_id = table("message").insert(tracking);
 
-    // 8. The first stage's template message; to the customer when there is one.
+    // 8. The first stage's template message; an email to the customer when there is one (its
+    // notification left `ready` and an event: P03 sends it). "Dear customer" with no recipient:
+    // nothing to deliver (226).
     let reception = ();
     if rendered != () {
-      reception = table("message").insert(cv::template_message(tid, rendered, author, tracking_id, at));
+      let msg = cv::template_message(tid, rendered, author, tracking_id, at);
+      reception = table("message").insert(msg);
       if customer != () {
-        table("message_partner").insert(#{ mail_message_id: reception, res_partner_id: customer_id });
         fl::subscribe(table("follower"), table("follower_subtype"), "project.task", tid, [customer_id],
           fl::default_subtypes(table("subtype").list(), "project.task", false));
-        table("notification").insert(#{ author_id: author.partner_id, mail_message_id: reception, res_partner_id: customer_id,
-          mail_email_address: customer.email, notification_type: "email", notification_status: "ready",
-          is_read: true, read_date: m::seconds(at) });
+        nt::notify_email(mail, reception, msg, customer, author, at);
       }
     }
     #{ reception: reception, notice: notice_id }
   };
 
-  // 9. The email(s), after the block: a failure is reported, never thrown.
-  let out = #{ task_id: tid, project: project.label, email: "none", email_to: (), email_error: () };
-  for mid in [result.notice, result.reception] {
-    if mid == () { continue; }
-    // "Dear customer" with no recipient: nothing to send (226).
-    if mid == result.reception && !emailed { continue; }
-    let res = ();
-    try {
-      res = actions.send_email(#{ message_id: mid, record_name: t.name });
-    } catch (err) {
-      res = #{ sent: 0, failed: 1, errors: [#{ name: "", reason: `${err}` }], attempts: [], logged: true };
-    }
-    if res.logged != true { for a in res.attempts { log_event(a); } }
-    if mid != result.reception { continue; }
-    out.email_to = customer.name;
-    if res.failed > 0 {
-      out.email = "failed";
-      out.email_error = res.errors[0].reason;
-    } else if res.sent > 0 {
-      out.email = "sent";
-    }
-  }
-  out
+  // The answer: whether the customer will get the Reception email (P03 sends it).
+  #{ task_id: tid, project: project.label, email: if emailed { "queued" } else { "none" },
+     email_to: if emailed { customer.name } else { () }, email_error: () }

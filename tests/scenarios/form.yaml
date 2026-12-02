@@ -59,7 +59,7 @@ scenarios:
           - 'messages.where("res_id", 137).where("message_type", "user_notification").count() == 1'
           - 'messages.where("res_id", 137).where("message_type", "user_notification").first().subject == "You have been assigned to Call the plumber & roofer"'
           - 'messages.where("res_id", 137).where("message_type", "user_notification").first().body.contains("the Task Call the plumber &amp; roofer.")'
-          - 'notices.where("res_partner_id", 6).first().notification_type == "inbox"'
+          - 'notices.where("res_partner_id", 6).first().notification_type == "email"'
           # ONE tracking message: Title, Assignees, Deadline in that order; tags not tracked
           - 'messages.where("res_id", 137).where("message_type", "tracking").count() == 1'
           - 'messages.where("res_id", 137).where("message_type", "tracking").first().body == "<div>Call the plumber → <b>Call the plumber &amp; roofer</b> <i>(Title)</i><br>Mitchell Admin → <b>Mitchell Admin, Marc Demo</b> <i>(Assignees)</i><br>None → <b>Dec 4, 2026, 10:00 AM (GMT+00:00)</b> <i>(Deadline)</i>\n</div>"'

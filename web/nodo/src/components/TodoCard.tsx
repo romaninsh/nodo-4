@@ -1,10 +1,11 @@
-import { useEffect, useState, type DragEvent } from "react";
+import { useEffect, useState } from "react";
+import { CardShell } from "./board/CardShell";
+import { CardTagChips, COLOUR_EVENT } from "./board/cardParts";
 import { plainError } from "@/lib/errors";
 import { observer } from "@vantage-ui/client/react";
 import { Archive, ArchiveRestore, Check, Copy, EllipsisVertical, Trash2, MoveRight } from "lucide-react";
 import { ActivityBadge } from "./activities/live";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,7 +16,6 @@ import {
 import { cn } from "@/lib/utils";
 import { stageName } from "@/lib/columns";
 import { idList, initials, relativeDeadline } from "@/lib/format";
-import { colorHex, tagClass } from "@/lib/palette";
 import { isClosed } from "@/lib/task";
 import type { Stages, Todos } from "../vantage.gen";
 import { deleteText, useConfirm } from "./Confirm";
@@ -27,7 +27,7 @@ import { ColorGrid } from "./ColorGrid";
 import { PriorityStars } from "./PriorityStars";
 import { Sheet, SheetItem } from "./chatter/bits";
 import { sharedLabel } from "@/lib/seen";
-import { cardTags, type TagOption } from "@/lib/tags";
+import type { TagOption } from "@/lib/tags";
 
 export type Activity = { state: string | null; icon: string | null; title: string | null };
 
@@ -53,12 +53,6 @@ export function SharedMark({ name, className }: { name: string; className?: stri
 }
 
 
-// Key C on a focused card (Board) asks that card to open its colours.
-export const COLOUR_EVENT = "nodo:card-colour";
-export function openCardColours(id: string) {
-  window.dispatchEvent(new CustomEvent(COLOUR_EVENT, { detail: id }));
-}
-
 // A picked colour shows at once; the server's value (or a failure) takes over.
 export function useColorPick(todo: Todos, onError: (msg: string) => void) {
   const [override, setOverride] = useState<number | undefined>();
@@ -76,47 +70,6 @@ export function useColorPick(todo: Todos, onError: (msg: string) => void) {
   return { color: override ?? todo.color, pick };
 }
 
-// The card colour as a 4 px line down the left edge, inside the rounded corner (none for
-// "No colour"). Its parent is `relative overflow-hidden`.
-export function ColorLine({ color, className }: { color: number | null | undefined; className?: string }) {
-  const hex = colorHex(color);
-  if (!hex) return null;
-  return <span aria-hidden data-color-line className={cn("pointer-events-none absolute inset-y-0 left-0 w-1", className)} style={{ backgroundColor: hex }} />;
-}
-
-// A card's tag chips (card-tags.md): colour-0 tags ("Hide on cards") left off; more than 8
-// show 7 and "+N", which shows them all on this card (until the board reloads). A chip click
-// opens the to-do, as the rest of the card; "+N" doesn't.
-export function CardTagChips({ tags }: { tags: { id: string; label: string | null; color: number | null }[] }) {
-  const [all, setAll] = useState(false);
-  const { shown, more } = cardTags(tags, all);
-  if (!shown.length) return null;
-  return (
-    <div className="mt-2 flex flex-wrap gap-1">
-      {shown.map((t) => (
-        <span key={t.id} className={cn("rounded-full px-2 py-0.5 text-xs", tagClass(t.color))}>
-          {t.label}
-        </span>
-      ))}
-      {more > 0 && (
-        <button
-          type="button"
-          title="Click to show more"
-          aria-label={`Show ${more} more tags`}
-          className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground hover:bg-accent"
-          onClick={(e) => {
-            e.stopPropagation();
-            setAll(true);
-          }}
-          onKeyDown={(e) => e.stopPropagation()}
-        >
-          +{more}
-        </button>
-      )}
-    </div>
-  );
-}
-
 type Result = Promise<{ ok: boolean; error?: { message: string } }>;
 
 type CardProps = {
@@ -130,7 +83,6 @@ type CardProps = {
 };
 
 export const TodoCard = observer(({ todo, stageId, lookups, onDropAfter, focused, onFocusCard, onOpen }: CardProps) => {
-    const [over, setOver] = useState(false);
     const confirm = useConfirm();
     const toast = useToast();
     const onDuplicated = useDuplicated();
@@ -215,48 +167,61 @@ export const TodoCard = observer(({ todo, stageId, lookups, onDropAfter, focused
 
     return (
       <>
-      <Card
-        data-card-id={todo.id}
-        tabIndex={0}
-        role="article"
-        aria-label={todo.name ?? "To-do"}
-        onFocus={onFocusCard}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && e.target === e.currentTarget) onOpen?.();
-        }}
-        // A click on the card opens its form (not on its stars, check or menus).
-        onClick={(e) => {
-          if ((e.target as HTMLElement).closest("button,a,input,[role=menu],[role=menuitem]")) return;
-          onOpen?.();
-        }}
-        {...longPress}
-        draggable
-        onDragStart={(e: DragEvent) => e.dataTransfer.setData("text/todo", todo.id)}
-        onDragOver={(e: DragEvent) => {
-          if (!onDropAfter) return;
-          e.preventDefault();
-          e.stopPropagation();
-          setOver(true);
-        }}
-        onDragLeave={() => setOver(false)}
-        onDrop={(e: DragEvent) => {
-          if (!onDropAfter) return;
-          e.preventDefault();
-          e.stopPropagation();
-          setOver(false);
-          const dragged = e.dataTransfer.getData("text/todo");
-          if (dragged && dragged !== todo.id) onDropAfter(dragged, todo.id);
-        }}
-        className={cn(
-          // shrink-0: overflow-hidden (for the colour line's corners) would let a full column squash cards.
-          "group relative shrink-0 overflow-hidden p-3 outline-none focus-visible:ring-2 focus-visible:ring-ring",
-          focused && "ring-2 ring-ring",
-          over && "shadow-[0_3px_0_0_var(--ring)]",
-          isFresh && "animate-[fresh_1.6s_ease-out] border-primary/40",
-        )}
+      <CardShell
+        id={todo.id}
+        label={todo.name ?? "To-do"}
+        color={color}
+        dim={dim || archived}
+        fresh={isFresh}
+        focused={focused}
+        onFocusCard={onFocusCard}
+        onOpen={onOpen}
+        onDropAfter={onDropAfter}
+        extra={longPress}
+        footer={
+        <div className="mt-2 flex items-center gap-1">
+          <div className={cn("flex items-center", dim && "opacity-50")}>
+            {/* set_priority gets the clicked star; the server clears the lit top one. */}
+            <PriorityStars value={priority} hover buttonClassName="p-2 md:p-1" onChange={(_, star) => void run(todo.set_priority({ priority: String(star) }))} />
+            {/* Chunk 04: a click opens the activity popover. */}
+            <ActivityBadge todoId={todo.id} title={todo.name ?? ""} state={activity?.state ?? null} icon={activity?.icon ?? null} label={activity?.title} className="ml-1" />          </div>
+          <div className="ml-auto flex items-center gap-1">
+            {assignees.length > 1 && (
+              <div className={cn("flex items-center", dim && "opacity-50")}>
+                {shown.map((a) => (
+                  <span
+                    key={a.id}
+                    title={a.name ?? ""}
+                    className="-ml-1 flex size-6 items-center justify-center rounded-full border-2 border-card bg-primary/15 text-[10px] font-semibold text-primary"
+                  >
+                    {initials(a.name)}
+                  </span>
+                ))}
+                {assignees.length > 2 && (
+                  <span className="-ml-1 flex size-6 items-center justify-center rounded-full border-2 border-card bg-muted text-[10px] font-semibold">
+                    +{assignees.length - 1}
+                  </span>
+                )}
+              </div>
+            )}
+            <button
+              aria-label={done ? "Mark as to-do" : "Mark as done"}
+              aria-pressed={done}
+              title={done ? "Mark as to-do" : "Mark as done"}
+              onClick={() => void toggleDone()}
+              className={cn(
+                "flex size-11 items-center justify-center rounded-full border-2 md:size-7",
+                done
+                  ? "border-green-600 bg-green-600 text-white"
+                  : "border-muted-foreground/40 text-transparent hover:text-green-600",
+              )}
+            >
+              <Check className="size-4" />
+            </button>
+          </div>
+        </div>
+        }
       >
-        <ColorLine color={color} className={cn((dim || archived) && "opacity-50")} />
-        <div className={cn((dim || archived) && "opacity-50")}>
           <div className="flex items-start gap-1">
             <p className="flex-1 text-[15px] font-semibold leading-snug break-words">{todo.name}</p>
             {stageId && (
@@ -362,50 +327,7 @@ export const TodoCard = observer(({ todo, stageId, lookups, onDropAfter, focused
             </p>
           )}
           <CardTagChips tags={tags} />
-
-        </div>
-        <div className="mt-2 flex items-center gap-1">
-          <div className={cn("flex items-center", dim && "opacity-50")}>
-            {/* set_priority gets the clicked star; the server clears the lit top one. */}
-            <PriorityStars value={priority} hover buttonClassName="p-2 md:p-1" onChange={(_, star) => void run(todo.set_priority({ priority: String(star) }))} />
-            {/* Chunk 04: a click opens the activity popover. */}
-            <ActivityBadge todoId={todo.id} title={todo.name ?? ""} state={activity?.state ?? null} icon={activity?.icon ?? null} label={activity?.title} className="ml-1" />          </div>
-          <div className="ml-auto flex items-center gap-1">
-            {assignees.length > 1 && (
-              <div className={cn("flex items-center", dim && "opacity-50")}>
-                {shown.map((a) => (
-                  <span
-                    key={a.id}
-                    title={a.name ?? ""}
-                    className="-ml-1 flex size-6 items-center justify-center rounded-full border-2 border-card bg-primary/15 text-[10px] font-semibold text-primary"
-                  >
-                    {initials(a.name)}
-                  </span>
-                ))}
-                {assignees.length > 2 && (
-                  <span className="-ml-1 flex size-6 items-center justify-center rounded-full border-2 border-card bg-muted text-[10px] font-semibold">
-                    +{assignees.length - 1}
-                  </span>
-                )}
-              </div>
-            )}
-            <button
-              aria-label={done ? "Mark as to-do" : "Mark as done"}
-              aria-pressed={done}
-              title={done ? "Mark as to-do" : "Mark as done"}
-              onClick={() => void toggleDone()}
-              className={cn(
-                "flex size-11 items-center justify-center rounded-full border-2 md:size-7",
-                done
-                  ? "border-green-600 bg-green-600 text-white"
-                  : "border-muted-foreground/40 text-transparent hover:text-green-600",
-              )}
-            >
-              <Check className="size-4" />
-            </button>
-          </div>
-        </div>
-      </Card>
+      </CardShell>
       {/* Outside the card: events from the sheet's portal must not reach the card's handlers. */}
       {phone && (
         <Sheet open={sheet} onClose={() => setSheet(false)} title="To-do actions">

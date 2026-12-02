@@ -15,7 +15,7 @@ body: |
   if id == () { fail("Wrong login or password"); }
   let person = session.identity(id);
   if person.share == true || person.is_regular != true {
-    fail("Your Odoo account doesn't include the To-do app. Ask your administrator.");
+    fail("Your account doesn't include the To-do app. Ask your administrator.");
   }
   let uid = parse_int(id);
   // Odoo keeps the language on the partner (res_users inherits it); English when unset (Q-T7).

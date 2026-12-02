@@ -121,13 +121,13 @@ scenarios:
           - 'mitchells_note.pinned_at == date("2026-11-29T11:01:00Z")'
       - step: Monica tries to remove Marc from the followers
         do: { record: $office, action: remove_follower, args: { follower_id: 697 } }
-        fails: "Only Project users can change this task's followers"
+        fails: "Only project users can change this task's followers"
       - step: Monica tries to change Marc's preferences
         do: { record: $office, action: set_follower_subtypes, args: { follower_id: 697, subtype_ids: [1, 2] } }
-        fails: "Only Project users can change this task's followers"
+        fails: "Only project users can change this task's followers"
       - step: Monica tries to add Sam
         do: { record: $office, action: add_followers, args: { user_ids: [8] } }
-        fails: "Only Project users can change this task's followers"
+        fails: "Only project users can change this task's followers"
       - step: Monica unfollows it
         do: { record: $office, action: unfollow }
         assert:

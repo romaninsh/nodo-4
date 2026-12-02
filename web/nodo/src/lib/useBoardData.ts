@@ -11,6 +11,7 @@ import { useSeen } from "@/lib/seen";
 import type { TagOption } from "@/lib/tags";
 import { toTagOption } from "@/components/tags/useTagOptions";
 import { stageName } from "@/lib/columns";
+import { PRIORITY_GROUPS } from "@/lib/task";
 import { colleaguePeople } from "./people";
 
 export type Column = {
@@ -22,12 +23,6 @@ export type Column = {
   priority?: string; // grouped by priority
 };
 
-const PRIORITY_GROUPS = [
-  { value: "3", label: "Urgent" },
-  { value: "2", label: "High" },
-  { value: "1", label: "Medium" },
-  { value: "0", label: "Low" },
-];
 
 // Everything the board and the list read, for one set of filters. Call inside an observer.
 export function useBoardData(
@@ -69,11 +64,19 @@ export function useBoardData(
   // "New · shared by <name>" (chunk 05, Q-S2 A): my unread assignment notices, minus the
   // to-dos opened here since.
   const notices = useCollection(db.shared_notices.where({ unread: true }));
+  // P01: people who read their notices by email have no inbox row; nodo's events say the same
+  // (email_notices: mine, not opened yet).
+  const emailNotices = useCollection(db.email_notices.where({ unread: true }));
   const seen = useSeen();
   const sharedBy = new Map<string, string>();
   notices.items.forEach((n) => {
     const id = n.task_id != null ? String(n.task_id) : undefined;
     if (id && !seen.has(id) && !sharedBy.has(id)) sharedBy.set(id, n.shared_by ?? "someone");
+  });
+  emailNotices.items.forEach((n) => {
+    const id = n.res_id != null ? String(n.res_id) : undefined;
+    const by = n.shared_by_uid != null ? nameById.get(String(n.shared_by_uid)) : undefined;
+    if (id && !seen.has(id) && !sharedBy.has(id)) sharedBy.set(id, by ?? "someone");
   });
   const activityById = new Map<string, Activity>();
   activities.items.forEach((a) => activityById.set(a.id, { state: a.activity_state, icon: a.next_icon, title: a.next_title }));

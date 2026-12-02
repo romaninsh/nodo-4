@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Admin (P01): which task waits on which (read only until P10), and the repeating tasks'
+# settings (read only until P11).
+title: Dependencies and repeats
+body:
+  - kind: binder
+    name: task_dependencies
+    observe: task_dependency
+    params:
+      allow_add: false
+      allow_edit: false
+      allow_delete: false
+      columns:
+        task_id: { label: Task, link: task }
+        depends_on_id: { label: Blocked by, link: task }
+  - kind: binder
+    name: task_recurrences
+    observe: task_recurrence
+    params:
+      allow_add: false
+      allow_edit: false
+      allow_delete: false
+      columns:
+        repeat_interval: { label: Every }
+        repeat_unit: { label: Unit, labels: { day: Days, week: Weeks, month: Months, year: Years } }
+        repeat_type: { label: Until, labels: { forever: Forever, until: End date } }
+        repeat_until: { label: End date }

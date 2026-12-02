@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The star on a project (the projects overview and a board's header): starring adds my
+# project_favorite_user_rel row, unstarring removes it, and each also writes the project's
+# write_uid / write_date, as Odoo's is_favorite inverse does; no message. Anyone who can read
+# the project may star it.
+# Spec: agents/chunks/P01-boards/notes/projects-overview.md, "The favourite star".
+# atomic: my star and the project's stamps land together.
+# Returns #{ favorite }.
+kind: script
+label: Star / unstar
+table: project
+atomic: true
+body: |
+  import "convert" as cv;
+  let me = session.uid;
+  if me == () { fail("Sign in first"); }
+  let pid = parse_int(`${row.id}`);
+  let project = table("project").get(pid);
+  let person = table("person").get(me);
+  // The project rule is lifted in this action: Odoo's readable projects, checked here.
+  if person == () || person.share == true || !cv::pickable(project, person) { fail("You can't open this project"); }
+  let mine = table("project_favorite").where("project_id", pid).where("user_id", me).first();
+  let favorite = mine == ();
+  if favorite {
+    table("project_favorite").insert(#{ project_id: pid, user_id: me });
+  } else {
+    table("project_favorite").delete(mine.id);
+  }
+  table("project").patch(pid, #{ write_uid: me, write_date: now() });
+  #{ favorite: favorite }

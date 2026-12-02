@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# The projects each person starred (project_favorite_user_rel). A person reads only their own
+# stars; toggle_favorite is the only writer (it also stamps the project, as Odoo).
+# Spec: agents/chunks/P01-boards/notes/projects-overview.md, "The favourite star".
+datasource: odoo
+table: project_favorite_user_rel
+title: Favourite project
+deny: { actions: [delete_all] }
+columns:
+  - { name: id, type: string, flags: [id], expr: 'sql::concat([sql::ident("project_id"), ":", sql::ident("user_id")])' }
+  - { name: project_id, type: int, label: Project, flags: [mandatory], references: project }
+  - { name: user_id, type: int, label: User, flags: [mandatory], references: person }
+postgres:
+  listen: [project_favorite_user_rel]
+invariants:
+  # Keyed on user_id: this table's own rule in place of the datasource's per-user one.
+  user_id:
+    script: |
+      table.where("user_id", session.uid);
+      table.before_insert(|record| throw "Star a project from the projects list");
+      table.before_update(|record| throw "Star a project from the projects list");
+      table.before_delete(|id| throw "Star a project from the projects list");
+    exceptions:
+      # Its body writes only my own row (user_id = session.uid) on a project I can read.
+      - { type: action, name: toggle_favorite, when: 'session.uid != ()' }

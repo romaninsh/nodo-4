@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Assignment notices a person reads by email that they have opened in nodo (nodo's SQLite file):
+# an email notification is born read in Odoo's rows, so this is what tells To-do's
+# "New · shared by" mark it was seen (P01; the user, 2026-12-02). Written by mark_read only.
+datasource: sessions
+title: Notice seen
+columns:
+  - { name: id, type: int, flags: [id, auto] }
+  - { name: partner_id, type: int, label: Partner }
+  - { name: message_id, type: int, label: Message }
+  - { name: seen_at, type: timestamp, label: Seen }

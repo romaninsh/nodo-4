@@ -80,13 +80,13 @@ scenarios:
           # Marc (follower) and Sam (follower and mentioned: one row), inbox only
           - 'notices.where("mail_message_id", sent.id).count() == 2'
           - 'notices.where("mail_message_id", sent.id).where("res_partner_id", 9).count() == 1'
-          - 'notices.where("mail_message_id", sent.id).where("res_partner_id", 6).first().notification_type == "inbox"'
-          - 'notices.where("mail_message_id", sent.id).where("res_partner_id", 6).first().notification_status == "sent"'
+          - 'notices.where("mail_message_id", sent.id).where("res_partner_id", 6).first().notification_type == "email"'
+          - 'notices.where("mail_message_id", sent.id).where("res_partner_id", 6).first().notification_status == "ready"'
           # Odoo leaves is_read empty on a new inbox notification (mail_thread.py:_notify_thread_by_inbox
           # sets only author_id, mail_message_id, notification_status, notification_type, res_partner_id)
-          - 'notices.where("mail_message_id", sent.id).where("res_partner_id", 6).first().is_read == ()'
-          - 'notices.where("mail_message_id", sent.id).where("res_partner_id", 6).first().read_date == ()'
-          - 'notices.where("mail_message_id", sent.id).where("res_partner_id", 6).first().mail_email_address == ()'
+          - 'notices.where("mail_message_id", sent.id).where("res_partner_id", 6).first().is_read == true'
+          - 'notices.where("mail_message_id", sent.id).where("res_partner_id", 6).first().read_date != ()'
+          - 'notices.where("mail_message_id", sent.id).where("res_partner_id", 6).first().mail_email_address == "mark.brown23@example.com"'
           - 'notices.where("mail_message_id", sent.id).where("res_partner_id", 6).first().failure_type == ()'
           - 'notices.where("mail_message_id", sent.id).where("res_partner_id", 6).first().author_id == 3'
           # never the author
@@ -291,7 +291,7 @@ scenarios:
           - 'messages.where("message_type", "user_notification").first().message_id.contains("-openerp-message-notify@")'
           - 'table("message_partner").where("mail_message_id", messages.where("message_type", "user_notification").first().id).first().res_partner_id == 6'
           - 'notices.where("res_partner_id", 6).count() == 1'
-          - 'notices.where("res_partner_id", 6).first().notification_type == "inbox"'
+          - 'notices.where("res_partner_id", 6).first().notification_type == "email"'
           - 'chat.write_date == date("2026-11-28T12:08:03Z")'
         what_if: [add-portal-user, add-light-user, add-nobody, add-existing-follower]
 

@@ -1,0 +1,139 @@
+# P01, projects and their boards: who reads projects, stages, columns and stars, and who is
+# offered the board's actions. The actions' own checks (Odoo's task rules, refusals in words)
+# are in tests/scenarios/project_board.yaml. Monica (no To-do group) can't sign in to nodo, so
+# her refusals are scenario steps (move-refusals, quick-add-refusals).
+# Project 1 Office Design (portal), 2 Research & Development (team members only: Mitchell),
+# 13 AGR (portal, company 1). Task 232 (Office Design, nobody assigned; Marc follows it).
+app: nodo
+table: project
+cases:
+  - name: Mitchell, a project manager, reads a team-members-only project
+    as: users.admin
+    record: { id: 2 }
+    read: { visible: true }
+
+  - name: Marc reads a portal project
+    as: users.demo
+    record: { id: 1 }
+    read: { visible: true }
+
+  - name: Marc can't read a team-members-only project he isn't in
+    as: users.demo
+    record: { id: 2 }
+    read: { visible: false }
+
+  - name: Nobody changes a project directly
+    as: users.admin
+    record: { id: 1 }
+    patch: { sequence: 99 }
+    expect: refused
+
+  - name: Marc is offered the star on a project he reads
+    as: users.demo
+    record: { id: 1 }
+    action: toggle_favorite
+    expect: offered
+
+  # My stars only.
+  - name: Marc doesn't see Mitchell's stars
+    table: project_favorite
+    as: users.demo
+    list: { count: 0, where: { user_id: 2 } }
+
+  - name: Mitchell sees his own stars
+    table: project_favorite
+    as: users.admin
+    list: { count: 6, where: { user_id: 2 } }
+
+  - name: Nobody stars a project directly
+    table: project_favorite
+    as: users.demo
+    insert: { project_id: 1, user_id: 5 }
+    expect: refused
+
+  # Stages of projects: everyone reads them; nobody changes them here (P07).
+  - name: Marc reads a project stage
+    table: task_stage
+    as: users.demo
+    record: { id: 1 }
+    read: { visible: true }
+
+  - name: A personal column is not a project stage
+    table: task_stage
+    as: users.admin
+    record: { id: 5 }
+    read: { visible: false }
+
+  - name: Nobody renames a project stage here
+    table: task_stage
+    as: users.admin
+    record: { id: 1 }
+    patch: { label: "New probe" }
+    expect: refused
+
+  - name: Marc reads Office Design's four columns
+    table: project_column
+    as: users.demo
+    list: { count: 4, where: { project_id: 1 } }
+
+  # The board's row actions on a task Marc can read (a portal project's).
+  - name: Marc is offered the move on Office Design's task
+    table: board_task
+    as: users.demo
+    record: { id: 232 }
+    action: move_task
+    expect: offered
+
+  - name: Marc is offered the state menu
+    table: board_task
+    as: users.demo
+    record: { id: 232 }
+    action: set_task_state
+    expect: offered
+
+  - name: Mitchell is offered the stars
+    table: board_task
+    as: users.admin
+    record: { id: 232 }
+    action: set_task_priority
+    expect: offered
+
+  - name: Mitchell is offered the colour
+    table: board_task
+    as: users.admin
+    record: { id: 232 }
+    action: set_task_color
+    expect: offered
+
+  - name: Nobody moves a task directly
+    table: task
+    as: users.admin
+    record: { id: 232 }
+    patch: { stage_id: 3 }
+    expect: refused
+
+  # The board's cards (board_task) follow `task`'s rule through their `row` relation.
+  - name: Marc sees Office Design's card on its board
+    table: board_task
+    as: users.demo
+    record: { id: 232 }
+    read: { visible: true }
+
+  - name: Marc doesn't get a card of a team-members-only project he isn't on
+    table: board_task
+    as: users.demo
+    record: { id: 60 }
+    read: { visible: false }
+
+  - name: Nobody writes a board card
+    table: board_task
+    as: users.admin
+    record: { id: 232 }
+    patch: { name: "Card probe" }
+    expect: refused
+
+  - name: Marc can't reach a team-members-only project's task to move it
+    table: task
+    as: users.demo
+    record: { id: 60 }
+    read: { visible: false }

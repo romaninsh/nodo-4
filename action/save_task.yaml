@@ -3,11 +3,15 @@
 # stars, assignees, tags, deadline, description) on a project task, saved the way Odoo saves a
 # task: only the changed fields, the row stamped, assignee rows with their personal stage,
 # followers and notices for new assignees, new tags, a description version, and ONE tracking
-# note (Title, Priority, Assignees, Deadline in Odoo's order). Stage, state, customer, project
-# and the sales order item stay read-only until the Project area. Who may save: Odoo's task
+# note (Title, Priority, Assignees, Deadline in Odoo's order). P01: the side panel's stage bar
+# and state menu save here too, through the board's stage writer (lib/task/stage.rhai): the
+# message is then posted (Stage Changed, or the state's subtype), followers told, the stage's
+# email template and rating request queued as events, the tasks waiting on it updated.
+# Customer, project and the sales order item stay read-only. Who may save: Odoo's task
 # rules (lib/task_access.rhai): project users and managers on a task they can read.
-# Spec: agents/chunks/09-convert/notes/task-screen.md; mockups/task.html. Same helpers as
-# save_todo (lib/board.rhai), so the Project area extends this one.
+# Spec: agents/chunks/09-convert/notes/task-screen.md; mockups/task.html;
+# agents/chunks/P01-boards/notes/task-panel.md, move-task.md. Same helpers as save_todo
+# (lib/board.rhai). Returns #{ id, write_date, events }.
 kind: script
 label: Save task
 table: task
@@ -21,6 +25,9 @@ params:
   tag_ids: { type: array, required: false }
   new_tags: { type: array, required: false }
   description: { type: string, required: false }
+  # P01: the panel's stage bar and state menu.
+  stage_id: { type: int, required: false }
+  state: { type: string, required: false }
 body: |
   import "board" as b;
   import "odoo_mail" as m;
@@ -28,7 +35,9 @@ body: |
   import "tags" as tg;
   import "mail/notify" as nt;
   import "task/assignees" as asg;
+  import "task/stage" as st;
   import "task_access" as acc;
+  import "task/write" as wr;
 
   let me = session.uid;
   if me == () { fail("Sign in first"); }
@@ -36,13 +45,11 @@ body: |
   let t = table("task").get(tid);
   if t == () || t.project_id == () { fail("You can't open this task"); }
   let author = table("person").get(me);
+  // Odoo's task rules (lib/task_access.rhai): project users and managers on a task they read.
+  acc::require_task_write(table("task_user"), table("follower"), t, author);
   let rels = table("task_user").where("task_id", tid).list();
   let old_ids = [];
   for r in rels { old_ids.push(parse_int(`${r.user_id}`)); }
-  let following = author != () && table("follower").where("res_model", "project.task").where("res_id", tid).where("partner_id", author.partner_id).count() > 0;
-  let level = acc::task_level(t, author, old_ids.contains(me), following);
-  if level == () { fail("You can't open this task"); }
-  if level != "write" { fail("Only Project users can change tasks"); }
   let at = now();
 
   let changes = [];
@@ -68,6 +75,26 @@ body: |
     let old = if t.date_deadline == () { () } else { m::seconds(date(t.date_deadline)) };
     changes.push(b::apply_deadline(t, value, label.call(old), label.call(value)));
   }
+  // P01: the panel's stage bar and state menu, through the board's stage writer
+  // (lib/task/write.rhai): one tracking message for the whole save, as Odoo's form.
+  let stage_change = ();
+  let old_stage = ();
+  let new_stage = ();
+  if args.stage_id != () && `${args.stage_id}` != "" {
+    new_stage = st::project_stage(table("project_column"), table("task_stage"), t.project_id, args.stage_id);
+    old_stage = if t.stage_id == () { () } else { table("task_stage").get(parse_int(`${t.stage_id}`)) };
+    stage_change = st::stage_change(t, old_stage, new_stage, at);
+  }
+  let state_change = ();
+  if args.state != () && `${args.state}` != "" {
+    if !st::menu_states().contains(`${args.state}`) { fail("Pick In Progress, Changes Requested, Approved, Cancelled or Done"); }
+    let current = t;
+    if stage_change != () && stage_change.state != () { current.state = stage_change.state; }
+    let blocked = st::is_blocked(table("task_dependency"), table("task"), table("project"), t);
+    state_change = st::state_change(current, `${args.state}`, blocked, at);
+  }
+  let flow = st::combine(t, stage_change, state_change);
+
   let patch = #{};
   let lines = [];
   for c in changes {
@@ -155,7 +182,7 @@ body: |
     }
   }
 
-  let changed = patch.len() > 0 || add.len() > 0 || remove.len() > 0 || link_add.len() > 0 || link_remove.len() > 0 || create_tags.len() > 0;
+  let changed = flow != () || patch.len() > 0 || add.len() > 0 || remove.len() > 0 || link_add.len() > 0 || link_remove.len() > 0 || create_tags.len() > 0;
   if !changed { return #{ id: tid, write_date: t.write_date }; }
 
   // The task row: always written when anything changed (audit columns, live updates).
@@ -180,12 +207,25 @@ body: |
   for id in link_add { table("task_tag").insert(#{ project_task_id: tid, project_tags_id: id }); }
 
   let title = if patch.name != () { patch.name } else { t.name };
+  let mail = nt::handles(table("message"), table("message_partner"), table("notification"), table("follower"), table("follower_subtype"), table("person"), table("outbox"), "save_task");
   for u in add {
     if u.uid == me { continue; }
-    nt::notify_inbox(table("message"), table("message_partner"), table("notification"), m::assigned(tid, title, u, author, at), [u], author);
+    nt::notify(mail, m::assigned(tid, title, u, author, at), [u], author, at);
   }
-  if lines.len() > 0 {
-    table("message").insert(m::tracking(tid, author, lines, (), (), at));
+  let events = [];
+  let next = ();
+  if flow == () {
+    if lines.len() > 0 { table("message").insert(m::tracking(tid, author, lines, (), (), at)); }
+  } else {
+    // A stage or state change: the save's ONE message is posted (Stage Changed, else the new
+    // state's subtype) with every line of the save, by the board's writer.
+    for l in lines { flow.lines.push(l); }
+    let w = wr::handles(mail, table("task"), table("task_stage"), table("project_column"), table("task_dependency"), table("project"), table("task_recurrence"), table("task_user"), table("personal_stage"), table("task_tag"));
+    let task = t;
+    task.name = title;
+    let out = wr::write(w, task, flow, old_stage, new_stage, author, at);
+    events = out.events;
+    next = out.next;
   }
   let saved = table("task").get(tid);
-  #{ id: tid, write_date: if saved == () { () } else { saved.write_date } }
+  #{ id: tid, write_date: if saved == () { () } else { saved.write_date }, events: events, next: next }

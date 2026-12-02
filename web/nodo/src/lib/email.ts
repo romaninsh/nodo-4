@@ -73,9 +73,11 @@ export const canSendAgain = (state: EmailState | undefined, authorId: number | n
 // by itself), or refused by the server before sending (`refused`: shown under the button).
 export type SendOutcome = { ok: boolean; text: string; refused?: boolean };
 
-// The toast after Send again, from send_again's #{ sent, failed, errors }.
+// The toast after Send again. P01 (the user's Q-B2): send_again queues the failed recipients
+// as an event (#{ queued }); the older #{ sent, failed, errors } answer is still read.
 export function sendAgainOutcome(value: unknown): SendOutcome {
-  const v = (value ?? {}) as { sent?: number; failed?: number; errors?: { name?: string; reason?: string }[] };
+  const v = (value ?? {}) as { queued?: number; sent?: number; failed?: number; errors?: { name?: string; reason?: string }[] };
+  if (v.queued !== undefined) return { ok: true, text: v.queued === 1 ? "We'll send it again" : `We'll send it again to ${v.queued} recipients` };
   const failed = v.failed ?? 0;
   const sent = v.sent ?? 0;
   if (failed === 0) return { ok: true, text: sent === 1 ? "Email sent" : `Email sent to ${sent} recipients` };

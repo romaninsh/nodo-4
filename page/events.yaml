@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Admin (P01): nodo's events waiting for the processor (P03): every notice and customer email
+# Odoo would send, as the actions wrote them (agents/chunks/P01-boards/notes/events.md).
+title: Pending events
+body:
+  - kind: binder
+    name: events
+    observe: outbox
+    params:
+      allow_add: false
+      allow_edit: false
+      allow_delete: false
+      columns:
+        created_at: { label: Created, render: relative }
+        kind:
+          label: Kind
+          labels: { notify: Notice, stage_template: Stage email, rating_request: Rating request }
+        state:
+          label: State
+          labels: { pending: Pending, done: Done, failed: Failed, skipped: Skipped }
+          color: { warning: [pending], success: [done], danger: [failed], muted: [skipped] }
+        model: { label: Model }
+        res_id: { label: Record }
+        message_id: { label: Message }
+        template_id: { label: Template }
+        partner_ids: { label: Recipients }
+        action: { label: Action }
+        attempts: { label: Attempts }
+        error: { label: Error }
+      default_sort: { column: id, direction: desc }
+      filter: [state, kind, action, res_id]

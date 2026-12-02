@@ -57,6 +57,13 @@ fn created(task_id, author, at) {
     }
 }
 
+// "Task Created" on a new task of a project (P01; Odoo's message 5332 on task 232).
+fn created_in_project(task_id, project_name, author, at) {
+    let msg = created(task_id, author, at);
+    msg.body = "<div><p>This new task has been created in the \"" + escape(project_name) + "\" project.</p></div>";
+    msg
+}
+
 // "You have been assigned to <title>" for a co-assignee (written once, clean title).
 fn assigned(task_id, title, assignee, author, at) {
     let who = escape(assignee["partner.name"]);

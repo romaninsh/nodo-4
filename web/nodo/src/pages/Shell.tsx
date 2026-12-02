@@ -24,7 +24,8 @@ import { fromQuery, toQuery, type Filters } from "@/lib/filters";
 import { CAL_KEYS, withoutCal } from "@/lib/calendar";
 import { useDb } from "../db";
 import { auth } from "../auth";
-import { Board } from "./Board";
+import { TodoBoard } from "./TodoBoard";
+import { AreaSwitcher } from "@/components/AreaSwitcher";
 import { TagsProvider } from "@/components/tags/TagsProvider";
 import { TodoList } from "./TodoList";
 import { todoPath, viewPath } from "@/lib/routes";
@@ -134,6 +135,8 @@ const ShellCore = observer(({ uid, view, onSignedOut, panel }: { uid: number; vi
     <TagsProvider uid={uid}>
     <div className="flex h-dvh flex-col">
       <header className="flex flex-wrap items-center gap-2 border-b bg-card px-3 py-2">
+        {/* P01: To-do | Project, for Project users only. */}
+        <AreaSwitcher current="todo" show={me?.is_project_user === true} phone={phone} />
         {/* "New", top left as in Odoo: the quick add in the first column (N / Alt+C). */}
         <Button size="sm" className="max-md:h-11" onClick={() => setNewSignal((n) => n + 1)}>
           <Plus className="size-4" /> New
@@ -185,7 +188,7 @@ const ShellCore = observer(({ uid, view, onSignedOut, panel }: { uid: number; vi
           </button>
         </div>
       )}
-      {view === "board" ? <Board {...page} /> : view === "calendar" ? (
+      {view === "board" ? <TodoBoard {...page} /> : view === "calendar" ? (
         <Suspense fallback={<p className="p-4 text-sm text-muted-foreground">Loading…</p>}>
           <CalendarPage {...page} />
         </Suspense>

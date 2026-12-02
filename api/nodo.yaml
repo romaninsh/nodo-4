@@ -33,22 +33,57 @@ entities:
         edit_message, delete_message, pin_message, unpin_message]
     api: { list: false }
   # Chunk 09: the projects "Convert to Task" offers (Odoo's list and order, per person).
+  # P01: the projects overview's rows (projects-overview.md) and the star.
   - name: projects
     observe: project
     deny: { actions: [insert, update, delete] }
     params:
-      columns: [label, rank, company_id, partner_id, partner_name, allow_billable, tag_ids]
+      columns: [label, rank, overview_rank, company_id, partner_id, partner_name, allow_billable, tag_ids,
+        user_id, manager_name, date_start, date, label_tasks_local, color, allow_milestones, allow_timesheets,
+        last_update_status, last_update_name, last_update_date, last_update_author, last_update_progress,
+        task_count, open_task_count, closed_task_count, late_task_count, my_open_task_count,
+        milestone_count, milestone_reached_count, milestone_late, next_milestone_name, next_milestone_deadline,
+        rating_avg, rating_count, remaining_hours, team_ids, is_favorite, project_tag_ids, privacy_visibility,
+        is_followed, is_late]
+      filter: [label, partner_name, user_id, is_favorite, is_followed, is_late, search_text]
       default_sort: rank
-    api: { sortable: [rank, label] }
+      row_actions: [toggle_favorite]
+    api: { sortable: [rank, overview_rank, label, date] }
   # Chunk 09: the first task screen (/task/:id), read by id as Odoo's task rules allow; its
-  # Save is save_task, its chatter runs on todo_detail.
+  # Save is save_task, its chatter runs on todo_detail. P01: the side panel reads it too.
   - name: tasks
     observe: task
     deny: { actions: [insert, update, delete] }
     params:
-      columns: [name, priority, state, active, project_id, project_name, stage_id, stage_name, stage_bar, partner_id, partner_name, sale_line_id, sale_line_label, date_deadline, duration_tracking, description, tag_ids, tag_names, assignee_ids, can_edit, write_date]
+      columns: [name, priority, state, active, color, project_id, project_name, stage_id, stage_name, stage_bar, partner_id, partner_name, sale_line_id, sale_line_label, date_deadline, duration_tracking, description, tag_ids, tag_names, assignee_ids, can_edit, write_date,
+        milestone_name, subtask_count, closed_subtask_count, is_blocked, recurring_task]
       row_actions: [save_task]
     api: { list: false }
+  # P01: a project's board (project-board.md "Data"): its cards, filtered and ordered by the
+  # server (board_rank = Odoo's order), one query per board.
+  - name: board_tasks
+    observe: board_task
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [name, priority, state, active, sequence, color, stage_id, project_id, partner_id, partner_name,
+        milestone_name, milestone_deadline, milestone_late, allow_milestones, date_deadline, subtask_count,
+        closed_subtask_count, remaining_hours, allocated_hours, allow_timesheets, tag_ids, assignee_ids,
+        parent_id, display_in_project, board_rank, is_blocked, recurring_task, can_edit, date_last_stage_update]
+      filter: [project_id, stage_id, state, active, name, display_in_project, priority, date_deadline,
+        has_template_ancestor, is_mine, unassigned]
+      default_sort: board_rank
+      # The card's one-click actions run on the card itself (P01 review #4).
+      row_actions: [move_task, set_task_state, set_task_priority, set_task_color]
+    api: { sortable: [board_rank, priority, date_deadline, sequence, name] }
+  # P01: a project board's columns (its stages, Odoo's order, the email / rating cues).
+  - name: project_columns
+    observe: project_column
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [project_id, type_id, label, name_local, sequence, fold, has_template, template_name, rates, rank]
+      filter: [project_id]
+      default_sort: rank
+    api: { sortable: [rank] }
   - name: my_assignments
     observe: todo_user
     deny: { actions: [insert, update, delete] }
@@ -149,6 +184,13 @@ entities:
     params:
       columns: [task_id, mail_message_id, shared_by, unread]
       filter: [unread, task_id]
+  # P01: the same mark for people who read notices by email (from nodo's events).
+  - name: email_notices
+    observe: email_notice
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [res_id, message_id, shared_by_uid, unread]
+      filter: [res_id, unread]
   # The chatter (chunk 03), read-only; every write is a `todos` row action above.
   # Spec: agents/chunks/03-chatter/notes/message-list.md.
   - name: messages
@@ -210,7 +252,7 @@ entities:
     params:
       columns: [mail_message_id, res_partner_id]
       filter: [mail_message_id]
-actions: [sign_in, sign_out, quick_add, multi_edit, ensure_my_columns, create_todo, create_todo_from_anywhere, add_column]
+actions: [sign_in, sign_out, quick_add, multi_edit, ensure_my_columns, create_todo, create_todo_from_anywhere, add_column, quick_add_task]
 auth:
   local:
     session:

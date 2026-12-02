@@ -24,6 +24,7 @@ body: |
   if me == () { fail("Sign in first"); }
   let tid = parse_int(`${row.id}`);
   import "task_access" as acc;
+  let mail = nt::handles(table("message"), table("message_partner"), table("notification"), table("follower"), table("follower_subtype"), table("person"), table("outbox"), "post_message");
   // The row rules are lifted in this action: only an assignee or a follower may post.
   // Q-S1 (chunk 05): an assignee, or a follower who opened the to-do by its link.
   // Chunk 09: or anyone Odoo's task rules let read the project task (lib/task_access.rhai).
@@ -71,5 +72,5 @@ body: |
   for pid in mentioned {
     table("message_partner").insert(#{ mail_message_id: mid, res_partner_id: pid });
   }
-  nt::inbox(table("notification"), mid, recipients, author);
+  nt::followers(mail, mid, #{ model: "project.task", res_id: tid }, recipients, author, at);
   #{ id: mid }

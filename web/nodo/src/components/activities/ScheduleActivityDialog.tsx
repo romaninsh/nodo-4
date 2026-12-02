@@ -159,12 +159,12 @@ export function ScheduleActivityDialog(p: ScheduleDialogProps) {
                 ))}
                 {!picked && v.userId && <option value={v.userId}>Someone not on this to-do</option>}
               </select>
-              {v.userId !== p.meId && picked && <span className="text-xs text-muted-foreground">{picked.name} gets a notice in their Odoo inbox</span>}
+              {v.userId !== p.meId && picked && <span className="text-xs text-muted-foreground">{picked.name} gets a notice</span>}
             </label>
             {p.formattedNote ? (
               <div>
                 <div className="prose-sm rounded-md border border-dashed bg-muted/50 p-2 text-sm" dangerouslySetInnerHTML={{ __html: safeHtml(p.formattedNote) }} />
-                <p className="mt-1 text-xs text-muted-foreground">This note has formatting from Odoo and is kept as it is.</p>
+                <p className="mt-1 text-xs text-muted-foreground">This note has formatting that is kept as it is.</p>
               </div>
             ) : (
               <textarea

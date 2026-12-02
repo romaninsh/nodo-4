@@ -18,3 +18,7 @@ invariants:
       table.before_delete(|id| throw "Tasks are changed through the task screen only");
     exceptions:
       - { type: action, name: save_task, when: 'session.uid != ()' }
+      # P01, the project board (each body checks Odoo's task rules: lib/task_access.rhai).
+      - { type: action, name: quick_add_task, when: 'session.uid != ()' }
+      # closing a repeating task creates its next occurrence (recurrence-next.md)
+      - { type: action, name: set_task_state, when: 'session.uid != ()' }

@@ -87,6 +87,22 @@ Ask one at a time, with the screen named open (Odoo in tab 0, our wireframes in 
   Recommendation: (a). It keeps the habit (D for "deal with it") without surprising anyone
   with a wrong state.
 
+- **Q-R1 (A spare copy of the repeat settings)**: screen: Odoo, task 238 "AnalystP01R: weekly
+  report" (`/odoo/project/1/tasks/238`), the Repeat Every line under Deadline.
+  When Odoo makes the next occurrence of a repeating task, it also saves a second copy of the
+  repeat settings that no task uses (rows 4 and 6 in the database). Nothing shows it or reads it.
+  - (a) nodo doesn't write the spare copy;
+  - (b) nodo writes it too, so the tables match Odoo's exactly.
+  Recommendation: (a). Odoo shows the same thing either way; the spare row is only clutter.
+  (recurrence-next.md)
+
+- **Q-R2 (After closing a repeating task)**: screen: nodo's Office Design board, a repeating
+  task's state button → Done.
+  Odoo quietly adds the next occurrence to the first column.
+  - (a) a message "Done. The next one is due Dec 24." and the new card appears in New;
+  - (b) the same, and the new occurrence also opens in the side panel.
+  Recommendation: (a). The person was finishing a task, not starting one; the card is in view.
+
 ## Answered
 
 By the user on 2026-12-02, with Odoo and the four wireframes open:
@@ -115,6 +131,12 @@ By the user on 2026-12-02, with Odoo and the four wireframes open:
 - Q-B8: **D opens the state menu** on project boards.
 - Wireframes: **approved** ("they look good"); PNGs saved beside them (*.approved.png).
 - Split: **one PR** for P01, over 50 files allowed.
+- Q-R1 (2026-12-02): **skip the spare copy** of the repeat settings (nodo writes no
+  unreferenced project_task_recurrence row; the scenario asserts this).
+- Q-R2: **a message and the new card**: "Done. The next one is due Dec 24."; the new card appears
+  in the first column; nothing opens.
+- Also (2026-12-02): screen text never mentions Odoo or "queued" (sweep in README Decisions);
+  To-do notices follow each person's notification preference, with "New · shared by" kept working.
 
 ## Postponed
 

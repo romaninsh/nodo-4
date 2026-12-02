@@ -18,6 +18,8 @@
 - Chunk 08 calendar: PR #6 open (branch part-08-calendar, base main), checks green.
 - Current chunk: 09 convert, branch part-09-convert (from part-08-calendar: #6 not merged).
   Q-V1..V5 answered 2026-11-29 (see Decisions: scope is now all of Odoo; email via HTTP API).
+- Project P01 (branch project-01-boards): built 2026-12-02 by the implementer, final round done
+  (repeating tasks, architecture fixes, screen text, To-do notices by preference); not committed.
 - Next areas after To-do: Project, then CRM (Decisions, "Scope: all of Odoo").
 - Known tool glitch (2026-11-29): `run_data_script` answers "no project is open yet" since 03:04
   while ui_tree and test_run work; read the DB with psql instead.
@@ -271,8 +273,57 @@ Records added or changed in the Odoo demo while studying features (and by our pr
   ACME starred and unstarred (rel row added and removed; its write_uid now 2, write_date
   2026-12-02 01:18:01, was OdooBot 2026-11-28). Both tasks left in place for the user to look
   at with Q-B1..B8. Screenshots in agents/chunks/P01-boards/shots/ (git-ignored)
+- P01 implementer (2026-12-02 02:23-02:24), by nodo's web in its own isolated tab as Mitchell:
+  project.task 234 "ImplP01: stage moves" (quick add in Office Design's New: follower 714 me
+  without subtypes, 715 Marc Messages, Task Created 5345; then dragged New → In Progress → Done
+  → Cancelled → New (messages 5346-5349), state Changes Requested from the card (5350), then
+  the side panel's stage bar In Progress + Save (5351, state reset as Odoo's 5341)). Left in
+  Office Design's In Progress. The first drag resequenced In Progress (30, 32, 232, 34, 33, 31,
+  39, 38, 234 → 0..8, write stamps 02:23:22-23); the drops on Done and New rewrote those columns'
+  sequences too. nodo's own SQLite `outbox` rows 1-3 (stage_template on create, rating_request
+  on Done, stage_template on New), all `pending`. No email sent, no mail_mail.
+- P01 analyst, recurrence and dependencies (2026-12-02 02:32-02:38), through Odoo's form as
+  Mitchell in an isolated tab (closed after), all in Office Design: project.task 235
+  "AnalystP01R: weekly report" (High, Mitchell + Marc, tag Design, deadline Dec 10 09:00, repeat
+  every 2 weeks until Dec 31 = project_task_recurrence 3, description, sub-task 236
+  "AnalystP01R: sub-step"; moved to In Progress, then Done) → Odoo created 238 (Dec 24, Done
+  later) with sub-task 239 and spare recurrence row 4; 237 "AnalystP01R: waits on report"
+  (blocked by 235, then also 238; now In Progress); 240 "AnalystP01D: blocker one" (Done, then
+  back to In Progress), 241 "AnalystP01D: blocker two" (open), 242 "AnalystP01D: waits on one"
+  (Waiting), 243 "AnalystP01D: waits on both" (Waiting), 244 "AnalystP01D: done, waited on one"
+  (forced Done); 245 "AnalystP01R: repeats, blocked" (every week forever = recurrence 5, blocked
+  by 241, forced Done) → 246 (Waiting) and spare recurrence 6. Dependency rows (237,235),
+  (237,238), (242,240), (243,240), (243,241), (244,240), (245,241), (246,241); user_rel
+  238-245; followers 716-751; messages 5352-5389; mail_notification 345-360 and mail_mail
+  307-322 (Odoo's failed emails to Marc and Joel, no SMTP). All left in place for the user to
+  look at with Q-R1/Q-R2
+- P01 implementer: tests/notify.sql re-run on odoo3-db (consent of 2026-11-28): NOTIFY triggers
+  added on project_task_type_rel, project_project, project_favorite_user_rel, project_update,
+  project_milestone (20 tables now); still no tables or columns
+
+- P01 implementer, final round (2026-12-02 03:02-03:05): project.task 247 "ImplP01R: weekly
+  report" (nodo quick add in Office Design's In Progress with #Design @Marc !!: Marc's rel in
+  Inbox 12, followers 752-753, Task Created, Marc's email notice 5391 + event 4); made repeating
+  in Odoo's form in an isolated tab signed in as Mitchell (deadline Dec 10 09:00, every 2 weeks
+  until Dec 31: Odoo's recurrence row 7, tracking 5392); then closed Done from nodo's card (5393)
+  → next occurrence 248 (New, deadline Dec 24, Marc in Inbox 12, tag Design, followers 754-755,
+  Task Created 5394, Marc's notice 5395; events 5-6). No spare recurrence row written by nodo.
+  To-do 249 "ImplP01: shared with Marc" (nodo quick add as Mitchell with @Marc: followers 756-757, message
+  5397, Marc's email notification 363 `ready`, event 7); opened by Marc in nodo → notice_seen row 1 (nodo's
+  SQLite). 248 and 249 left open.
 
 ## Decisions
+- **Local email provider (the user, 2026-12-02): Mailtrap Email Testing (sandbox)** replaces
+  Mailpit for local work. SECRET_MAILER_TOKEN (set by the user through the secure card) and
+  MAILTRAP_INBOX_ID (config) are in the local profile. Wiring the provider (URL
+  https://sandbox.api.mailtrap.io/api/send/<inbox id>, Mailtrap's JSON body, Bearer token) is
+  P03's sender work; until then nothing is sent (P01 only writes events). The user shared the
+  token in chat once: suggest rotating it.
+- **Screen text (the user, 2026-12-02):** never mention Odoo in nodo's UI, and never expose
+  plumbing ("queued", "email event"): say what happens for the user. Sweep existing texts (e.g.
+  "Close it in Odoo", "Odoo's Project app", "(queued)", `email: "queued"` toasts). To-do notices
+  now follow each person's notification preference like project notices; the "New · shared by"
+  mark must keep working for people who get notices by email.
 - **Project area answers (the user, 2026-12-02; detail in agents/project-questions.md):** all
   optional parts in; around-the-request items become later chunks after P17; one shared board;
   My Tasks shows to-dos and project tasks together; tasks open in a side panel from boards and as

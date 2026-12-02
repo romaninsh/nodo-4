@@ -32,3 +32,41 @@ CREATE TABLE IF NOT EXISTS action_log (
   partner_id      INTEGER,
   summary         TEXT
 );
+
+-- nodo's events (agents/chunks/P01-boards/notes/events.md; the user, Q-B1/Q-B2, 2026-12-02):
+-- every notice and every customer email Odoo would send leaves one row here, written in the
+-- same action as the Odoo rows. Nothing is sent by the action; a separate processor (P03)
+-- delivers them (email today, push later) and marks them done. Losses on a crash or a
+-- redeploy are accepted until a real event system replaces this table.
+-- kind: notify (a message already written in Odoo, for `partner_ids`), stage_template (render
+-- the stage's mail template for the customer), rating_request (ask the customer for a rating).
+CREATE TABLE IF NOT EXISTS outbox (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind         TEXT NOT NULL,
+  model        TEXT,
+  res_id       INTEGER,
+  template_id  INTEGER,
+  message_id   INTEGER,
+  partner_ids  TEXT,
+  payload      TEXT,
+  action       TEXT,
+  dedupe_key   TEXT UNIQUE,
+  state        TEXT NOT NULL DEFAULT 'pending' CHECK (state IN ('pending', 'done', 'failed', 'skipped')),
+  attempts     INTEGER NOT NULL DEFAULT 0,
+  error        TEXT,
+  created_at   TEXT,
+  created_uid  INTEGER,
+  processed_at TEXT
+);
+CREATE INDEX IF NOT EXISTS outbox_state ON outbox (state, id);
+
+-- Assignment notices someone reads by email (no inbox row to mark read) that they have opened
+-- in nodo: To-do's "New · shared by" mark goes away (P01; the user, 2026-12-02). Written by
+-- mark_read; read through table/email_notice.yaml.
+CREATE TABLE IF NOT EXISTS notice_seen (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  partner_id INTEGER NOT NULL,
+  message_id INTEGER NOT NULL,
+  seen_at    TEXT,
+  UNIQUE (partner_id, message_id)
+);

@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# A project task card's colour (the card's ⋮ menu, key C; the user's Q-B4): as To-do's
+# set_color, Odoo writes only `color` (0-11, "No colour" is 0) and the write stamps, no
+# message; nothing when it is unchanged. The range is the `task` hook's. Who may: Odoo's task
+# rules (lib/task_access.rhai).
+# Spec: agents/chunks/P01-boards/notes/card-actions.md; agents/chunks/10-colour/notes/colour-picker.md.
+# A row action of the board's cards (`board_task`); the body works on the `task` row.
+# Returns #{ color }.
+kind: script
+label: Set colour
+table: board_task
+# atomic: kept alike with set_color (one write today).
+atomic: true
+params:
+  color: { type: int }
+body: |
+  import "task_access" as acc;
+  if args.color == () { fail("Colour is 0 to 11"); }
+  let me = session.uid;
+  if me == () { fail("Sign in first"); }
+  let tid = parse_int(`${row.id}`);
+  let t = table("task").get(tid);
+  acc::require_task_write(table("task_user"), table("follower"), t, table("person").get(me));
+  // NULL (a new task) to 0 is a change: Odoo stores "No colour" as 0.
+  if t.color != () && t.color == args.color { return #{ color: t.color }; }
+  table("task").patch(tid, #{ color: args.color });
+  #{ color: args.color }

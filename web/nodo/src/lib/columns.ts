@@ -69,9 +69,10 @@ export function dropAfter(ids: readonly string[], id: string, gap: number): stri
 // Folds remembered in this browser (Q-C5): column id → true (folded) / false (open), over the
 // saved "Fold by default". Per person, so two people on one browser keep theirs apart.
 export type Folds = Record<string, boolean>;
-const FOLDS_KEY = (uid: number) => `nodo.columnFolds.${uid}`;
+// `uid` is the person's id (To-do) or a board's own key ("project.<id>.<uid>", P01).
+const FOLDS_KEY = (uid: number | string) => `nodo.columnFolds.${uid}`;
 
-export function loadFolds(uid: number): Folds {
+export function loadFolds(uid: number | string): Folds {
   try {
     const v = JSON.parse(localStorage.getItem(FOLDS_KEY(uid)) ?? "{}") as unknown;
     return v && typeof v === "object" && !Array.isArray(v) ? (v as Folds) : {};
@@ -80,7 +81,7 @@ export function loadFolds(uid: number): Folds {
   }
 }
 
-export function saveFolds(uid: number, folds: Folds) {
+export function saveFolds(uid: number | string, folds: Folds) {
   try {
     localStorage.setItem(FOLDS_KEY(uid), JSON.stringify(folds));
   } catch {

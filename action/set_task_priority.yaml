@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The stars on a project task's card (and keys 0-3): the same field and tracking as a to-do's
+# set_priority (one note, "Low priority → Medium priority (Priority)"); a click on the lit top
+# star clears it. Who may: Odoo's task rules (lib/task_access.rhai).
+# Spec: agents/chunks/P01-boards/notes/card-actions.md.
+# atomic: the value and its tracking message land together.
+# A row action of the board's cards (`board_task`); the body works on the `task` row.
+# Returns #{ priority }.
+kind: script
+label: Set priority
+table: board_task
+atomic: true
+params:
+  priority: { type: string }
+  exact: { type: bool, required: false }
+body: |
+  import "task_access" as acc;
+  import "task/fields" as fd;
+  import "odoo_mail" as m;
+  let me = session.uid;
+  if me == () { fail("Sign in first"); }
+  let tid = parse_int(`${row.id}`);
+  let t = table("task").get(tid);
+  let author = table("person").get(me);
+  acc::require_task_write(table("task_user"), table("follower"), t, author);
+  let next = fd::priority_click(t.priority, args.priority, args.exact);
+  if type_of(next) == "map" { fail(next.refuse); }
+  let old = if t.priority == () { "0" } else { t.priority };
+  if next != old {
+    table("task").patch(tid, #{ priority: next });
+    table("message").insert(m::priority_tracking(tid, author, old, next, now()));
+  }
+  #{ priority: next }

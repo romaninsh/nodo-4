@@ -6,7 +6,8 @@
 datasource: odoo
 table: project_project
 title: Project
-allow: { actions: [] }
+# Read-only but for toggle_favorite, which stamps write_uid / write_date as Odoo's star does.
+deny: { actions: [insert, delete, delete_all] }
 columns:
   - { name: id, type: int, flags: [id] }
   - { name: name, type: json, flags: [hidden] }
@@ -70,13 +71,149 @@ columns:
     type: json
     expr: >-
       sql::expr("(SELECT coalesce(jsonb_agg(DISTINCT rel.project_tags_id), '[]'::jsonb) FROM project_tags_project_task_rel rel WHERE rel.project_task_id IN (SELECT t.id FROM project_task t WHERE t.project_id = project_project.id ORDER BY t.id DESC LIMIT 1000))")
+  # ---- P01: the projects overview (agents/chunks/P01-boards/notes/projects-overview.md "Data").
+  - { name: user_id, type: int, label: Project manager, references: person }
+  - name: manager_name
+    type: string
+    label: Manager
+    expr: >-
+      sql::expr("(SELECT p.name FROM res_users u JOIN res_partner p ON p.id = u.partner_id WHERE u.id = project_project.user_id)")
+  - { name: date_start, type: date, label: Start }
+  - { name: date, type: date, label: Expiration }
+  - { name: label_tasks, type: json, flags: [hidden] }
+  - name: label_tasks_local
+    type: string
+    label: Name of the tasks
+    expr: >-
+      sql::expr("coalesce(label_tasks->>{}, label_tasks->>'en_US', 'Tasks')", [if session.lang == () || session.lang == "" { "en_US" } else { session.lang }])
+  - { name: color, type: int, label: Colour }
+  - { name: allow_milestones, type: bool, label: Milestones }
+  - { name: allow_timesheets, type: bool, label: Timesheets }
+  - { name: allow_task_dependencies, type: bool, label: Task dependencies }
+  - { name: allow_recurring_tasks, type: bool, label: Recurring tasks }
+  - { name: last_update_status, type: string, label: Status, enum: [on_track, at_risk, off_track, on_hold, done, to_define] }
+  - { name: last_update_id, type: int }
+  - name: last_update_name
+    type: string
+    expr: >-
+      sql::expr("(SELECT u.name FROM project_update u WHERE u.id = project_project.last_update_id)")
+  - name: last_update_date
+    type: date
+    expr: >-
+      sql::expr("(SELECT u.date FROM project_update u WHERE u.id = project_project.last_update_id)")
+  - name: last_update_author
+    type: string
+    expr: >-
+      sql::expr("(SELECT p.name FROM project_update u JOIN res_users us ON us.id = u.user_id JOIN res_partner p ON p.id = us.partner_id WHERE u.id = project_project.last_update_id)")
+  - name: last_update_progress
+    type: int
+    expr: >-
+      sql::expr("(SELECT u.progress FROM project_update u WHERE u.id = project_project.last_update_id)")
+  # Odoo's task counts: active tasks of the project (sub-tasks included), not under a template.
+  - name: task_count
+    type: int
+    expr: >-
+      sql::expr("(SELECT count(*) FROM project_task t WHERE t.project_id = project_project.id AND t.active AND t.has_template_ancestor IS NOT TRUE)")
+  - name: open_task_count
+    type: int
+    label: Open tasks
+    expr: >-
+      sql::expr("(SELECT count(*) FROM project_task t WHERE t.project_id = project_project.id AND t.active AND t.has_template_ancestor IS NOT TRUE AND t.state NOT IN ('1_done', '1_canceled'))")
+  - name: closed_task_count
+    type: int
+    expr: >-
+      sql::expr("(SELECT count(*) FROM project_task t WHERE t.project_id = project_project.id AND t.active AND t.has_template_ancestor IS NOT TRUE AND t.state IN ('1_done', '1_canceled'))")
+  - name: late_task_count
+    type: int
+    expr: >-
+      sql::expr("(SELECT count(*) FROM project_task t WHERE t.project_id = project_project.id AND t.active AND t.has_template_ancestor IS NOT TRUE AND t.state NOT IN ('1_done', '1_canceled') AND t.date_deadline < now() AT TIME ZONE 'UTC')")
+  - name: my_open_task_count
+    type: int
+    expr: >-
+      sql::expr("(SELECT count(*) FROM project_task t JOIN project_task_user_rel r ON r.task_id = t.id AND r.user_id = {} WHERE t.project_id = project_project.id AND t.active AND t.has_template_ancestor IS NOT TRUE AND t.state NOT IN ('1_done', '1_canceled'))", [if session.uid == () { 0 } else { session.uid }])
+  - name: milestone_count
+    type: int
+    expr: >-
+      sql::expr("(SELECT count(*) FROM project_milestone m WHERE m.project_id = project_project.id)")
+  - name: milestone_reached_count
+    type: int
+    expr: >-
+      sql::expr("(SELECT count(*) FROM project_milestone m WHERE m.project_id = project_project.id AND m.is_reached)")
+  - name: milestone_late
+    type: bool
+    expr: >-
+      sql::expr("EXISTS (SELECT 1 FROM project_milestone m WHERE m.project_id = project_project.id AND NOT coalesce(m.is_reached, false) AND m.deadline < current_date)")
+  - name: next_milestone_name
+    type: string
+    expr: >-
+      sql::expr("(SELECT m.name FROM project_milestone m WHERE m.project_id = project_project.id AND NOT coalesce(m.is_reached, false) ORDER BY m.deadline NULLS LAST, m.sequence, m.id LIMIT 1)")
+  - name: next_milestone_deadline
+    type: date
+    expr: >-
+      sql::expr("(SELECT m.deadline FROM project_milestone m WHERE m.project_id = project_project.id AND NOT coalesce(m.is_reached, false) ORDER BY m.deadline NULLS LAST, m.sequence, m.id LIMIT 1)")
+  # Odoo's rating average: the consumed ratings of the project's tasks.
+  - name: rating_avg
+    type: float
+    expr: >-
+      sql::expr("(SELECT round(avg(r.rating)::numeric, 1)::float FROM rating_rating r WHERE r.parent_res_model = 'project.project' AND r.parent_res_id = project_project.id AND r.consumed AND r.rating > 0)")
+  - name: rating_count
+    type: int
+    expr: >-
+      sql::expr("(SELECT count(*) FROM rating_rating r WHERE r.parent_res_model = 'project.project' AND r.parent_res_id = project_project.id AND r.consumed AND r.rating > 0)")
+  # Time left with timesheets on: the project's allocated hours less the hours logged on it.
+  - { name: allocated_hours, type: float, label: Allocated hours }
+  - name: remaining_hours
+    type: float
+    expr: >-
+      sql::expr("CASE WHEN allow_timesheets AND coalesce(allocated_hours, 0) > 0 THEN allocated_hours - coalesce((SELECT sum(l.unit_amount) FROM account_analytic_line l WHERE l.project_id = project_project.id), 0) END")
+  # The team: people assigned to open tasks, by id (the manager is user_id).
+  - name: team_ids
+    type: json
+    expr: >-
+      sql::expr("(SELECT coalesce(jsonb_agg(DISTINCT r.user_id), '[]'::jsonb) FROM project_task t JOIN project_task_user_rel r ON r.task_id = t.id WHERE t.project_id = project_project.id AND t.active AND t.state NOT IN ('1_done', '1_canceled'))")
+  # Starred by me (project_favorite_user_rel; toggle_favorite).
+  - name: is_favorite
+    type: bool
+    label: Favourite
+    expr: >-
+      sql::expr("EXISTS (SELECT 1 FROM project_favorite_user_rel f WHERE f.project_id = project_project.id AND f.user_id = {})", [if session.uid == () { 0 } else { session.uid }])
+  # The overview's chips and search: Followed (I follow the project), Late (open tasks past
+  # their deadline or a late milestone), and one text over name and customer.
+  - name: is_followed
+    type: bool
+    expr: >-
+      sql::expr("EXISTS (SELECT 1 FROM mail_followers f WHERE f.res_model = 'project.project' AND f.res_id = project_project.id AND f.partner_id = {})", [if session.partner_id == () { 0 } else { session.partner_id }])
+  - name: is_late
+    type: bool
+    expr: >-
+      sql::expr("(EXISTS (SELECT 1 FROM project_task t WHERE t.project_id = project_project.id AND t.active AND t.has_template_ancestor IS NOT TRUE AND t.state NOT IN ('1_done', '1_canceled') AND t.date_deadline < now() AT TIME ZONE 'UTC') OR EXISTS (SELECT 1 FROM project_milestone m WHERE m.project_id = project_project.id AND NOT coalesce(m.is_reached, false) AND m.deadline < current_date))")
+  - name: search_text
+    type: string
+    expr: >-
+      sql::expr("coalesce(name->>'en_US', '') || ' ' || coalesce((SELECT p.name FROM res_partner p WHERE p.id = project_project.partner_id), '')")
+  - name: project_tag_ids
+    type: json
+    expr: >-
+      sql::expr("(SELECT coalesce(jsonb_agg(r.project_tags_id ORDER BY r.project_tags_id), '[]'::jsonb) FROM project_project_project_tags_rel r WHERE r.project_project_id = project_project.id)")
+  - { name: write_uid, type: int }
+  - { name: write_date, type: timestamp }
+  # The overview's order: favourites first, then Odoo's (sequence, name, id).
+  - name: overview_rank
+    type: string
+    expr: >-
+      sql::expr("CASE WHEN EXISTS (SELECT 1 FROM project_favorite_user_rel f WHERE f.project_id = project_project.id AND f.user_id = {}) THEN '0' ELSE '1' END || '|' || lpad(coalesce(sequence, 0)::text, 10, '0') || '|' || lower(coalesce(name->>'en_US', '')) || '|' || lpad(id::text, 10, '0')", [if session.uid == () { 0 } else { session.uid }])
   # Odoo's order (sequence, name, id) as one sortable key.
   - name: rank
     type: string
     expr: >-
       sql::expr("lpad(coalesce(sequence, 0)::text, 10, '0') || '|' || lower(coalesce(name->>'en_US', '')) || '|' || lpad(id::text, 10, '0')")
+# P01: the overview's figures follow tasks, stars, updates and milestones live.
+postgres:
+  listen: [project_project, project_favorite_user_rel, project_update, project_milestone, project_task]
 invariants:
-  id:
+  # Keyed on user_id (the project manager, P01): this table's own rule in place of the
+  # datasource's per-user one.
+  user_id:
     script: |
       // The projects Odoo offers in "Convert to Task": active, not templates, not a company's
       // internal timesheet project, in my companies, and readable to me (managers every one;
@@ -96,5 +233,13 @@ invariants:
       }
       cond += ")";
       table.with_condition(sql::expr(cond, params));
+      table.before_update(|record, stored| throw "Projects can't be changed here yet");
     exceptions:
       - { type: action, name: convert_to_task, when: 'session.uid != ()' }
+      # P01: each body checks Odoo's rules itself (lib/convert.rhai pickable for the project,
+      # lib/task_access.rhai for the task). toggle_favorite writes only the project's stamps.
+      - { type: action, name: toggle_favorite, when: 'session.uid != ()' }
+      - { type: action, name: quick_add_task, when: 'session.uid != ()' }
+      - { type: action, name: move_task, when: 'session.uid != ()' }
+      - { type: action, name: set_task_state, when: 'session.uid != ()' }
+      - { type: action, name: save_task, when: 'session.uid != ()' }

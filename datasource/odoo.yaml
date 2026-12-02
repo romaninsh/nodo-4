@@ -26,6 +26,15 @@ invariants:
         // Chunk 07: a column is deleted only by delete_column (excepted below), which moves its
         // cards first and checks the owner itself.
         table.before_delete(|id, row| if row.user_id != me { throw "You can only delete your own columns" } else { throw "Delete a column from its menu, so its to-dos move to another column" });
+      } else if table_name == "task_stage" {
+        // P01: the stages of projects, the ones without an owner; everyone reads them (Odoo).
+        // Read-only until P07 (columns of a project board).
+        // `where("user_id", "is", null())` doesn't load here ("'null' is a reserved keyword",
+        // FEEDBACK.md); the Project actions that read stages are exceptions below.
+        table.with_condition(sql::expr("user_id IS NULL"));
+        table.before_insert(|record| throw "Project stages can't be changed here yet");
+        table.before_update(|record, stored| throw "Project stages can't be changed here yet");
+        table.before_delete(|id, row| throw "Project stages can't be changed here yet");
       } else {
         throw `table ${table_name} has a user_id that means something else here; give it its own rule in table/${table_name}.yaml`;
       }
@@ -82,6 +91,12 @@ invariants:
       # it reads todo_user past the to-dos-only condition; its body checks the column's owner
       # and moves only my rows (todo_user's validate hook guards the Project-task rows).
       - { type: action, name: delete_column, when: 'session.uid != ()' }
+      # P01, Project: the stage writer reads project stages (task_stage); quick_add_task and
+      # save_task add assignees in their first personal column (todo_user / personal_stage of
+      # other people); each body checks Odoo's rules itself (lib/task_access.rhai).
+      - { type: action, name: move_task, when: 'session.uid != ()' }
+      - { type: action, name: set_task_state, when: 'session.uid != ()' }
+      - { type: action, name: quick_add_task, when: 'session.uid != ()' }
       # sign_in runs signed out: it writes only the default columns of the person whose
       # password it has just checked (Q12).
       - { type: action, name: sign_in }

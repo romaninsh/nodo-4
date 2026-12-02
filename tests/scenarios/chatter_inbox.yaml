@@ -50,6 +50,28 @@ scenarios:
           - 'table("notification").get(951).is_read == true'
           - 'table("notification").get(951).read_date == date("2026-11-28T12:08:40Z")'
 
+  # P01 (the user, 2026-12-02): an email notice is born read in Odoo's rows; opening the to-do
+  # remembers it as seen in nodo's own file, so To-do's "New · shared by" mark goes, and Odoo's
+  # row stays as it is. Again: nothing new.
+  email-notice-seen:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-11-28T12:20:00Z
+    steps:
+      - step: Mitchell opens a to-do whose notice reached him by email
+        before: |
+          set("notification", 952, #{ author_id: 6, mail_message_id: 5201, res_partner_id: 3, notification_type: "email", notification_status: "ready", is_read: true, read_date: date("2026-11-28T12:08:40Z") })
+        do: { record: $chat_detail, action: mark_read, args: { message_id: 5201 } }
+        assert:
+          - result.marked == 1
+          - 'table("notice_seen").where("partner_id", 3).where("message_id", 5201).count() == 1'
+          - 'table("notification").get(952).read_date == date("2026-11-28T12:08:40Z")'
+          - 'table("notification").get(952).notification_status == "ready"'
+      - step: Opening it again records nothing more
+        do: { record: $chat_detail, action: mark_read, args: { message_id: 5201 } }
+        assert:
+          - result.marked == 0
+          - 'table("notice_seen").count() == 1'
+
   # A message that never notified me: nothing to mark.
   nothing-to-read:
     steps:
