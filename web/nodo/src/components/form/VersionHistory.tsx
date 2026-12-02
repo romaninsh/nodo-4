@@ -135,7 +135,7 @@ export function VersionHistory({
                 <p className="text-muted-foreground">The To-do description was empty at the time.</p>
               ) : (
                 // Sanitised on the server when it was saved, and again here (safeBody).
-                <div dangerouslySetInnerHTML={{ __html: safeBody(html) }} />
+                <div className="safe-html" dangerouslySetInnerHTML={{ __html: safeBody(html) }} />
               )}
             </div>
           </div>

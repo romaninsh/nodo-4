@@ -113,7 +113,7 @@ export function DescriptionEditor({ value, onChange, phone, autoFocus, readOnly 
     return (
       <div className="px-4 py-2">
         {value ? (
-          <div aria-label="Description" className="prose-todo px-3 py-2" dangerouslySetInnerHTML={{ __html: safeBody(value) }} />
+          <div aria-label="Description" className="safe-html prose-todo px-3 py-2" dangerouslySetInnerHTML={{ __html: safeBody(value) }} />
         ) : (
           <p className="px-3 py-2 text-sm text-muted-foreground">No description</p>
         )}
@@ -127,7 +127,7 @@ export function DescriptionEditor({ value, onChange, phone, autoFocus, readOnly 
           This description has formatting that can't be edited here yet; other fields still save.
         </p>
         {/* Stored HTML: sanitised on write (html::sanitize) and again here (safeBody), as Odoo may have written it. */}
-        <div className="prose-todo px-3 py-2" dangerouslySetInnerHTML={{ __html: safeBody(value) }} />
+        <div className="safe-html prose-todo px-3 py-2" dangerouslySetInnerHTML={{ __html: safeBody(value) }} />
       </div>
     );
   }

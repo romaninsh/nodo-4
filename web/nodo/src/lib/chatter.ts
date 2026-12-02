@@ -207,6 +207,84 @@ export const safeSrc = (url: string) => {
   return s === "data" && /^data:image\/(png|jpe?g|gif|webp|bmp)[;,]/i.test(url.replace(/[\u0000- ]/g, ""));
 };
 
+// ---- No UI redressing (security review): inline styles keep only the text properties Odoo's
+// HTML uses (from the demo's stored messages and descriptions), never positioning, layering or
+// transforms; classes keep only Odoo's and its editor's, so no app (Tailwind) class gets in.
+const MAX_PX = 1200; // Odoo's mail layouts use 590-600px widths
+const LENGTH = /^-?\d*\.?\d+(px|em|rem|%|pt)?$/;
+const nonNegativeLengths = (v: string) => v.split(/\s+/).every((p) => p === "auto" || p === "inherit" || (LENGTH.test(p) && !p.startsWith("-")));
+const sizeOk = (v: string) => {
+  if (v === "auto" || v === "inherit" || v === "100%") return true;
+  const m = /^(\d*\.?\d+)(px|%)$/.exec(v);
+  if (!m) return false;
+  return m[2] === "%" ? Number(m[1]) <= 100 : Number(m[1]) <= MAX_PX;
+};
+const COLOR = /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\)|[a-z]+)$/i;
+const STYLE_RULES: Record<string, (v: string) => boolean> = {
+  color: (v) => COLOR.test(v),
+  "background-color": (v) => COLOR.test(v),
+  "font-family": (v) => /^[\w\s,'"-]+$/.test(v),
+  "font-size": (v) => sizeOk(v) || /^(small|medium|large|x-large|smaller|larger)$/.test(v),
+  "font-style": (v) => /^(normal|italic|oblique)$/.test(v),
+  "font-weight": (v) => /^(normal|bold|bolder|lighter|\d00)$/.test(v),
+  "text-align": (v) => /^(left|right|center|justify|start|end)$/.test(v),
+  "text-decoration": (v) => /^[a-z\s-]+$/.test(v),
+  "text-decoration-line": (v) => /^[a-z\s-]+$/.test(v),
+  "text-decoration-color": (v) => COLOR.test(v),
+  "text-decoration-style": (v) => /^[a-z]+$/.test(v),
+  "line-height": (v) => /^(normal|\d*\.?\d+(px|em|rem|%)?)$/.test(v),
+  "vertical-align": (v) => /^(baseline|top|middle|bottom|text-top|text-bottom|sub|super)$/.test(v),
+  "list-style-type": (v) => /^[a-z-]+$/.test(v),
+  "white-space": (v) => /^(normal|nowrap|pre|pre-wrap|pre-line)$/.test(v),
+  "border-collapse": (v) => /^(collapse|separate)$/.test(v),
+  display: (v) => /^(block|inline|inline-block|table|table-row|table-cell|list-item|none)$/.test(v),
+  width: sizeOk,
+  height: sizeOk,
+  "min-width": sizeOk,
+  "max-width": sizeOk,
+  "min-height": sizeOk,
+  "max-height": sizeOk,
+};
+for (const side of ["", "-top", "-right", "-bottom", "-left"]) {
+  STYLE_RULES[`margin${side}`] = nonNegativeLengths;
+  STYLE_RULES[`padding${side}`] = nonNegativeLengths;
+  STYLE_RULES[`border${side}`] = (v) => /^[\w\s#().,%-]+$/.test(v) && !/url|expression/i.test(v);
+}
+STYLE_RULES["border-radius"] = nonNegativeLengths;
+STYLE_RULES["border-color"] = (v) => v.split(/\s+/).every((c) => COLOR.test(c));
+STYLE_RULES["border-style"] = (v) => /^[a-z\s]+$/.test(v);
+STYLE_RULES["border-width"] = nonNegativeLengths;
+
+// The kept part of a style attribute ("" when nothing is kept).
+export function safeStyle(style: string): string {
+  const kept: string[] = [];
+  for (const decl of style.split(";")) {
+    const i = decl.indexOf(":");
+    if (i < 0) continue;
+    const prop = decl.slice(0, i).trim().toLowerCase();
+    const value = decl.slice(i + 1).replace(/!important/gi, "").trim();
+    const rule = STYLE_RULES[prop];
+    if (!rule || !value || /url\s*\(|expression|javascript:|@import|\\/i.test(value)) continue;
+    if (rule(value.toLowerCase())) kept.push(`${prop}: ${value}`);
+  }
+  return kept.join("; ");
+}
+
+// Odoo's and its editor's classes (from the demo's stored HTML): checklists, icon fonts, mail
+// templates, Odoo's text colours, Bootstrap text and spacing helpers, tables.
+const CLASS_EXACT = new Set([
+  "o_checklist", "o_checked", "oi", "fa", "fst-italic", "fw-bold", "fw-bolder", "fw-normal", "img-fluid", "oe-nested",
+  "oe_currency_value", "table", "table-bordered", "table-sm", "table-striped", "text-muted", "text-center", "text-end",
+  "text-start", "text-break", "lead", "small",
+]);
+const CLASS_PATTERNS = [/^oi-[\w-]+$/, /^fa-[\w-]+$/, /^o_mail_[\w-]+$/, /^o-mail-[\w-]+$/, /^text-o-color-\d$/, /^bg-o-color-\d$/, /^[mp][tbsexy]?-[0-5]$/];
+export function safeClass(cls: string): string {
+  return cls
+    .split(/\s+/)
+    .filter((c) => c && (CLASS_EXACT.has(c) || CLASS_PATTERNS.some((p) => p.test(c))))
+    .join(" ");
+}
+
 let hooked = false;
 function purifier() {
   if (!hooked) {
@@ -215,8 +293,14 @@ function purifier() {
       const name = data.attrName.toLowerCase();
       if (name === "href" && !safeHref(data.attrValue)) data.keepAttr = false;
       if (name === "src" && !safeSrc(data.attrValue)) data.keepAttr = false;
-      // Inline styles stay (Odoo's colours, sizes, alignment); none may load or run anything.
-      if (name === "style" && /url\s*\(|expression\s*\(|javascript:|@import|behavior\s*:/i.test(data.attrValue)) data.keepAttr = false;
+      if (name === "style") {
+        data.attrValue = safeStyle(data.attrValue);
+        if (!data.attrValue) data.keepAttr = false;
+      }
+      if (name === "class") {
+        data.attrValue = safeClass(data.attrValue);
+        if (!data.attrValue) data.keepAttr = false;
+      }
     });
   }
   return DOMPurify;

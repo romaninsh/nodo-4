@@ -47,7 +47,7 @@ describe("safeBody: an allowlist", () => {
     const out = safeBody(html);
     expect(out).toContain('class="o_checklist"');
     expect(out).toContain('class="o_checked"');
-    expect(out).toContain('style="color: rgb(255, 0, 0); font-weight: bold;"');
+    expect(out).toContain('style="color: rgb(255, 0, 0); font-weight: bold"');
     expect(out).toContain('data-oe-version="2.0"');
     expect(out).toContain('colspan="2"');
     expect(links(html)).toEqual(["https://example.com/", "mailto:a@b.c", "tel:+123", "/odoo/project/1", "data:image/png;base64,iVBORw0KGgo=", "https://example.com/x.png"]);
@@ -57,6 +57,33 @@ describe("safeBody: an allowlist", () => {
     const out = safeBody('<p>Hi <a href="/odoo/res.partner/6" class="o_mail_redirect" data-oe-id="6" data-oe-model="res.partner">@Marc Demo</a></p><p>Old<b>New</b><i>Name</i></p>');
     expect(out).toContain('<span class="mention-chip">@Marc Demo</span>');
     expect(out).toContain("Old → <b>New</b> <i>(Name)</i>");
+  });
+
+  it("keeps no styles or classes that could lay anything over the app", () => {
+    const out = safeBody(
+      '<div style="position: fixed; inset: 0; top: 0; left: 0; z-index: 9999; transform: scale(9); float: left; opacity: 0; pointer-events: none; cursor: pointer; content: \'x\'; width: 99999px; margin-top: -500px">cover</div>' +
+        '<div class="fixed inset-0 z-50 bg-background">app classes</div>' +
+        '<span style="display: fixed; position:absolute;color:red">red</span>',
+    );
+    expect(out).not.toMatch(/position|inset|z-index|transform|float|opacity|pointer-events|cursor|content|99999|-500px/);
+    expect(out).not.toMatch(/fixed|z-50|bg-background/);
+    expect(out).toContain('<span style="color: red">red</span>');
+    expect(out).toContain("<div>app classes</div>");
+  });
+
+  it("keeps Odoo's mail template and editor styles and classes", () => {
+    const out = safeBody(
+      '<table style="min-width:590px; background-color:white; padding:0px 8px 0px 8px; border-collapse:separate" class="table table-bordered"><tr><td style="vertical-align:baseline; height:20px">x</td></tr></table>' +
+        '<p class="o_mail_activity_title mb-1"><span class="oi oi-fw oi-filled me-1" data-icon="phone"></span><span class="text-o-color-2 fst-italic">note</span></p>' +
+        '<div style="padding-top:10px; margin-left:8px; border-radius:3px; background-color:#E7E9ED; font-family:Verdana, Arial,sans-serif; text-decoration: underline">tpl</div>',
+    );
+    expect(out).toContain('style="min-width: 590px; background-color: white; padding: 0px 8px 0px 8px; border-collapse: separate"');
+    expect(out).toContain('class="table table-bordered"');
+    expect(out).toContain('style="vertical-align: baseline; height: 20px"');
+    expect(out).toContain('class="o_mail_activity_title mb-1"');
+    expect(out).toContain('class="text-o-color-2 fst-italic"');
+    expect(out).toContain("font-family: Verdana, Arial,sans-serif");
+    expect(out).toContain("text-decoration: underline");
   });
 
   it("checks schemes the way browsers read them", () => {

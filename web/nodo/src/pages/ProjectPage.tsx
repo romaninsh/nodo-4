@@ -225,7 +225,7 @@ const ProjectPageCore = observer(({ uid, onSignedOut }: { uid: number; onSignedO
       {teamOnly(p.privacy_visibility) && row("Team members", members.join(", ") || "—")}
       {row("Status", <span className={cn("rounded px-1.5 py-0.5 text-xs font-medium", status.className)}>{status.label}</span>)}
       <div className="mt-4 min-h-24 rounded-md border p-3 text-sm">
-        {p.description ? <div className="prose-todo" dangerouslySetInnerHTML={{ __html: safeBody(p.description) }} /> : <p className="text-muted-foreground italic">No description.</p>}
+        {p.description ? <div className="safe-html prose-todo" dangerouslySetInnerHTML={{ __html: safeBody(p.description) }} /> : <p className="text-muted-foreground italic">No description.</p>}
       </div>
     </>
   );
