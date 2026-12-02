@@ -155,14 +155,36 @@ fn emit_stage_events(outbox, task, old_stage, new_stage, author, tracking_id, wh
 // ---- Checks and the merged change the writer applies (P01 review #1).
 
 // The stage `stage_id` of project `project_id`, or a refusal: `columns` is
-// table("project_column") (the project's stages), `stages` table("task_stage").
+// table("project_column") (the project's stages), `stages` table("task_stage"). An archived
+// stage (P07: a column archived from its board keeps its link row, as in Odoo) is not one of
+// the project's: Odoo's stage domain reads active stages only.
 fn project_stage(columns, stages, project_id, stage_id) {
     let pid = parse_int(`${project_id}`);
     let sid = parse_int(`${stage_id}`);
     if columns.where("project_id", pid).where("type_id", sid).count() == 0 { fail("That stage isn't one of this project's"); }
     let s = stages.get(sid);
-    if s == () { fail("That stage isn't one of this project's"); }
+    if s == () || s.active == false { fail("That stage isn't one of this project's"); }
     s
+}
+
+// The project's first ACTIVE stage row, as Odoo's _get_default_stage_id picks it: open
+// columns before folded ones, then (sequence, id); () when it has none. Read from the stages'
+// own rows (not project.first_stage_id, an SQL expression with the same order and filter), so
+// the scenario tests see an archived column skipped too. P07 architecture review #1.
+fn first_project_stage(columns, stages, project_id) {
+    let pid = parse_int(`${project_id}`);
+    let best = ();
+    let key = ();
+    for r in columns.where("project_id", pid).list() {
+        let s = stages.get(parse_int(`${r.type_id}`));
+        if s == () || s.active == false { continue; }
+        let k = [if s.fold == true { 1 } else { 0 }, if s.sequence == () { 0 } else { s.sequence }, parse_int(`${s.id}`)];
+        if key == () || k[0] < key[0] || (k[0] == key[0] && (k[1] < key[1] || (k[1] == key[1] && k[2] < key[2]))) {
+            best = s;
+            key = k;
+        }
+    }
+    best
 }
 
 // One write of a stage change and/or a state change (either may be ()), as Odoo's form saves

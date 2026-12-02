@@ -179,15 +179,15 @@ scenarios:
           # (P05 review #2); the answer carries only the token
           - result.restore == ()
           - result.undo.len() == 32
-          - 'table("activity_undo").where("token", result.undo).first().payload.user_id == 5'
-          - 'table("activity_undo").where("token", result.undo).first().payload.summary == "Analyst4: next step"'
-          - 'table("activity_undo").where("token", result.undo).first().cancelled_by == 2'
+          - 'table("undo").where("token", result.undo).first().payload.user_id == 5'
+          - 'table("undo").where("token", result.undo).first().payload.summary == "Analyst4: next step"'
+          - 'table("undo").where("token", result.undo).first().issued_by == 2'
         what_if: [cancel-done-activity]
 
       - step: Mitchell clicks Undo on the "Activity cancelled" toast
         # The web sends the token cancel_activity answered with (read here from nodo's file).
         do: |
-          actions.restore_activity(#{ model: "project.task", res_id: 205, undo: table("activity_undo").where("activity_id", 210).first().token })
+          actions.restore_activity(#{ model: "project.task", res_id: 205, undo: table("undo").where("kind", "activity").where("ref_id", 210).first().token })
         assert:
           # the same row is back, as it was: same id, assignee, date; no second notice
           - next_step != ()
@@ -197,7 +197,7 @@ scenarios:
           - 'next_step.create_date == date("2026-11-28T16:37:18Z")'
           - messages.where("message_type", "user_notification").count() == 2
           - acts.where("active", true).count() == 2
-          - 'table("activity_undo").where("activity_id", 210).first().restored_at != ()'
+          - 'table("undo").where("kind", "activity").where("ref_id", 210).first().restored_at != ()'
         what_if: [restore-twice, restore-other-todo, restore-forged-token, restore-by-someone-else, restore-too-late]
 
   type-for-other-model:
@@ -244,10 +244,10 @@ scenarios:
     steps:
       - step: Mitchell clicks Undo
         do: |
-          actions.restore_activity(#{ model: "project.task", res_id: 205, undo: table("activity_undo").where("activity_id", 210).first().token })
+          actions.restore_activity(#{ model: "project.task", res_id: 205, undo: table("undo").where("kind", "activity").where("ref_id", 210).first().token })
       - step: Mitchell clicks Undo again after the activity is back
         do: |
-          actions.restore_activity(#{ model: "project.task", res_id: 205, undo: table("activity_undo").where("activity_id", 210).first().token })
+          actions.restore_activity(#{ model: "project.task", res_id: 205, undo: table("undo").where("kind", "activity").where("ref_id", 210).first().token })
         fails: "That activity is already there"
 
   # P05 review #2: nothing of the row comes from the client; only the cancelling person's own
@@ -266,7 +266,7 @@ scenarios:
       - step: Marc, also on to-do 205, sends Mitchell's token
         as: { app: nodo, uid: 5, name: "Marc Demo" }
         do: |
-          actions.restore_activity(#{ model: "project.task", res_id: 205, undo: table("activity_undo").where("activity_id", 210).first().token })
+          actions.restore_activity(#{ model: "project.task", res_id: 205, undo: table("undo").where("kind", "activity").where("ref_id", 210).first().token })
         fails: "This activity can't be brought back any more"
 
   restore-too-late:
@@ -274,7 +274,7 @@ scenarios:
       - step: Mitchell clicks Undo three minutes later
         clock: +3m
         do: |
-          actions.restore_activity(#{ model: "project.task", res_id: 205, undo: table("activity_undo").where("activity_id", 210).first().token })
+          actions.restore_activity(#{ model: "project.task", res_id: 205, undo: table("undo").where("kind", "activity").where("ref_id", 210).first().token })
         fails: "This activity can't be brought back any more"
 
   not-on-todo:
@@ -598,7 +598,7 @@ scenarios:
     steps:
       - step: An Undo of to-do 205's activity arrives for another to-do
         do: |
-          actions.restore_activity(#{ model: "project.task", res_id: 95, undo: table("activity_undo").where("activity_id", 210).first().token })
+          actions.restore_activity(#{ model: "project.task", res_id: 95, undo: table("undo").where("kind", "activity").where("ref_id", 210).first().token })
         fails: "That activity is not on this to-do"
 
   first-to-do-ever:

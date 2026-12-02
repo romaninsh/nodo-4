@@ -66,6 +66,78 @@ export function dropAfter(ids: readonly string[], id: string, gap: number): stri
   return at === 0 ? undefined : rest[at - 1];
 }
 
+// ---- A project board's columns (P07, agents/chunks/P07-columns/mockups/project-columns.html) ----
+
+const tasks = (n: number) => (n === 1 ? "1 task" : `${n} tasks`);
+
+/**
+ * The other projects using a shared column, in words (Q-P7-1): up to three names I can read
+ * ("|"-separated, from project_column.other_project_names), then the rest counted:
+ * "Research & Development, Renovations and 9 other projects". Undefined when none.
+ */
+export function otherProjects(names: string | null | undefined, count: number | null | undefined): string | undefined {
+  const total = Number(count ?? 0);
+  if (total <= 0) return undefined;
+  const named = (names ?? "").split("|").filter(Boolean).slice(0, total);
+  const rest = total - named.length;
+  const parts = rest > 0 ? [...named, `${rest} other project${rest === 1 ? "" : "s"}`] : named;
+  return parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
+}
+
+/** The Edit dialog's note under the name of a shared column. */
+export const sharedNote = (others: string) => `Also used by ${others}. Changes here show on all of them.`;
+
+/** An email's name as the column's picker shows it: the app prefix off, sentence case
+ * ("Project: Request Acknowledgment" → "Request acknowledgment"). */
+export function emailChoiceName(name: string | null | undefined): string {
+  const bare = (name ?? "").replace(/^[^:]{1,30}:\s*/, "").trim();
+  return bare ? bare[0]!.toUpperCase() + bare.slice(1).toLowerCase() : "";
+}
+
+/** What Delete… does to a project column (delete-and-archive.md "Our design"). */
+export type RemoveCase = "delete" | "archive" | "archive-shared";
+
+export function removeCase(c: { task_count_all?: number | null; other_projects?: number | null; other_task_count?: number | null }): RemoveCase {
+  if (!Number(c.task_count_all ?? 0)) return "delete";
+  return Number(c.other_projects ?? 0) > 0 || Number(c.other_task_count ?? 0) > 0 ? "archive-shared" : "archive";
+}
+
+/** The project column's Delete… dialog: title, sentence and button, for each case. */
+export function removeText(
+  kind: RemoveCase,
+  name: string,
+  count: number,
+  archived: number,
+  project: string,
+  others: string | undefined, // otherProjects(…)
+  otherCount = 0, // how many other projects use it (one: "keeps", more: "keep")
+): { title: string; text: string; button: string } {
+  const kept = archived > 0 ? ` (${archived === 1 ? "1 task already archived stays" : `${archived} tasks already archived stay`} archived)` : "";
+  if (kind === "delete") return { title: `Delete column "${name}"?`, text: "It has no tasks.", button: "Delete" };
+  if (kind === "archive") {
+    return {
+      title: `Archive column "${name}"?`,
+      text: `A column that holds tasks can't be deleted. Archiving it archives its ${tasks(count)} too${kept}. You can bring them back with Undo.`,
+      button: count ? `Archive column and ${tasks(count)}` : "Archive column",
+    };
+  }
+  const keep = others && otherCount === 1 ? `${others} keeps the column and its tasks.` : `${others ?? "Other projects"} keep the column and their tasks.`;
+  return {
+    title: `Archive column "${name}" on this board?`,
+    text: count
+      ? `Its ${tasks(count)} in ${project} will be archived${kept} and the column leaves this board. ${keep}`
+      : `The column leaves this board${kept}. ${keep}`,
+    button: count ? `Archive column and ${tasks(count)}` : "Take it off this board",
+  };
+}
+
+/** The toast after a project column was removed. */
+export function removedToast(kind: RemoveCase, name: string, count: number): string {
+  if (kind === "delete") return `Column "${name}" deleted.`;
+  if (!count) return kind === "archive" ? `Column "${name}" archived.` : `Column "${name}" taken off this board.`;
+  return `Column "${name}" and ${tasks(count)} archived.`;
+}
+
 // Folds remembered in this browser (Q-C5): column id → true (folded) / false (open), over the
 // saved "Fold by default". Per person, so two people on one browser keep theirs apart.
 export type Folds = Record<string, boolean>;

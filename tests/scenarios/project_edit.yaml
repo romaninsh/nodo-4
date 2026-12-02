@@ -328,6 +328,9 @@ scenarios:
           - 'table("message").where("model", "project.project").where("res_id", result.id).count() == 0'
           - 'table("message").where("model", "account.analytic.account").count() == 0'
           - 'table("follower").where("res_model", "project.project").where("res_id", result.id).count() == 0'
+          # P06 review #14: its column links go by hand; its four stages stay, as Odoo leaves them
+          - 'table("project_column").where("project_id", result.id).count() == 0'
+          - 'table("task_stage").where("label", "Cancelled").count() >= 1'
 
   # Architecture review #2: Odoo's task unlink takes every sub-task, any depth, in any project
   # (_get_all_subtasks): a project with a task, its sub-task in Renovations and that one's

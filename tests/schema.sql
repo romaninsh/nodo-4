@@ -82,18 +82,22 @@ CREATE TABLE IF NOT EXISTS notice_seen (
   UNIQUE (partner_id, message_id)
 );
 
--- A cancelled activity, kept for the toast's Undo (P05 architecture review #2): the row as it
--- was in Odoo's mail_activity, who cancelled it and when. restore_activity puts back exactly
--- this row, by its token, for the same person, once, within two minutes; nothing of the row
--- comes from the client. Written by cancel_activity; read through table/activity_undo.yaml.
-CREATE TABLE IF NOT EXISTS activity_undo (
-  id           INTEGER PRIMARY KEY AUTOINCREMENT,
-  token        TEXT NOT NULL UNIQUE,
-  model        TEXT NOT NULL,
-  res_id       INTEGER NOT NULL,
-  activity_id  INTEGER NOT NULL,
-  payload      TEXT NOT NULL,
-  cancelled_by INTEGER NOT NULL,
-  cancelled_at TEXT NOT NULL,
-  restored_at  TEXT
+-- What a toast's Undo brings back (P05 architecture review #2, P07 review #3: one store for
+-- every kind): `kind` "activity" (a cancelled activity: its mail_activity row as it was) or
+-- "stage" (a project column archived from its board: the task ids it archived, whether it took
+-- the column off the board or archived the stage); the record it belongs to (`scope_model`,
+-- `scope_id`) and what was undone (`ref_id`: the activity, the stage); who did it and when.
+-- lib/undo.rhai issues the token and redeems it: the same person, the same record, once,
+-- within two minutes; nothing of it comes from the client. Read through table/undo.yaml.
+CREATE TABLE IF NOT EXISTS undo (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  token       TEXT NOT NULL UNIQUE,
+  kind        TEXT NOT NULL,
+  scope_model TEXT NOT NULL,
+  scope_id    INTEGER NOT NULL,
+  ref_id      INTEGER NOT NULL,
+  payload     TEXT NOT NULL,
+  issued_by   INTEGER NOT NULL,
+  issued_at   TEXT NOT NULL,
+  restored_at TEXT
 );

@@ -3,6 +3,8 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { ColumnTitle } from "@/components/columns/ColumnTitle";
 import { AddColumn } from "@/components/columns/AddColumn";
 import { DeleteColumnDialog, EditColumnDialog } from "@/components/columns/ColumnDialogs";
+import { ColumnMenu } from "@/components/columns/ColumnMenu";
+import { removeText } from "@/lib/columns";
 
 // Chunk 07, my columns: the approved mockups (agents/chunks/07-columns/mockups/columns.html).
 
@@ -118,5 +120,61 @@ describe("Delete column (sections 4-5)", () => {
     expect(screen.queryByText("Delete")).toBeNull();
     fireEvent.click(screen.getByText("Add a column"));
     expect(onAddColumn).toHaveBeenCalled();
+  });
+});
+
+// P07: a project board's columns (mockups/project-columns.html).
+const EMAILS = [
+  { id: 28, name: "Request acknowledgment" },
+  { id: 29, name: "Task rating request" },
+];
+const STAGE = { mail_template_id: 0, rating_active: false, rating_template_id: 0, auto_validation_state: false };
+
+describe("project column: Edit (P07 §2)", () => {
+  it("shows the shared note and saves the email, fold and rating settings", async () => {
+    const onSave = vi.fn(async () => undefined);
+    render(
+      <EditColumnDialog
+        open
+        name="Done"
+        fold={false}
+        stage={{ note: "Also used by Research & Development and 9 other projects. Changes here show on all of them.", emails: EMAILS, values: STAGE, showRating: true }}
+        onSave={onSave}
+        onClose={() => {}}
+      />,
+    );
+    expect(screen.getByText(/Also used by Research & Development/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Email the customer when a task arrives"), { target: { value: "28" } });
+    fireEvent.click(screen.getByRole("switch", { name: "Ask the customer for a rating when a task arrives" }));
+    // a rating needs its email
+    await act(async () => fireEvent.click(screen.getByText("Save")));
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert").textContent).toBe("Pick the rating email");
+    fireEvent.change(screen.getByLabelText("Rating email"), { target: { value: "29" } });
+    fireEvent.click(screen.getByLabelText(/Set the task's state/));
+    await act(async () => fireEvent.click(screen.getByText("Save")));
+    expect(onSave).toHaveBeenCalledWith({ name: "Done", fold: false, mail_template_id: 28, rating_active: true, rating_template_id: 29, auto_validation_state: true });
+  });
+  it("hides Customer rating when no billable project uses the column", () => {
+    render(<EditColumnDialog open name="AP7 Development" fold stage={{ emails: EMAILS, values: STAGE, showRating: false }} onSave={async () => undefined} onClose={() => {}} />);
+    expect(screen.queryByText("Customer rating")).toBeNull();
+    expect(screen.queryByText(/Also used by/)).toBeNull();
+  });
+});
+
+describe("project column: menu and Delete… (P07 §1, §3)", () => {
+  it("a project user's menu holds Fold only", async () => {
+    render(<ColumnMenu name="In Progress" manage={false} defaultOpen canLeft canRight onFold={() => {}} onEdit={() => {}} onLeft={() => {}} onRight={() => {}} onDelete={() => {}} />);
+    expect(screen.getByText("Fold")).toBeTruthy();
+    expect(screen.queryByText("Edit…")).toBeNull();
+    expect(screen.queryByText("Delete…")).toBeNull();
+  });
+  it("the archive dialog's button says what happens; Cancel has the focus", () => {
+    const onDelete = vi.fn();
+    render(<DeleteColumnDialog open name="Tests" count={2} project={removeText("archive", "Tests", 2, 0, "P", undefined)} onDelete={onDelete} onAddColumn={() => {}} onClose={() => {}} />);
+    expect(screen.getByText('Archive column "Tests"?')).toBeTruthy();
+    expect(document.activeElement?.textContent).toBe("Cancel");
+    fireEvent.click(screen.getByText("Archive column and 2 tasks"));
+    expect(onDelete).toHaveBeenCalled();
   });
 });

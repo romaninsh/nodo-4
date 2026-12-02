@@ -1,0 +1,42 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Remove a column that still holds tasks from a project board (P07, the user's Q-P7-2 "this
+# project only"): this project's active tasks in it (sub-tasks too) are archived, `active`
+# false and the write stamps (the task hook's), as Odoo's archive; their stage is kept. Then:
+# - no other project uses the stage (linked, or with an active task in it): the stage is
+#   archived and its link row stays, exactly Odoo's "Archive Stages" (stage 51);
+# - other projects use it: only this project's link row goes; the stage, the other boards and
+#   their tasks stay as they are.
+# The Undo (Q-P7-3) is kept on the server (table/undo.yaml, kind "stage", lib/undo.rhai): the
+# answer carries a token, and unarchive_stage brings back exactly what this archived. Project
+# managers only. No message.
+# "Used elsewhere" counts every project and task: this action is on project_column's and the
+# task rule's exception lists (pc::other_projects says why that matters).
+# Spec: agents/chunks/P07-columns/notes/delete-and-archive.md.
+# atomic: the tasks, the stage or link row and the Undo record land together.
+# Returns #{ stage_id, task_ids, archived_stage, unlinked, undo }.
+kind: script
+label: Archive column
+table: project_column
+atomic: true
+body: |
+  import "project/columns" as pc;
+  import "project" as pj;
+  import "undo" as un;
+  let c = pc::require_column(table("person"), table("project"), table("task_stage"), row, session.uid, session.is_project_manager);
+  let link = pc::link(table("project_column"), c.pid, c.sid);
+  if link == () { fail("That column isn't on this board"); }
+  // This project's active tasks in it (review #6: only those are read), and whether any other
+  // project (or no project) has an active task in it: one count.
+  let mine = [];
+  for t in table("task").where("stage_id", c.sid).where("project_id", c.pid).where("active", true).list() { mine.push(pj::key(t.id)); }
+  let others_tasks = table("task").where("stage_id", c.sid).where("active", true).count() > mine.len();
+  let used_elsewhere = others_tasks || pc::other_projects(table("project_column"), c.sid, c.pid).len() > 0;
+  for id in mine { table("task").patch(id, #{ active: false }); }
+  if used_elsewhere {
+    table("project_column").delete(link.id);
+  } else {
+    table("task_stage").patch(c.sid, #{ active: false });
+  }
+  let token = un::issue(table("undo"), "stage", "project.project", c.pid, c.sid,
+    #{ task_ids: mine, unlinked: used_elsewhere, archived_stage: !used_elsewhere }, session.uid);
+  #{ stage_id: c.sid, task_ids: mine, archived_stage: !used_elsewhere, unlinked: used_elsewhere, undo: token }

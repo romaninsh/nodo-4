@@ -1,0 +1,119 @@
+# P07, columns on a project board: everyone who reads a project reads its columns and their
+# stages (Odoo's rule); nobody writes a stage or a column link directly. Every change goes
+# through the column actions (add_stage, save_stage, move_stage, delete_stage, archive_stage,
+# unarchive_stage), whose bodies refuse anyone but a project manager who can read the project
+# (tests/scenarios/project_columns.yaml: add-not-manager, edit-not-manager, archive-not-manager,
+# undo-refused). Projects: 1 Office Design (portal: every employee reads it), 2 Research &
+# Development (team members only: Mitchell is on it, Marc isn't). Stages 1-4 New, In Progress,
+# Done, Cancelled, shared by both. Spec: agents/chunks/P07-columns/notes/groundwork.md.
+app: nodo
+table: project_column
+cases:
+  - name: Marc, a project user, reads Office Design's columns
+    as: users.demo
+    list: { count: 4, where: { project_id: 1 } }
+
+  - name: Mitchell reads Office Design's columns
+    as: users.admin
+    list: { count: 4, where: { project_id: 1 } }
+
+  - name: Marc reads no column of the team-only project he isn't on
+    as: users.demo
+    list: { count: 0, where: { project_id: 2 } }
+
+  - name: Mitchell, on R&D's team, reads its columns
+    as: users.admin
+    list: { count: 4, where: { project_id: 2 } }
+
+  - name: Nobody links a column to a board directly
+    as: users.admin
+    insert: { project_id: 1, type_id: 48 }
+    expect: refused
+
+  - name: Nobody takes a column off a board directly
+    as: users.admin
+    record: { id: "1:4" }
+    delete: true
+    expect: refused
+
+  - name: Marc can't take a column off a board directly either
+    as: users.demo
+    record: { id: "1:4" }
+    delete: true
+    expect: refused
+
+  # The Delete… dialog's task counts (review #2): the same read rule as the columns.
+  - name: Marc reads the counts of Office Design's columns
+    table: project_column_counts
+    as: users.demo
+    list: { count: 4, where: { project_id: 1 } }
+
+  - name: Marc reads no counts of the team-only project he isn't on
+    table: project_column_counts
+    as: users.demo
+    list: { count: 0, where: { project_id: 2 } }
+
+  - name: Nobody writes the counts
+    table: project_column_counts
+    as: users.admin
+    insert: { project_id: 1, type_id: 48 }
+    expect: refused
+
+  # The row actions are offered on a column anyone reads; each body refuses a project user.
+  - name: Mitchell is offered Edit on Office Design's column
+    as: users.admin
+    record: { id: "1:2" }
+    action: save_stage
+    expect: offered
+
+  - name: Mitchell is offered Move on Office Design's column
+    as: users.admin
+    record: { id: "1:2" }
+    action: move_stage
+    expect: offered
+
+  - name: Mitchell is offered Delete on Office Design's column
+    as: users.admin
+    record: { id: "1:2" }
+    action: delete_stage
+    expect: offered
+
+  - name: Mitchell is offered Archive on Office Design's column
+    as: users.admin
+    record: { id: "1:2" }
+    action: archive_stage
+    expect: offered
+
+  # The stages themselves (task_stage): read by every employee, never written directly.
+  - name: Marc reads a project's stage
+    table: task_stage
+    as: users.demo
+    record: { id: 2 }
+    read: { visible: true }
+
+  - name: Mitchell can't add a stage directly
+    table: task_stage
+    as: users.admin
+    insert: { name: { en_US: "Direct" }, sequence: 99, active: true, rating_status: stage, rating_status_period: monthly }
+    expect: refused
+
+  - name: Mitchell can't rename a stage directly
+    table: task_stage
+    as: users.admin
+    record: { id: 2 }
+    patch: { name: { en_US: "Renamed directly" } }
+    expect: refused
+
+  - name: Marc can't rename a stage directly
+    table: task_stage
+    as: users.demo
+    record: { id: 2 }
+    patch: { name: { en_US: "Renamed directly" } }
+    expect: refused
+
+  - name: Mitchell can't delete a stage directly
+    table: task_stage
+    as: users.admin
+    record: { id: 4 }
+    delete: true
+    expect: refused

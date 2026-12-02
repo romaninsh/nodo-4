@@ -1,0 +1,42 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# A project board's column dropped after another column of the board (after_id = that stage;
+# none = first), or Move left / Move right from its menu. Odoo's resequence (lib/board.rhai):
+# the moved range renumbered from its lowest sequence, every column when the sequences aren't
+# strictly increasing. Ours writes only the stages whose number changes (Odoo rewrites every
+# column it renumbers). The sequence is the stage's, so a shared column moves on every board
+# that uses it (Q-P7-1). Project managers only. No task, no message.
+# Spec: agents/chunks/P07-columns/notes/reorder.md.
+# atomic: the renumbered stages land together.
+# Returns #{ moved, sequences }.
+kind: script
+label: Move column
+table: project_column
+atomic: true
+params:
+  after_id: { type: int, required: false }
+body: |
+  import "project/columns" as pc;
+  import "project" as pj;
+  import "board" as b;
+  let c = pc::require_column(table("person"), table("project"), table("task_stage"), row, session.uid, session.is_project_manager);
+  let cols = pc::board(table("project_column"), table("task_stage"), c.pid);
+  let moved = ();
+  for x in cols { if x.nid == c.sid { moved = x; } }
+  if moved == () { fail("That column isn't on this board"); }
+  let after = args.after_id;
+  if after != () {
+    after = pj::key(after);
+    let found = false;
+    for x in cols { if x.nid == after { found = true; } }
+    if !found { fail("That column isn't on this board"); }
+    if after == c.sid { return #{ moved: c.sid, sequences: [] }; }
+  }
+  let old = #{};
+  for x in cols { old[`${x.nid}`] = x.sequence; }
+  let written = [];
+  for p in b::resequence(cols, moved, after) {
+    if old[`${p.id}`] == p.sequence { continue; }
+    table("task_stage").patch(p.id, #{ sequence: p.sequence });
+    written.push(p);
+  }
+  #{ moved: c.sid, sequences: written }

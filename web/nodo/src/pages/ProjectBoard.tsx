@@ -23,6 +23,7 @@ import { openCardColours } from "@/components/board/cardParts";
 import { TaskCard, type TaskCardLookups } from "@/components/task/TaskCard";
 import { TaskQuickAdd } from "@/components/task/TaskQuickAdd";
 import { ColumnCue } from "@/components/task/ColumnCue";
+import { useProjectColumns } from "@/lib/useProjectColumns";
 import { openCardState } from "@/components/task/TaskStateButton";
 import { ProjectShell } from "@/components/project/ProjectShell";
 import { TagsProvider } from "@/components/tags/TagsProvider";
@@ -74,7 +75,7 @@ const ProjectBoardCore = observer(({ uid, onSignedOut }: { uid: number; onSigned
 
   const projectRef = useMemo(() => db.projects.ref(projectId), [db, projectId]);
   const project = useRecord(projectRef).value;
-  const stages = useCollection(db.project_columns.where({ project_id: Number(projectId) }).sort("rank", "asc"));
+  const stages = useCollection(db.project_columns.where({ project_id: Number(projectId), active: true }).sort("rank", "asc"));
   const tasks = useCollection(db.work_cards.where(projectWhere(projectId, filters)).sort("my_rank", "asc"));
   const people = useCollection(db.people.sort("login", "asc"));
   const tags = useCollection(db.tags.sort("name_local", "asc"));
@@ -113,6 +114,10 @@ const ProjectBoardCore = observer(({ uid, onSignedOut }: { uid: number; onSigned
   }
   const stageCols = columns.filter((c) => c.stage);
   const findCard = (id: string) => items.find((t) => t.id === id);
+  // P07: the column tools (project managers: add, rename, Edit, move, delete / archive; everyone:
+  // Fold), from the session's verdict on my own people row.
+  const manage = people.items.find((p) => p.id === String(uid))?.can_manage_columns === true;
+  const cols = useProjectColumns(projectId, project?.label ?? "", stageCols, group === "stage", manage, setError);
 
   // A card's own action (row actions of `work_cards`, P01 review #4): run it, say a refusal in
   // words. Returns the body's answer.
@@ -217,9 +222,30 @@ const ProjectBoardCore = observer(({ uid, onSignedOut }: { uid: number; onSigned
       const c = column as TaskColumn;
       return c.stage ? <ColumnCue hasTemplate={c.stage.has_template} rates={c.stage.rates} templateName={c.stage.template_name} /> : null;
     },
+    columnTitle: (column) => cols.parts.columnTitle(column.key),
+    columnMenu: (column, onFold) => cols.parts.columnMenu(column.key, onFold),
+    headerDrag: (column) => cols.parts.headerDrag(column.key),
+    onDragEnd: cols.parts.onDragEnd,
+    boardEnd: cols.parts.boardEnd,
+    pillsEnd: cols.parts.pillsEnd,
+    beforeBoard: cols.parts.beforeBoard,
+    // P07 (mockups §4): a project made elsewhere with no columns.
     noColumns:
       group === "stage" ? (
-        <p className="p-6 text-muted-foreground">This project has no stages yet. Ask a project manager to add them.</p>
+        <div className="m-6 max-w-md rounded-lg border border-dashed p-6 text-center">
+          <p className="font-semibold">This project has no columns yet.</p>
+          {manage ? (
+            cols.addOpen ? (
+              <div className="mt-4 flex justify-center">{cols.parts.boardEnd}</div>
+            ) : (
+              <button className="mt-4 rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground" onClick={cols.openAdd}>
+                + Add the first column
+              </button>
+            )
+          ) : (
+            <p className="mt-2 text-sm text-muted-foreground">Ask a project manager to add them.</p>
+          )}
+        </div>
       ) : undefined,
     empty: (openAdd) =>
       !loading && items.length === 0 && JSON.stringify(filters) === JSON.stringify(PROJECT_DEFAULT) && stageCols.length > 0 ? (
@@ -231,6 +257,7 @@ const ProjectBoardCore = observer(({ uid, onSignedOut }: { uid: number; onSigned
         </div>
       ) : null,
     keys: {
+      escape: cols.parts.escape,
       // The user's Q-B8: D opens the state menu (Done is a stage and a state in Odoo).
       done: (t) => openCardState(t.id),
       priority: (t, k) => void act(t.id, "set_task_priority", { priority: k, exact: true }),
@@ -347,7 +374,9 @@ const ProjectBoardCore = observer(({ uid, onSignedOut }: { uid: number; onSigned
         newSignal={newSignal}
         onOpen={(id) => openTask(id)}
         onOrder={onOrder}
+        show={cols.showCol}
       />
+      {cols.dialogs}
       <KeysHelp open={help} onClose={() => setHelp(false)} />
       {taskId && (
         <Suspense fallback={<div className="fixed inset-y-0 right-0 z-40 w-full bg-card md:w-[min(760px,92vw)]" />}>

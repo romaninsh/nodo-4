@@ -477,7 +477,8 @@
       "rating_template_id": null,
       "rating_active": false,
       "rating_status": "stage",
-      "auto_validation_state": false
+      "auto_validation_state": false,
+      "show_rating_active": true
     },
     {
       "id": 2,
@@ -492,7 +493,8 @@
       "rating_template_id": null,
       "rating_active": false,
       "rating_status": "stage",
-      "auto_validation_state": false
+      "auto_validation_state": false,
+      "show_rating_active": true
     },
     {
       "id": 3,
@@ -507,7 +509,8 @@
       "rating_template_id": 29,
       "rating_active": true,
       "rating_status": "stage",
-      "auto_validation_state": false
+      "auto_validation_state": false,
+      "show_rating_active": true
     },
     {
       "id": 4,
@@ -522,7 +525,8 @@
       "rating_template_id": null,
       "rating_active": false,
       "rating_status": "stage",
-      "auto_validation_state": false
+      "auto_validation_state": false,
+      "show_rating_active": true
     }
   ],
   "project_column": [

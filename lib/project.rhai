@@ -64,11 +64,12 @@ fn author_of(people, uid, manager_flag) {
     author
 }
 
-// The project `id` for a project action (`what`: "change", "archive", "delete"…): refused
-// unless I am a project manager (the session's flag) who can read it. Returns #{ p, author }.
+// The project `id` for a manager's action (`what`, the whole phrase: "change projects",
+// "add columns"…): refused unless I am a project manager (the session's flag) who can read it.
+// Returns #{ p, author }. Also the column actions' gate (lib/project/columns.rhai).
 fn require_manage(projects, people, id, uid, manager_flag, what) {
     let author = author_of(people, uid, manager_flag);
-    if author == () || author.is_project_manager != true { fail(`Only project managers can ${what} projects`); }
+    if author == () || author.is_project_manager != true { fail(`Only project managers can ${what}`); }
     if id == () || `${id}` == "" || `${id}` == "0" { fail("Which project?"); }
     let p = projects.get(key(id));
     if p == () || !readable(p, author) { fail("You can't open this project"); }

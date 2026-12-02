@@ -29,8 +29,11 @@ fn blocker(h, p) {
 }
 
 // Deletes the project: every task of it (archived too) with their rows, its messages,
-// followers and activities, team, tags, then the row, its alias and its account when nothing
-// else uses it. The columns stay (Odoo leaves the stages). Returns the number of tasks.
+// followers and activities, team, tags, its column links (P06 review #14: by hand, so the
+// scenario tests see them go too; Postgres would cascade them), then the row, its alias and its
+// account when nothing else uses it. The stages themselves stay (Odoo leaves them). The star
+// rows (project_favorite_user_rel) and milestones still go by the database's cascade. Returns
+// the number of tasks.
 fn delete(h, p) {
     let b = blocker(h, p);
     if b != () { fail(b); }
@@ -51,6 +54,7 @@ fn delete(h, p) {
     rec::delete_mail(h.mail, h.activities, "project.project", pid);
     for r in h.members.where("project_project_id", pid).list() { h.members.delete(r.id); }
     for r in h.project_tags.where("project_project_id", pid).list() { h.project_tags.delete(r.id); }
+    for r in h.columns.where("project_id", pid).list() { h.columns.delete(r.id); }
     h.projects.delete(pid);
     if p.alias_id != () { h.aliases.delete(pj::key(p.alias_id)); }
     if p.account_id != () { acct::delete_if_unused(h, pj::key(p.account_id)); }

@@ -48,7 +48,8 @@ export const ConvertDialog = observer((p: Props) => {
   const [busy, setBusy] = useState(false);
   const project = projects.items.find((x) => x.id === projectId);
   const people = useCollection(db.people.sort("login", "asc"));
-  const manager = people.items.find((x) => x.id === p.meId)?.is_project_manager === true;
+  // P07 (P06 review #10, #15): the server's verdict, from the same session flag create_project checks.
+  const manager = people.items.find((x) => x.id === p.meId)?.can_create_project === true;
   const [creating, setCreating] = useState(false);
   // A project just created shows in the picker before the live list catches up.
   const [made, setMade] = useState<{ id: string; name: string } | undefined>();

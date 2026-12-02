@@ -51,5 +51,8 @@ nodo-4: a copy of Odoo 20 To-do on the same Odoo database (complement). Rebuild 
   (lands on its board with four columns), the project page as a form for managers with
   Settings, archive / unarchive / delete with what each does said first, "+ New project…" when
   converting a to-do
+- [ ] Project P07 columns on a project board: built (branch project-07-columns): managers add,
+  rename, edit (email, customer rating, fold by default), reorder and delete columns, or archive
+  one with its tasks and Undo; shared columns say where else they are used; project users fold
 - [ ] Performance pass (per chunk)
 - [ ] Handover

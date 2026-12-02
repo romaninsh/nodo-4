@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# A project board's "+ Add column" (P07): a new stage, as Odoo's name_create with the project in
+# the context writes it (stage 53): the name {en_US} (+ my language), no owner, linked to this
+# project only, fold NULL, the rating defaults (lib/board/stage.rhai). Ours numbers it after
+# this board's last column (its highest sequence + 1) and writes nothing else (Odoo's browser
+# renumbers every column of the board, shared ones included). Duplicate names are allowed, as in
+# Odoo. Project managers only. No task, no message.
+# Spec: agents/chunks/P07-columns/notes/add-column.md.
+# atomic: the stage and its link row land together.
+# Returns #{ id, project_id }.
+kind: script
+label: Add column
+atomic: true
+params:
+  project_id: { type: int }
+  label: { type: string }
+body: |
+  import "project/columns" as pc;
+  import "board/stage" as stg;
+  let c = pc::require(table("person"), table("project"), args.project_id, session.uid, session.is_project_manager, "add");
+  let label = if args.label == () { "" } else { `${args.label}` };
+  label.trim();
+  if label == "" { fail("Give the column a name"); }
+  let cols = pc::board(table("project_column"), table("task_stage"), c.pid);
+  let top = if cols.len() == 0 { 0 } else { cols[cols.len() - 1].sequence };
+  for x in cols { if x.sequence > top { top = x.sequence; } }
+  let id = table("task_stage").insert(stg::new_stage(label, session.lang, (), top + 1, (), now()));
+  // Changes nothing in Postgres (label is name.en_US); gives the scenario tests' store the
+  // English name, as lib/tags.rhai create does.
+  table("task_stage").patch(id, #{ label: label });
+  table("project_column").insert(#{ project_id: c.pid, type_id: id });
+  #{ id: id, project_id: c.pid }

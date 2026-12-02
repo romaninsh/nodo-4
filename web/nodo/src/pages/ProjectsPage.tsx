@@ -46,7 +46,8 @@ export const ProjectsPage = observer(({ uid, onSignedOut }: { uid: number; onSig
   if (search.trim()) where.push(["search_text", "like", search.trim()]);
   const projects = useCollection(db.projects.where(where).sort("overview_rank", "asc"));
   const people = useCollection(db.people.sort("login", "asc"));
-  const manager = people.items.find((x) => x.id === String(uid))?.is_project_manager === true;
+  // P07 (P06 review #10, #15): the server's verdict, from the same session flag create_project checks.
+  const manager = people.items.find((x) => x.id === String(uid))?.can_create_project === true;
   const archivedOn = manager && chips.has("archived");
   // N opens New project (managers), outside a field.
   useEffect(() => {

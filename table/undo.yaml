@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# What a toast's Undo brings back, in nodo's own SQLite, never in Odoo's database (P05
+# architecture review #2; P07 review #3: one store for every kind, was activity_undo and
+# stage_undo). `kind` "activity": a cancelled activity (cancel_activity / restore_activity),
+# `payload` its mail_activity row as it was; "stage": a project column archived from its board
+# (archive_stage / unarchive_stage), `payload` #{ task_ids, unlinked, archived_stage }. The
+# record it belongs to (`scope_model`, `scope_id`), what was undone (`ref_id`: the activity, the
+# stage), who did it and when. lib/undo.rhai issues the token and redeems it: the same person,
+# the same record, once, within two minutes. Not in the API: no client reads or writes it.
+# A row is written in nodo's SQLite beside an Odoo write under one `atomic: true`; if the two
+# commits ever split, an unused token is left at worst (redeem skips what is already back).
+datasource: sessions
+title: Undo
+columns:
+  - { name: id, type: int, flags: [id, auto] }
+  - { name: token, type: string, flags: [title] }
+  - { name: kind, type: string }
+  - { name: scope_model, type: string, label: Record model }
+  - { name: scope_id, type: int, label: Record }
+  - { name: ref_id, type: int, label: Undone }
+  - { name: payload, type: json }
+  - { name: issued_by, type: int, label: By }
+  - { name: issued_at, type: timestamp, label: At }
+  - { name: restored_at, type: timestamp, label: Restored }

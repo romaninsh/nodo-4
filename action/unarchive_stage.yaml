@@ -1,0 +1,50 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The Undo of archive_stage (P07, Q-P7-3), right after it: the column back on the board (its
+# link row put back, or the stage unarchived) and `active` true on exactly the tasks that
+# archive took, those still archived in that stage and project. Not Odoo's unarchive wizard,
+# which brings back every archived task of the stage: a task someone archived on its own stays
+# archived. What to bring back is the record archive_stage kept in nodo's SQLite
+# (table/undo.yaml, kind "stage"), found by the `undo` token it answered with (lib/undo.rhai):
+# only for the person who archived it, on the same project, once, within two minutes. Nothing
+# of it comes from the client. Project managers only. No message.
+# Spec: agents/chunks/P07-columns/notes/delete-and-archive.md.
+# atomic: the column and its tasks come back together.
+# Returns #{ stage_id, tasks }.
+kind: script
+label: Undo archive column
+atomic: true
+params:
+  project_id: { type: int }
+  # The token archive_stage returned.
+  undo: { type: string, required: false }
+body: |
+  import "project/columns" as pc;
+  import "project" as pj;
+  import "undo" as un;
+  let c = pc::require(table("person"), table("project"), args.project_id, session.uid, session.is_project_manager, "change");
+  let gone = "This column can't be brought back from here any more";
+  let u = un::redeem(table("undo"), args.undo, "stage", "project.project", c.pid, session.uid, #{
+    gone: gone,
+    scope: "That column isn't on this board",
+    already: "That column is already back",
+  });
+  let sid = parse_int(`${u.ref_id}`);
+  let stage = table("task_stage").get(sid);
+  if stage == () { fail(gone); }
+  let p = u.payload;
+  if p.unlinked == true || p.unlinked == 1 {
+    if pc::link(table("project_column"), c.pid, sid) == () { table("project_column").insert(#{ project_id: c.pid, type_id: sid }); }
+  }
+  if (p.archived_stage == true || p.archived_stage == 1) && stage.active == false {
+    table("task_stage").patch(sid, #{ active: true });
+  }
+  let n = 0;
+  for x in p.task_ids {
+    let t = table("task").get(parse_int(`${x}`));
+    if t == () || t.active != false || t.stage_id == () || pj::key(t.stage_id) != sid { continue; }
+    if t.project_id == () || pj::key(t.project_id) != c.pid { continue; }
+    table("task").patch(parse_int(`${x}`), #{ active: true });
+    n += 1;
+  }
+  un::done(table("undo"), u.id);
+  #{ stage_id: sid, tasks: n }

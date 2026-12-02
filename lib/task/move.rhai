@@ -125,12 +125,15 @@ fn project_change(w, t, project, author, at) {
     let stage_change = ();
     let old_stage = ();
     let new_stage = ();
-    let keeps = t.stage_id != () && w.columns.where("project_id", pid).where("type_id", parse_int(`${t.stage_id}`)).count() > 0;
+    // P07 review #1: an archived stage (link row kept) is not the new project's.
+    let current = if t.stage_id == () { () } else { w.stages.get(parse_int(`${t.stage_id}`)) };
+    let keeps = current != () && current.active != false && w.columns.where("project_id", pid).where("type_id", parse_int(`${t.stage_id}`)).count() > 0;
+    let first = if keeps { () } else { st::first_project_stage(w.columns, w.stages, pid) };
     if keeps {
         patch.duration_tracking = st::duration(t.duration_tracking, parse_int(`${t.stage_id}`), at);
-    } else if project.first_stage_id != () {
-        old_stage = if t.stage_id == () { () } else { w.stages.get(parse_int(`${t.stage_id}`)) };
-        new_stage = w.stages.get(parse_int(`${project.first_stage_id}`));
+    } else if first != () {
+        old_stage = current;
+        new_stage = first;
         stage_change = st::stage_change(t, old_stage, new_stage, at);
     } else {
         patch.stage_id = ();

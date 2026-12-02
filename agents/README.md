@@ -27,6 +27,9 @@
 - Project P06 (branch project-06-project-edit): built 2026-12-02 by the implementer (create,
   edit with Settings, archive/unarchive/delete, convert's "+ New project…"); not committed;
   architecture and UX reviews not run.
+- Project P07 (branch project-07-columns): built 2026-12-02 by the implementer (columns on a
+  project board: add, rename, Edit with email and rating, move, delete / archive with Undo;
+  managers only, project users fold); not committed; architecture and UX reviews not run.
 - Next areas after To-do: Project, then CRM (Decisions, "Scope: all of Odoo").
 - Known tool glitch (2026-11-29): `run_data_script` answers "no project is open yet" since 03:04
   while ui_tree and test_run work; read the DB with psql instead.
@@ -445,6 +448,21 @@ Records added or changed in the Odoo demo while studying features (and by our pr
   50 domain NULL; messages 5469-5470); its visibility set to All internal users (tracking 5471,
   collaborator removed, project access_token written '' not NULL); then deleted from ⋮: project,
   account, alias, messages gone
+- P07 implementer (2026-12-02 17:43-17:48), by nodo's web in isolated tabs as Mitchell and Marc
+  (closed after; 1440×900), on the analyst's project 20: added stages 54 "ImplP07 Waiting"
+  (sequence 6) and 55 "ImplP07 Review" (7) with their link rows; 55 renamed "ImplP07 Approved"
+  and moved left (only 54 and 55 renumbered: 7 and 6); 54 Fold by default on; "Tests" (51)
+  archived with tasks 266 and 267 (all `active f`, link kept), then restored through Odoo's UI
+  (isolated tab, admin: Configuration › Task Stages › Tests › Unarchive with its tasks), archived
+  again in nodo and brought back with Undo (stage and both tasks active); 55 deleted (gone with
+  its link row). LEFT: stage 54 "ImplP07 Waiting" (folded by default) on project 20. Office
+  Design's "Done" Edit dialog opened and discarded (nothing written). Marc folded Office Design's
+  "In Progress" in his own isolated browser (nothing written)
+- P07 implementer, architecture-review fixes (2026-12-02 18:02-18:04), same way on project 20:
+  "Tests" (51) archived with 266 and 267 and Undo pressed (failed: the token was lost, fixed),
+  restored through Odoo's UI again (Configuration › Task Stages › Tests › Unarchive with its
+  tasks), archived again and brought back with Undo: stage 51 and tasks 266, 267 active, link
+  row kept. nodo's SQLite: two `undo` rows (kind stage), the second used
 
 
 ## Decisions

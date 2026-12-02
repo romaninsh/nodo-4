@@ -39,4 +39,17 @@ fi
 if ! sqlite3 data/sessions.db "SELECT requeued FROM outbox LIMIT 0" >/dev/null 2>&1; then
   sqlite3 data/sessions.db "ALTER TABLE outbox ADD COLUMN requeued INTEGER NOT NULL DEFAULT 0"
 fi
+# P07 architecture review #3: activity_undo (P05) and stage_undo (P07) became one `undo` table
+# (created above from tests/schema.sql). An older file's pending activity Undos move over; the
+# rows live two minutes, so nothing else is worth keeping.
+if sqlite3 data/sessions.db "SELECT 1 FROM activity_undo LIMIT 0" >/dev/null 2>&1; then
+  sqlite3 data/sessions.db <<'SQL'
+BEGIN;
+INSERT OR IGNORE INTO undo (token, kind, scope_model, scope_id, ref_id, payload, issued_by, issued_at, restored_at)
+SELECT token, 'activity', model, res_id, activity_id, payload, cancelled_by, cancelled_at, restored_at FROM activity_undo;
+DROP TABLE activity_undo;
+COMMIT;
+SQL
+fi
+sqlite3 data/sessions.db "DROP TABLE IF EXISTS stage_undo"
 echo "data/sessions.db ready"

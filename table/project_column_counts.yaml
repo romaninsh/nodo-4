@@ -1,0 +1,41 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# A project column's task counts, for its Delete… dialog only (P07, delete-and-archive.md; P07
+# architecture review #2): this project's tasks in the column (active: the board's count; and
+# archived), other projects' active tasks in it, and every task in it, any project, archived
+# too (Odoo's "can it be deleted"). Kept apart from `project_column` so that only an open
+# Delete dialog listens to task writes; the boards' column list doesn't. delete_stage and
+# archive_stage check the same facts again on the server. Read-only; the same read rule as
+# project_column (the project's).
+datasource: odoo
+table: project_task_type_rel
+title: Project column counts
+allow: { actions: [] }
+columns:
+  - { name: id, type: string, flags: [id], expr: 'sql::concat([sql::ident("project_id"), ":", sql::ident("type_id")])' }
+  - { name: project_id, type: int, label: Project, references: project }
+  - { name: type_id, type: int, label: Stage, references: task_stage }
+  - name: task_count
+    type: int
+    expr: >-
+      sql::expr("(SELECT count(*) FROM project_task t WHERE t.stage_id = project_task_type_rel.type_id AND t.project_id = project_task_type_rel.project_id AND t.active)")
+  - name: archived_task_count
+    type: int
+    expr: >-
+      sql::expr("(SELECT count(*) FROM project_task t WHERE t.stage_id = project_task_type_rel.type_id AND t.project_id = project_task_type_rel.project_id AND NOT t.active)")
+  - name: other_task_count
+    type: int
+    expr: >-
+      sql::expr("(SELECT count(*) FROM project_task t WHERE t.stage_id = project_task_type_rel.type_id AND (t.project_id IS NULL OR t.project_id <> project_task_type_rel.project_id) AND t.active)")
+  - name: task_count_all
+    type: int
+    expr: >-
+      sql::expr("(SELECT count(*) FROM project_task t WHERE t.stage_id = project_task_type_rel.type_id)")
+references:
+  project_row: { table: project, kind: has_many, keys: { id: project_id } }
+postgres:
+  listen: [project_task, project_task_type_rel]
+invariants:
+  # As project_column: only for those who can read the project.
+  project_id:
+    script: |
+      table.where(|c| c.ref("project_row").exists());

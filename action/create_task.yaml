@@ -47,7 +47,12 @@ body: |
   let project = table("project").get(parse_int(`${args.project_id}`));
   // The project rule is lifted in this action: Odoo's list of projects I may use, checked here.
   prj::require_usable(project, author);
-  let sid = if args.stage_id == () || `${args.stage_id}` == "" || `${args.stage_id}` == "0" { project.first_stage_id } else { args.stage_id };
+  // No stage given: the project's first active stage (P07 review #1: never an archived column).
+  let sid = args.stage_id;
+  if sid == () || `${sid}` == "" || `${sid}` == "0" {
+    let first = st::first_project_stage(table("project_column"), table("task_stage"), project.id);
+    sid = if first == () { () } else { first.id };
+  }
   if sid == () { fail("That project has no stages yet"); }
   let stage = st::project_stage(table("project_column"), table("task_stage"), project.id, sid);
   sid = parse_int(`${stage.id}`);

@@ -52,8 +52,8 @@
 - { type: action, name: edit_activity, when: 'session.uid != ()' }
 - { type: action, name: cancel_activity, when: 'session.uid != ()' }
 - { type: action, name: restore_activity, when: 'session.uid != ()' }
-# (P05 review #2: cancel_activity and restore_activity also write nodo's activity_undo, which
-# has no rule: it is in no API.)
+# (P05 review #2: cancel_activity and restore_activity also write nodo's `undo` table, which
+# has no rule: it is in no API. P07's archive_stage / unarchive_stage use it too.)
 - { type: action, name: mark_activity_done, when: 'session.uid != ()' }
 - { type: action, name: create_todo_from_anywhere, when: 'session.uid != ()' }
 
@@ -83,6 +83,15 @@
 - { type: action, name: archive_project, when: 'session.uid != ()' }
 - { type: action, name: unarchive_project, when: 'session.uid != ()' }
 - { type: action, name: delete_project, when: 'session.uid != ()' }
+
+# A project board's columns (P07): each body refuses anyone but a project manager who can read
+# the project, and touches only that project's column, its stage and its tasks in it.
+- { type: action, name: add_stage, when: 'session.uid != ()' }
+- { type: action, name: save_stage, when: 'session.uid != ()' }
+- { type: action, name: move_stage, when: 'session.uid != ()' }
+- { type: action, name: delete_stage, when: 'session.uid != ()' }
+- { type: action, name: archive_stage, when: 'session.uid != ()' }
+- { type: action, name: unarchive_stage, when: 'session.uid != ()' }
 
 # Emails (P03): the admin's Send pending emails, run on the desktop by the sender named in
 # lib/mail/sender.rhai; its body refuses anyone else and skips gone records.

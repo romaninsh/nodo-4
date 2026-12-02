@@ -1,0 +1,67 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# A project board's column: rename in place on its header (label only), or save the Edit
+# dialog: Name, the email a task arriving here sends the customer, Fold by default, and (only
+# when a billable project uses the stage, sale_project's show_rating_active) the customer
+# rating: ask for one, its email, and setting the task's state from the reply. One patch of the
+# stage, as Odoo's Edit dialog (stage 50): the stage is shared, so the change shows on every
+# board that uses it (Q-P7-1; the dialog says so first). The name is written in my language's
+# key, the others kept; fold true or false when sent; a template id 0 clears it. Never written:
+# rating_status / rating_status_period (periodic requests need a schedule nodo doesn't run, so
+# Odoo's recomputed request deadline stays as it is) and the company-wide rating subtypes
+# (as the user's Q-P6-2). Turning ratings off keeps the rating email (Odoo keeps it).
+# Project managers only. No task, no message.
+# Spec: agents/chunks/P07-columns/notes/edit-column.md.
+# Returns #{ id, name, fold }.
+kind: script
+label: Edit column
+table: project_column
+params:
+  label: { type: string }
+  # Not sent by the header's rename: each of these stays as it is when missing.
+  fold: { type: bool, required: false }
+  mail_template_id: { type: int, required: false }
+  rating_active: { type: bool, required: false }
+  rating_template_id: { type: int, required: false }
+  auto_validation_state: { type: bool, required: false }
+body: |
+  import "project/columns" as pc;
+  import "project" as pj;
+  import "tags" as tg;
+  let c = pc::require_column(table("person"), table("project"), table("task_stage"), row, session.uid, session.is_project_manager);
+  let label = if args.label == () { "" } else { `${args.label}` };
+  label.trim();
+  if label == "" { fail("Give the column a name"); }
+  let s = c.stage;
+  let patch = #{ name: tg::renamed(s.name, label, session.lang) };
+  if args.fold != () { patch.fold = args.fold == true; }
+
+  // An email of tasks (mail_template of project.task), or 0 / none for no email.
+  let task_template = |v| {
+    let id = pj::key(v);
+    let t = table("mail_template").get(id);
+    if t == () || t.model != "project.task" { fail("Pick an email of tasks"); }
+    id
+  };
+  if args.mail_template_id != () {
+    patch.mail_template_id = if `${args.mail_template_id}` == "0" { () } else { task_template.call(args.mail_template_id) };
+  }
+  if args.rating_template_id != () && `${args.rating_template_id}` != "0" {
+    patch.rating_template_id = task_template.call(args.rating_template_id);
+  }
+  if args.auto_validation_state != () { patch.auto_validation_state = args.auto_validation_state == true; }
+  if args.rating_active != () {
+    let on = args.rating_active == true;
+    if on {
+      // sale_project: the switch exists only when a billable project uses the stage. One fact,
+      // read from the stage itself (task_stage.show_rating_active, SQL over every project, no
+      // project rule in the way), the same the dialog shows (P07 review #5).
+      if c.stage.show_rating_active != true { fail("Ratings need a billable project"); }
+      let tmpl = if patch.contains("rating_template_id") { patch.rating_template_id } else { s.rating_template_id };
+      if tmpl == () { fail("Pick the rating email"); }
+    }
+    patch.rating_active = on;
+  }
+  table("task_stage").patch(c.sid, patch);
+  // The scenario tests' store keeps the English name as a column of its own (tags.rhai create).
+  if patch.name.en_US != s.label { table("task_stage").patch(c.sid, #{ label: patch.name.en_US }); }
+  #{ id: c.sid, name: patch.name, fold: if patch.contains("fold") { patch.fold } else { s.fold } }

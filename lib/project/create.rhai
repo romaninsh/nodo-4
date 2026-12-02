@@ -8,6 +8,7 @@ import "odoo_mail" as m;
 import "mail/followers" as fl;
 import "project/account" as acct;
 import "project/visibility" as vis;
+import "board/stage" as stg;
 
 // `h` (built by the action): mail (lib/mail/notify.rhai handles), defaults (the project_defaults
 // row), projects, accounts, aliases, collaborators, stages, columns, subtypes, companies (table
@@ -18,18 +19,10 @@ import "project/visibility" as vis;
 fn default_columns(h, project_id, author, at) {
     let names = [["New", 5, false], ["In Progress", 10, false], ["Done", 15, false], ["Cancelled", 20, true]];
     for n in names {
-        let sid = h.stages.insert(#{
-            name: #{ en_US: n[0] },
-            sequence: n[1],
-            fold: n[2],
-            active: true,
-            rating_status: "stage",
-            rating_status_period: "monthly",
-            rotting_threshold_days: 0,
-            auto_validation_state: false,
-            rating_request_deadline: m::seconds(at.add_days(30)),
-            create_uid: author.id, write_uid: author.id, create_date: at, write_date: at,
-        });
+        // Odoo writes these first columns' names in English only.
+        let row = stg::new_stage(n[0], "en_US", (), n[1], n[2], at);
+        row.mixin(#{ create_uid: author.id, write_uid: author.id, create_date: at, write_date: at });
+        let sid = h.stages.insert(row);
         h.stages.patch(sid, #{ label: n[0] });
         h.columns.insert(#{ project_id: project_id, type_id: sid });
     }

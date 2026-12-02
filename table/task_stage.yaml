@@ -1,14 +1,16 @@
 # yaml-language-server: $schema=./table-schema-1.json
 # The stages of projects (project_task_type with no owner; each person's own to-do columns are
-# `personal_stage`). Every internal user reads them (Odoo's rule); read-only in P01, P07 edits
-# them. The datasource's user_id rule keeps this key to stages without an owner.
-# Spec: agents/chunks/P01-boards/notes/project-board.md, "Data".
+# `personal_stage`). Every internal user reads them (Odoo's rule). Written only by the column
+# actions of a project board (P07: add_stage, save_stage, move_stage, delete_stage,
+# archive_stage, unarchive_stage) and create_project's four first columns (P06), each body
+# checking that I am a project manager; the datasource's user_id rule keeps this key to stages
+# without an owner and refuses every other write.
+# Spec: agents/chunks/P01-boards/notes/project-board.md, "Data"; P07 notes/groundwork.md.
 datasource: odoo
 table: project_task_type
 title: Task stage
-# P06: create_project writes a new project's four first stages (Q-P6-1); the datasource rule
-# refuses every other insert.
-deny: { actions: [delete, delete_all] }
+# delete_stage deletes an empty stage (the datasource rule refuses any other delete).
+deny: { actions: [delete_all] }
 columns:
   - { name: id, type: int, flags: [id, auto] }
   - { name: name, type: json, flags: [hidden] }
@@ -33,9 +35,26 @@ columns:
   - { name: auto_validation_state, type: bool }
   - { name: rotting_threshold_days, type: int }
   - { name: rating_request_deadline, type: timestamp }
+  # P07 (groundwork.md): sale_project's show_rating_active: the rating fields of the Edit
+  # dialog show, and save_stage accepts ratings, only when a billable project uses the stage.
+  # SQL over every project (no project rule), so the gate and the dialog agree (review #5).
+  - name: show_rating_active
+    type: bool
+    expr: >-
+      sql::expr("EXISTS (SELECT 1 FROM project_task_type_rel r JOIN project_project p ON p.id = r.project_id WHERE r.type_id = project_task_type.id AND p.allow_billable)")
   - { name: create_uid, type: int }
   - { name: write_uid, type: int }
   - { name: create_date, type: timestamp }
   - { name: write_date, type: timestamp }
+# Odoo's write stamps on every write (the column actions; create_project sets the same).
+hook:
+  normalise: |
+    if session != () && session.uid != () {
+      if op == "insert" { record.create_uid = session.uid; }
+      record.write_uid = session.uid;
+    }
+    if op == "insert" { record.create_date = now(); }
+    record.write_date = now();
+    record
 postgres:
   listen: [project_task_type]

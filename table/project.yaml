@@ -46,19 +46,21 @@ columns:
     type: json
     expr: >-
       sql::expr("(SELECT coalesce(jsonb_agg(a.res_users_id ORDER BY a.res_users_id), '[]'::jsonb) FROM project_allowed_internal_users_rel a WHERE a.project_project_id = project_project.id)")
-  # Odoo's first stage for a new task of this project: its stages by fold, sequence, id.
+  # Odoo's first stage for a new task of this project: its ACTIVE stages (P07: an archived
+  # column keeps its link row) by fold, sequence, id. The actions pick the same stage in Rhai
+  # (lib/task/stage.rhai first_project_stage); these serve the screens and convert_to_task.
   - name: first_stage_id
     type: int
     expr: >-
-      sql::expr("(SELECT t.id FROM project_task_type_rel r JOIN project_task_type t ON t.id = r.type_id WHERE r.project_id = project_project.id ORDER BY coalesce(t.fold, false), t.sequence, t.id LIMIT 1)")
+      sql::expr("(SELECT t.id FROM project_task_type_rel r JOIN project_task_type t ON t.id = r.type_id WHERE r.project_id = project_project.id AND t.active ORDER BY coalesce(t.fold, false), t.sequence, t.id LIMIT 1)")
   - name: first_stage_name
     type: string
     expr: >-
-      sql::expr("(SELECT t.name->>'en_US' FROM project_task_type_rel r JOIN project_task_type t ON t.id = r.type_id WHERE r.project_id = project_project.id ORDER BY coalesce(t.fold, false), t.sequence, t.id LIMIT 1)")
+      sql::expr("(SELECT t.name->>'en_US' FROM project_task_type_rel r JOIN project_task_type t ON t.id = r.type_id WHERE r.project_id = project_project.id AND t.active ORDER BY coalesce(t.fold, false), t.sequence, t.id LIMIT 1)")
   - name: first_stage_template_id
     type: int
     expr: >-
-      sql::expr("(SELECT t.mail_template_id FROM project_task_type_rel r JOIN project_task_type t ON t.id = r.type_id WHERE r.project_id = project_project.id ORDER BY coalesce(t.fold, false), t.sequence, t.id LIMIT 1)")
+      sql::expr("(SELECT t.mail_template_id FROM project_task_type_rel r JOIN project_task_type t ON t.id = r.type_id WHERE r.project_id = project_project.id AND t.active ORDER BY coalesce(t.fold, false), t.sequence, t.id LIMIT 1)")
   # Its followers as a converted task gets them (Odoo's _message_auto_subscribe): each partner
   # with its subtypes mapped to task subtypes (a project's task subtype becomes its parent task
   # subtype, generic ones stay, project-only ones go), and whether it follows the project's

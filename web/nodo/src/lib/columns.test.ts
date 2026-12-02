@@ -1,5 +1,57 @@
 import { describe, expect, it } from "vitest";
-import { deleteSentence, deletedToast, dropAfter, isFolded, loadFolds, nameError, neighbour, saveFolds, setFold, stageName, stepAfter } from "./columns";
+import {
+  deleteSentence,
+  deletedToast,
+  dropAfter,
+  emailChoiceName,
+  isFolded,
+  loadFolds,
+  nameError,
+  neighbour,
+  otherProjects,
+  removeCase,
+  removeText,
+  removedToast,
+  saveFolds,
+  setFold,
+  stageName,
+  stepAfter,
+} from "./columns";
+
+describe("a project board's columns (P07)", () => {
+  it("names the other projects, counts the rest", () => {
+    expect(otherProjects("Research & Development|Renovations", 11)).toBe("Research & Development, Renovations and 9 other projects");
+    expect(otherProjects("Renovations", 1)).toBe("Renovations");
+    expect(otherProjects("A|B", 2)).toBe("A and B");
+    expect(otherProjects(null, 2)).toBe("2 other projects");
+    expect(otherProjects("A", 2)).toBe("A and 1 other project");
+    expect(otherProjects(null, 0)).toBeUndefined();
+  });
+  it("shows an email without the app prefix", () => {
+    expect(emailChoiceName("Project: Request Acknowledgment")).toBe("Request acknowledgment");
+    expect(emailChoiceName("Project: Task Rating Request")).toBe("Task rating request");
+  });
+  it("picks Delete or Archive as delete_stage / archive_stage decide", () => {
+    expect(removeCase({ task_count_all: 0, other_projects: 3 })).toBe("delete");
+    expect(removeCase({ task_count_all: 2, other_projects: 0, other_task_count: 0 })).toBe("archive");
+    expect(removeCase({ task_count_all: 2, other_projects: 0, other_task_count: 1 })).toBe("archive-shared");
+    expect(removeCase({ task_count_all: 2, other_projects: 1 })).toBe("archive-shared");
+  });
+  it("words each dialog and toast as the wireframe", () => {
+    expect(removeText("delete", "AP7 Waiting", 0, 0, "P", undefined)).toEqual({ title: 'Delete column "AP7 Waiting"?', text: "It has no tasks.", button: "Delete" });
+    expect(removeText("archive", "Tests", 2, 0, "P", undefined).text).toBe(
+      "A column that holds tasks can't be deleted. Archiving it archives its 2 tasks too. You can bring them back with Undo.",
+    );
+    const shared = removeText("archive-shared", "In Progress", 15, 0, "Office Design", "Research & Development, Renovations and 9 other projects", 11);
+    expect(shared.title).toBe('Archive column "In Progress" on this board?');
+    expect(shared.text).toBe(
+      "Its 15 tasks in Office Design will be archived and the column leaves this board. Research & Development, Renovations and 9 other projects keep the column and their tasks.",
+    );
+    expect(shared.button).toBe("Archive column and 15 tasks");
+    expect(removeText("archive-shared", "X", 1, 0, "P", "Renovations", 1).text).toMatch(/Renovations keeps the column and its tasks\.$/);
+    expect(removedToast("archive", "Tests", 2)).toBe('Column "Tests" and 2 tasks archived.');
+  });
+});
 
 // Mitchell's seven columns (tests/fixtures/columns.json).
 const COLS = [

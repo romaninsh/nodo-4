@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Delete an empty column from a project board, after "Delete column …?" (P07). As Odoo's delete
+# wizard: refused while any task has the stage, in any project, archived ones too (the dialog
+# then offers archive_stage instead). An unshared stage goes with its link row (Odoo's unlink,
+# stage 53); a stage other projects use (Q-P7-2) only leaves this board: this project's link
+# row goes and the stage stays for the others. Project managers only. No task, no message.
+# The two facts are explicit counts over every task and project: this action is on the task
+# rule's and project_column's exception lists (pc::other_projects says why that matters; kept
+# in Rhai so the scenario tests compute them, P07 review #5).
+# Spec: agents/chunks/P07-columns/notes/delete-and-archive.md.
+# atomic: the link row and the stage go together.
+# Returns #{ deleted, unlinked }.
+kind: script
+label: Delete column
+table: project_column
+atomic: true
+body: |
+  import "project/columns" as pc;
+  let c = pc::require_column(table("person"), table("project"), table("task_stage"), row, session.uid, session.is_project_manager);
+  if table("task").where("stage_id", c.sid).count() > 0 { fail("This column still holds tasks; archive it instead"); }
+  let link = pc::link(table("project_column"), c.pid, c.sid);
+  if link == () { fail("That column isn't on this board"); }
+  let used_elsewhere = pc::other_projects(table("project_column"), c.sid, c.pid).len() > 0;
+  table("project_column").delete(link.id);
+  if !used_elsewhere { table("task_stage").delete(c.sid); }
+  #{ deleted: !used_elsewhere, unlinked: true }

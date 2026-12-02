@@ -114,7 +114,7 @@ columns:
   - name: stage_bar
     type: json
     expr: >-
-      sql::expr("(SELECT coalesce(jsonb_agg(jsonb_build_object('id', st.id, 'name', st.name->>'en_US', 'fold', coalesce(st.fold, false)) ORDER BY st.sequence, st.id), '[]'::jsonb) FROM project_task_type_rel r JOIN project_task_type st ON st.id = r.type_id WHERE r.project_id = project_task.project_id)")
+      sql::expr("(SELECT coalesce(jsonb_agg(jsonb_build_object('id', st.id, 'name', st.name->>'en_US', 'fold', coalesce(st.fold, false)) ORDER BY st.sequence, st.id), '[]'::jsonb) FROM project_task_type_rel r JOIN project_task_type st ON st.id = r.type_id WHERE r.project_id = project_task.project_id AND st.active)")
   - name: partner_name
     type: string
     label: Customer name

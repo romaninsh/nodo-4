@@ -39,6 +39,18 @@ columns:
     label: Project user
     expr: >-
       sql::expr("EXISTS (WITH RECURSIVE g(gid) AS (SELECT gu.gid FROM res_groups_users_rel gu WHERE gu.uid = res_users.id UNION SELECT r.hid FROM g JOIN res_groups_implied_rel r ON r.gid = g.gid) SELECT 1 FROM g WHERE g.gid = (SELECT d.res_id FROM ir_model_data d WHERE d.module = 'project' AND d.name = 'group_project_user' AND d.model = 'res.groups'))")
+  # P07 (P06 architecture review #10, #15): the page-level verdicts of the signed-in person,
+  # true only on MY row and read from the session's manager flag (set at sign-in), the same fact
+  # the actions' gates read, so the screen and the server agree. can_create_project: "New
+  # project" (create_project); can_manage_columns: a project board's column tools (add_stage …).
+  - name: can_create_project
+    type: bool
+    expr: >-
+      if session.uid != () && (session.is_project_manager == true || session.is_project_manager == 1) { sql::expr("res_users.id = {}", [session.uid]) } else { sql::expr("false") }
+  - name: can_manage_columns
+    type: bool
+    expr: >-
+      if session.uid != () && (session.is_project_manager == true || session.is_project_manager == 1) { sql::expr("res_users.id = {}", [session.uid]) } else { sql::expr("false") }
   # Chunk 09: the companies the user may work in (res_company_users_rel), for Odoo's company rules.
   - name: company_ids
     type: json
