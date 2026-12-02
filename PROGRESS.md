@@ -40,5 +40,9 @@ nodo-4: a copy of Odoo 20 To-do on the same Odoo database (complement). Rebuild 
 - [ ] Project P01 projects and boards: built (branch project-01-boards): the projects overview,
   a project's board on the shared board, the side panel, moves/state/stars/colour/quick add/star
   written as Odoo writes them, every notice and customer email an event in nodo's SQLite
+- [ ] Project P03 customer emails and ratings: built (branch project-03-emails): "Send pending
+  emails" on the desktop's Pending events page delivers what is waiting (stage emails as Odoo
+  renders them, notices, Send again), rating requests written and held, smileys and the task's
+  Last rating
 - [ ] Performance pass (per chunk)
 - [ ] Handover

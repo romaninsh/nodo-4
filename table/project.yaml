@@ -151,15 +151,17 @@ columns:
     type: date
     expr: >-
       sql::expr("(SELECT m.deadline FROM project_milestone m WHERE m.project_id = project_project.id AND NOT coalesce(m.is_reached, false) ORDER BY m.deadline NULLS LAST, m.sequence, m.id LIMIT 1)")
-  # Odoo's rating average: the consumed ratings of the project's tasks.
+  # Odoo's rating average: the consumed ratings of the project's tasks, from RATING_LIMIT_MIN
+  # (rating >= 1), as table/task.yaml and board_task.yaml count them (P03 review #8). One decimal,
+  # as the overview prints it ("4.5 / 5"); the mood (lib/rating.ts) reads the same number.
   - name: rating_avg
     type: float
     expr: >-
-      sql::expr("(SELECT round(avg(r.rating)::numeric, 1)::float FROM rating_rating r WHERE r.parent_res_model = 'project.project' AND r.parent_res_id = project_project.id AND r.consumed AND r.rating > 0)")
+      sql::expr("(SELECT round(avg(r.rating)::numeric, 1)::float FROM rating_rating r WHERE r.parent_res_model = 'project.project' AND r.parent_res_id = project_project.id AND r.consumed AND r.rating >= 1)")
   - name: rating_count
     type: int
     expr: >-
-      sql::expr("(SELECT count(*) FROM rating_rating r WHERE r.parent_res_model = 'project.project' AND r.parent_res_id = project_project.id AND r.consumed AND r.rating > 0)")
+      sql::expr("(SELECT count(*) FROM rating_rating r WHERE r.parent_res_model = 'project.project' AND r.parent_res_id = project_project.id AND r.consumed AND r.rating >= 1)")
   # Time left with timesheets on: the project's allocated hours less the hours logged on it.
   - { name: allocated_hours, type: float, label: Allocated hours }
   - name: remaining_hours

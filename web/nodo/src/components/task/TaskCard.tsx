@@ -14,7 +14,9 @@ import { CardTagChips, COLOUR_EVENT } from "@/components/board/cardParts";
 import { ColorGrid } from "@/components/ColorGrid";
 import { PriorityStars } from "@/components/PriorityStars";
 import { Sheet } from "@/components/chatter/bits";
+import { showsCardSmiley } from "@/lib/rating";
 import { TaskStateButton } from "./TaskStateButton";
+import { CardRating } from "@/components/rating/Rating";
 
 // What a project card shows (API entity board_tasks), as plain values so the gallery can draw
 // it from sample data.
@@ -39,6 +41,9 @@ export type TaskCardData = {
   tag_ids: unknown;
   assignee_ids: unknown;
   can_edit?: boolean | null;
+  // P03: the smiley (the stage asks for ratings and the task has answered ones).
+  rating_avg?: number | null;
+  rating_active?: boolean | null;
 };
 
 export type TaskCardLookups = {
@@ -149,6 +154,7 @@ export function TaskCard({
                 </span>
               )}
               <PriorityStars value={task.priority} hover={canEdit} buttonClassName="p-2 md:p-1" onChange={canEdit ? (_, star) => onPriority(star) : undefined} />
+              {showsCardSmiley(task) && <CardRating avg={task.rating_avg} />}
             </div>
             <div className="ml-auto flex items-center gap-1">
               {assignees.length > 0 && (

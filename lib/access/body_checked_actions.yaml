@@ -40,7 +40,6 @@
 - { type: action, name: mark_read, when: 'session.uid != ()' }
 - { type: action, name: mark_unread, when: 'session.uid != ()' }
 - { type: action, name: send_again, when: 'session.uid != ()' }
-- { type: action, name: send_email, when: 'session.uid != ()' }
 - { type: action, name: follow, when: 'session.uid != ()' }
 - { type: action, name: unfollow, when: 'session.uid != ()' }
 - { type: action, name: add_followers, when: 'session.uid != ()' }
@@ -71,6 +70,10 @@
 - { type: action, name: unarchive_task, when: 'session.uid != ()' }
 - { type: action, name: delete_task, when: 'session.uid != ()' }
 - { type: action, name: task_description_version, when: 'session.uid != ()' }
+
+# Emails (P03): the admin's Send pending emails, run on the desktop by the sender named in
+# lib/mail/sender.rhai; its body refuses anyone else and skips gone records.
+- { type: action, name: send_pending_emails, when: 'session.uid != ()' }
 
 # Signed out (see the header)
 - { type: action, name: sign_in }

@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=./page-schema-1.json
 # Admin (chunk 09): the audit log of runs (application.yaml log_events): each action run, and
-# each email attempt send_email logs, newest first. Read only.
+# each email attempt Send pending emails logs (with its event), newest first. Read only.
 title: Action log
 body:
   - kind: binder
@@ -20,4 +20,5 @@ body:
         record: { label: Record }
         mail_message_id: { label: Message }
         partner_id: { label: Recipient, link: partner }
+        event_id: { label: Pending event }
       default_sort: { column: at, direction: desc }

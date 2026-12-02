@@ -96,18 +96,31 @@ scenarios:
           - 'table("outbox").first().payload.stage_id == 3'
           - 'table("outbox").first().payload.author_uid == 2'
           - 'table("outbox").first().action == "move_task"'
-          # no rating row yet (table `rating` comes with P03)
-        what_if: [no-rating-without-customer]
+          # no rating row yet: Send pending emails writes it (customer_emails.yaml rating-request)
+        what_if: [no-rating-without-customer, rating-asks-project-customer]
 
+  # Odoo's _rating_get_partner: the task's customer, else the project's; neither → no request.
   no-rating-without-customer:
     steps:
-      - step: The same move on a task with no customer asks no rating
+      - step: The same move on a task and project with no customer asks no rating
         # a step's own `before` replaces the inherited one: the stages again, then the change
         before: |
           set(t232, #{ partner_id: () });
+          set("project", 1, #{ partner_id: (), partner_name: () });
         assert:
           - t232.stage_id == 3
           - 'table("outbox").count() == 0'
+
+  rating-asks-project-customer:
+    steps:
+      - step: The task has no customer of its own; the project's customer is asked
+        before: |
+          set(t232, #{ partner_id: () });
+        assert:
+          - 'table("outbox").count() == 1'
+          - 'table("outbox").first().kind == "rating_request"'
+          - 'table("outbox").first().payload.partner_id == 8'
+          - 'table("outbox").first().payload.partner_name == "Joel Willis"'
 
   # Odoo, 01:14:49: Cancelled → New: tracking 5338, then the template message 5339.
   move-into-new-sends-template:
@@ -122,7 +135,7 @@ scenarios:
           - 'table("outbox").first().template_id == 28'
           - 'table("outbox").first().res_id == 30'
           # what the template is rendered with is kept as it was at the move
-          - 'table("outbox").first().payload.task_name == "Energy Certificate"'
+          - 'table("outbox").first().payload.record_name == "Energy Certificate"'
           - 'table("outbox").first().payload.partner_id == 8'
           - '`${table("outbox").first().payload.tracking_message_id}` == `${table("message").where("res_id", 30).where("subtype_id", 30).first().id}`'
           # the message itself is the processor's (P03): nothing but the tracking now

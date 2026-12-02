@@ -1,7 +1,8 @@
 // "Convert to Task" (chunk 09): the pure parts of convert_to_task. Helpers read no tables: the
 // action passes rows and handles. Spec: agents/chunks/09-convert/notes/convert.md, email.md.
+// P03: the stage's template is no longer rendered here: the conversion emits the stage event and
+// Send pending emails renders it (lib/mail/templates.rhai).
 import "odoo_mail" as m;
-import "task_access" as acc;
 import "task/stage" as st;
 
 // Odoo's onchange on the project: a to-do that isn't done, cancelled or waiting becomes
@@ -11,114 +12,6 @@ fn keeps_state(state) { st::keeps_state(state) }
 
 // mail.tracking.duration.mixin (lib/task/stage.rhai).
 fn duration(old, stage_id, at) { st::duration(old, stage_id, at) }
-
-// Text with trailing spaces and newlines removed.
-fn rstrip(text) {
-    let s = text;
-    while s.len() > 0 && (s.ends_with(" ") || s.ends_with("\n") || s.ends_with("\t") || s.ends_with("\r")) {
-        s = s.sub_string(0, s.len() - 1);
-    }
-    s
-}
-
-// A signature inside a mail quote: every opening tag gets data-o-mail-quote="1", as Odoo's
-// mail rendering marks it.
-fn quoted(html) {
-    let out = "";
-    let rest = `${html}`;
-    loop {
-        let i = rest.index_of("<");
-        if i < 0 { out += rest; break; }
-        out += rest.sub_string(0, i);
-        rest = rest.sub_string(i);
-        let close = rest.index_of(">");
-        if close < 0 { out += rest; break; }
-        let tag = rest.sub_string(0, close + 1);
-        rest = rest.sub_string(close + 1);
-        if tag.starts_with("</") || tag.starts_with("<!") || tag.contains("data-o-mail-quote") { out += tag; continue; }
-        let name_end = tag.len() - 1;
-        for stop in [" ", "/", ">"] {
-            let k = tag.index_of(stop, 1);
-            if k >= 1 && k < name_end { name_end = k; }
-        }
-        out += tag.sub_string(0, name_end) + " data-o-mail-quote=\"1\"" + tag.sub_string(name_end);
-    }
-    out
-}
-
-// The stage's email template rendered for a task, as Odoo's QWeb renders the placeholders the
-// "Reception of …" template uses: `{{ object.name }}` in the subject, the customer's name
-// ("customer" without one) and the author's signature block. Returns #{ subject, body }, or ()
-// when the template uses anything else (nodo-4 refuses to write what it can't render).
-// `template` is a `mail_template` row; `signature` the author's res_users.signature or ().
-fn render(template, task_name, customer_name, signature) {
-    if template == () || template.subject == () || template.body_html == () { return (); }
-    let subject = if type_of(template.subject) == "map" { template.subject.en_US } else { `${template.subject}` };
-    let body = if type_of(template.body_html) == "map" { template.body_html.en_US } else { `${template.body_html}` };
-    if subject == () || body == () { return (); }
-    subject.replace("{{ object.name }}", `${task_name}`);
-    if subject.contains("{{") { return (); }
-
-    // The customer's name.
-    let open = "<t t-out=\"object.partner_id.name or 'customer'\">";
-    let a = body.index_of(open);
-    if a >= 0 {
-        let b = body.index_of("</t>", a);
-        if b < 0 { return (); }
-        let who = if customer_name == () || customer_name == "" { "customer" } else { customer_name };
-        body = body.sub_string(0, a) + m::escape(who) + body.sub_string(b + 4);
-    }
-
-    // The signature block: kept with the signature, gone without one; the whitespace around
-    // the <t> goes either way (QWeb's output).
-    let sig_open = "<t t-if=\"user.signature\">";
-    let s = body.index_of(sig_open);
-    if s >= 0 {
-        let inner_open = "<t t-out=\"user.signature or ''\">";
-        let i = body.index_of(inner_open, s);
-        if i < 0 { return (); }
-        let i_end = body.index_of("</t>", i);
-        if i_end < 0 { return (); }
-        let block_end = body.index_of("</t>", i_end + 4);
-        if block_end < 0 { return (); }
-        let has_sig = signature != () && html::text(`${signature}`) != "";
-        let before = rstrip(body.sub_string(0, s));
-        let after = body.sub_string(block_end + 4);
-        if has_sig {
-            let inner = body.sub_string(s + sig_open.len(), i - s - sig_open.len())
-                + quoted(signature)
-                + body.sub_string(i_end + 4, block_end - i_end - 4);
-            body = before + rstrip(inner) + after;
-        } else {
-            body = before + after;
-        }
-    }
-    if body.contains("t-out") || body.contains("t-if") || body.contains("t-esc") || body.contains("{{") { return (); }
-    #{ subject: subject, body: body }
-}
-
-// The "Reception of …" message: a note posted by the template (auto_comment), under the
-// tracking message, with Odoo's light layout and no signature of its own.
-fn template_message(task_id, rendered, author, parent_id, at) {
-    #{
-        model: "project.task",
-        res_id: task_id,
-        message_type: "auto_comment",
-        subtype_id: 2,
-        subject: rendered.subject,
-        body: rendered.body,
-        author_id: author.partner_id,
-        email_from: m::email_from(author),
-        reply_to: m::email_from(author),
-        email_layout_xmlid: "mail.mail_notification_light",
-        email_add_signature: false,
-        reply_to_force_new: false,
-        record_company_id: author.company_id,
-        message_id: m::message_id(task_id),
-        parent_id: parent_id,
-        date: m::seconds(at),
-    }
-}
 
 // "Task Converted from To-Do" for the project followers subscribed to its "Task Created"
 // (Odoo's message_notify in project.task write). None follow it in the demo: written from the

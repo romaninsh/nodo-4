@@ -1,0 +1,432 @@
+# Part P03 (Project: customer emails on stage changes, ratings, and "Send pending emails").
+# Expected Odoo rows are the ones Odoo wrote for task 232 (messages 5333-5339, rating_rating 9)
+# and 224/226 (chunk 09); the `outbox` rows are nodo's own.
+# Spec: agents/chunks/P03-emails/notes/processor.md, templates.md, ratings.md; the user's
+# answers Q-E1 (nothing on a schedule: the admin presses "Send pending emails"; a passing failure
+# is tried again on the next press, the 6th gives up), Q-E2 (rating request emails held), Q-E3
+# (the sender is Mitchell Admin, lib/mail/sender.rhai). Send again and notice delivery of
+# chunk 09's messages: send_again.yaml.
+#
+# Action `send_pending_emails` (params `limit`, `event_id`) returns
+# #{ done, retry, failed, skipped, held, sent, errors, text }; table `rating` (rating_rating);
+# outbox states pending / retry / done / failed / skipped / held.
+# The provider is `deliver_email`, stubbed as in send_again.yaml.
+#
+# Fixtures as project_board.yaml, plus template 29 (mail_template), the ir_model rows of
+# project.task / project.project (odoo_model) and web.base.url (odoo_setting), frozen from the
+# live database.
+fixtures: [base, project_board]
+vars:
+  t30: { record: task, id: 30 }
+  t232: { record: task, id: 232 }
+  t233: { record: task, id: 233 }
+  c30: { record: board_task, id: 30 }
+  c232: { record: board_task, id: 232 }
+  c233: { record: board_task, id: 233 }
+
+scenarios:
+
+  # ---- A stage with an email template (templates.md) ---------------------------------------
+  # Odoo, 01:14:49 on task 232: tracking 5338, then the Reception 5339 to Joel. Here task 30
+  # (customer Joel, not a follower yet) goes back to New.
+  stage-email-sent:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-12-02T01:14:49Z
+    stub:
+      deliver_email: { ok: true }
+    steps:
+      - step: Mitchell moves Energy Certificate back to New
+        do: { record: $c30, action: move_task, args: { stage_id: 1 } }
+        assert:
+          - 'table("outbox").count() == 1'
+          - 'table("outbox").first().kind == "stage_template"'
+          - 'table("outbox").first().state == "pending"'
+          - 'table("message").where("res_id", 30).where("message_type", "auto_comment").count() == 0'
+        vars:
+          ev1: { record: outbox, from: 'table("outbox").first().id' }
+        what_if: [stage-email-no-customer]
+      - step: The sender runs half a minute later
+        clock: +30s
+        do: { action: send_pending_emails, args: { limit: 20 } }
+        assert:
+          - result.done == 1
+          - result.sent == 1
+          # the Reception, as 5339: a note under the tracking message, by Mitchell
+          - 'table("message").where("res_id", 30).where("message_type", "auto_comment").count() == 1'
+          - 'table("message").where("res_id", 30).where("message_type", "auto_comment").first().subject == "Reception of Energy Certificate"'
+          - 'table("message").where("res_id", 30).where("message_type", "auto_comment").first().subtype_id == 2'
+          - 'table("message").where("res_id", 30).where("message_type", "auto_comment").first().author_id == 3'
+          - 'table("message").where("res_id", 30).where("message_type", "auto_comment").first().create_uid == 2'
+          - 'table("message").where("res_id", 30).where("message_type", "auto_comment").first().email_layout_xmlid == "mail.mail_notification_light"'
+          - 'table("message").where("res_id", 30).where("message_type", "auto_comment").first().email_add_signature == false'
+          - 'table("message").where("res_id", 30).where("message_type", "auto_comment").first().record_company_id == 1'
+          - '`${table("message").where("res_id", 30).where("message_type", "auto_comment").first().parent_id}` == `${table("message").where("res_id", 30).where("subtype_id", 30).first().id}`'
+          - 'table("message").where("res_id", 30).where("message_type", "auto_comment").first().body.contains("Dear Joel Willis,")'
+          - 'table("message").where("res_id", 30).where("message_type", "auto_comment").first().body.contains("data-o-mail-quote=\"1\">Mitchell Admin</div>")'
+          # the customer is addressed, follows (Messages), and has an email notification, sent
+          - 'table("message_partner").where("mail_message_id", table("message").where("res_id", 30).where("message_type", "auto_comment").first().id).first().res_partner_id == 8'
+          - 'table("follower").where("res_model", "project.task").where("res_id", 30).where("partner_id", 8).count() == 1'
+          - 'table("notification").where("res_partner_id", 8).count() == 1'
+          - 'table("notification").where("res_partner_id", 8).first().notification_type == "email"'
+          - 'table("notification").where("res_partner_id", 8).first().notification_status == "sent"'
+          - 'table("notification").where("res_partner_id", 8).first().failure_type == ()'
+          # a customer email gets the task's access token, as Odoo's portal link does
+          - t30.access_token != ()
+          # nodo never writes Odoo's mail queue
+          - 'table("mail_mail").count() == 0'
+          # the event is ticked off and keeps the message it wrote
+          - 'table("outbox").first().state == "done"'
+          - 'table("outbox").first().attempts == 1'
+          - '`${table("outbox").first().message_id}` == `${table("message").where("res_id", 30).where("message_type", "auto_comment").first().id}`'
+          - 'table("outbox").first().processed_at != ()'
+        what_if: [stage-email-provider-down, stage-email-no-address, stage-email-run-twice, stage-email-task-gone, only-the-sender-sends]
+
+  # Q-E3: only the sender named in lib/mail/sender.rhai (Mitchell Admin) presses the button.
+  only-the-sender-sends:
+    steps:
+      - step: Marc presses Send pending emails
+        as: { app: nodo, uid: 5, name: "Marc Demo" }
+        fails: "Only Mitchell Admin sends the pending emails"
+
+  # Odoo, task 226 (no customer): the Reception is posted as "Dear customer," and emails nobody.
+  stage-email-no-customer:
+    steps:
+      - step: The task has no customer when it goes back to New
+        before: |
+          set(t30, #{ partner_id: () });
+        assert:
+          - 'table("outbox").count() == 1'
+      - step: The sender writes the note and sends nothing
+        clock: +30s
+        do: { action: send_pending_emails, args: { limit: 20 } }
+        assert:
+          - result.done == 1
+          - result.sent == 0
+          - 'table("message").where("res_id", 30).where("message_type", "auto_comment").first().body.contains("Dear customer,")'
+          - 'table("message_partner").count() == 0'
+          - 'table("notification").count() == 0'
+          - 'table("follower").where("res_id", 30).where("partner_id", 8).count() == 0'
+          - 'table("outbox").first().state == "done"'
+
+  # The provider is down: the note is written once, the email waits and is tried again on the
+  # next press (no timers: Q-E1).
+  stage-email-provider-down:
+    steps:
+      - step: The email service answers with an error
+        stub:
+          deliver_email: { fails: "server responded 503: unavailable" }
+        assert:
+          - result.retry == 1
+          - result.sent == 0
+          - 'table("message").where("res_id", 30).where("message_type", "auto_comment").count() == 1'
+          # the envelope stays grey ("being sent") while it is tried again
+          - 'table("notification").where("res_partner_id", 8).first().notification_status == "ready"'
+          - 'table("outbox").first().state == "retry"'
+          - 'table("outbox").first().attempts == 1'
+          - 'table("outbox").first().error.contains("503")'
+          - 'result.errors[0].reason.contains("503")'
+          - result.text == "0 emails sent, 1 to try again"
+      - step: On the next press the service is back
+        clock: +1m
+        do: { action: send_pending_emails, args: { limit: 20 } }
+        assert:
+          - result.done == 1
+          - result.sent == 1
+          - 'table("message").where("res_id", 30).where("message_type", "auto_comment").count() == 1'
+          - 'table("notification").where("res_partner_id", 8).first().notification_status == "sent"'
+          - 'table("outbox").first().state == "done"'
+          - 'table("outbox").first().attempts == 2'
+        what_if: [stage-email-gives-up]
+
+  # The sixth failure gives up: Odoo's red envelope with the reason, Send again for the author.
+  stage-email-gives-up:
+    steps:
+      - step: The service still fails on the sixth try
+        before: |
+          let e = table("outbox").first();
+          set("outbox", e.id, #{ attempts: 5 });
+        stub:
+          deliver_email: { fails: "server responded 503: unavailable" }
+        assert:
+          - result.failed == 1
+          - 'table("notification").where("res_partner_id", 8).first().notification_status == "exception"'
+          - 'table("notification").where("res_partner_id", 8).first().failure_type == "unknown"'
+          - 'table("notification").where("res_partner_id", 8).first().failure_reason == "server responded 503: unavailable"'
+          - 'table("outbox").first().state == "failed"'
+          - 'table("outbox").first().attempts == 6'
+      - step: The service is back; the admin presses Send again on the event
+        clock: +1h
+        stub:
+          deliver_email: { ok: true }
+        do: { record: $ev1, action: send_event_now }
+        assert:
+          - result.sent == 1
+          - 'table("notification").where("res_partner_id", 8).first().notification_status == "sent"'
+          - 'table("notification").where("res_partner_id", 8).first().failure_type == ()'
+          - 'table("outbox").first().state == "done"'
+          - 'table("outbox").first().attempts == 1'
+          - 'table("message").where("res_id", 30).where("message_type", "auto_comment").count() == 1'
+
+  # A permanent failure isn't tried again.
+  stage-email-no-address:
+    steps:
+      - step: Joel has no email address
+        before: |
+          set("partner", 8, #{ email: () });
+        assert:
+          - result.failed == 1
+          - 'table("message").where("res_id", 30).where("message_type", "auto_comment").count() == 1'
+          - 'table("notification").where("res_partner_id", 8).first().notification_status == "exception"'
+          - 'table("notification").where("res_partner_id", 8).first().failure_type == "mail_email_missing"'
+          - 'table("notification").where("res_partner_id", 8).first().failure_reason == "Joel Willis has no email address"'
+          - 'table("outbox").first().state == "failed"'
+          - 'table("outbox").first().attempts == 1'
+
+  # Idempotency: a second run finds nothing to do and writes nothing twice.
+  stage-email-run-twice:
+    steps:
+      - step: The sender runs
+        assert:
+          - result.done == 1
+      - step: It runs again a minute later
+        clock: +1m
+        do: { action: send_pending_emails, args: { limit: 20 } }
+        assert:
+          - result.done == 0
+          - result.sent == 0
+          - 'table("message").where("res_id", 30).where("message_type", "auto_comment").count() == 1'
+          - 'table("notification").where("res_partner_id", 8).count() == 1'
+
+  # The task was deleted before the sender ran: nothing is written, the event says why.
+  stage-email-task-gone:
+    steps:
+      - step: The event names a task that isn't there any more
+        before: |
+          let e = table("outbox").first();
+          set("outbox", e.id, #{ res_id: 999999 });
+        assert:
+          - result.skipped == 1
+          - result.sent == 0
+          - 'table("message").where("res_id", 30).where("message_type", "auto_comment").count() == 0'
+          - 'table("message").where("res_id", 999999).count() == 0'
+          - 'table("outbox").first().state == "skipped"'
+          - 'table("outbox").first().error == "The task is gone"'
+
+  # A template with a field nodo can't fill in: nothing is written in Odoo, the event fails.
+  unrenderable-template-fails:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-12-02T01:14:49Z
+    stub:
+      deliver_email: { ok: true }
+    steps:
+      - step: Someone added the task's description to the New stage's email; Mitchell moves a task to New
+        before: |
+          set("mail_template", 28, #{ body_html: #{ en_US: "<div>Dear <t t-out=\"object.partner_id.name or 'customer'\">x</t>, <t t-out=\"object.description\">d</t></div>" } });
+        do: { record: $c30, action: move_task, args: { stage_id: 1 } }
+        assert:
+          - t30.stage_id == 1
+          - 'table("outbox").count() == 1'
+      - step: The sender can't write that email
+        clock: +30s
+        do: { action: send_pending_emails, args: { limit: 20 } }
+        assert:
+          - result.failed == 1
+          - result.sent == 0
+          - 'table("message").where("res_id", 30).where("message_type", "auto_comment").count() == 0'
+          - 'table("notification").count() == 0'
+          - 'table("outbox").first().state == "failed"'
+          - 'table("outbox").first().error.contains("object.description")'
+
+  # ---- Ratings (ratings.md) ------------------------------------------------------------------
+  # Odoo, 01:13:26: 232 In Progress → Done: rating_rating 9 and request 5335 to Joel (no assignee).
+  rating-request:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-12-02T01:13:26Z
+    stub:
+      deliver_email: { ok: true }
+    steps:
+      - step: Mitchell drags AnalystP01 to Done
+        do: { record: $c232, action: move_task, args: { stage_id: 3 } }
+        assert:
+          - 'table("outbox").first().kind == "rating_request"'
+          - 'table("outbox").first().payload.rated_partner_id == ()'
+        vars:
+          ev1: { record: outbox, from: 'table("outbox").first().id' }
+      - step: The sender asks Joel for a rating
+        clock: +30s
+        do: { action: send_pending_emails, args: { limit: 20 } }
+        assert:
+          # the rating row, as 9
+          - 'table("rating").count() == 1'
+          - 'table("rating").first().res_model == "project.task"'
+          - 'table("rating").first().res_id == 232'
+          - 'table("rating").first().res_name == "AnalystP01: stage moves"'
+          - 'table("rating").first().parent_res_model == "project.project"'
+          - 'table("rating").first().parent_res_id == 1'
+          - 'table("rating").first().parent_res_name == "Office Design"'
+          - 'table("rating").first().partner_id == 8'
+          - 'table("rating").first().rated_partner_id == ()'
+          - 'table("rating").first().rating == 0.0'
+          - 'table("rating").first().rating_text == "none"'
+          - 'table("rating").first().consumed != true'
+          - 'table("rating").first().is_internal == false'
+          - 'table("rating").first().access_token.len() == 32'
+          - 'table("rating").first().create_uid == 2'
+          # the request, as 5335 (posted after the tracking message: one position later than Odoo)
+          - 'table("message").where("res_id", 232).where("subject", "My Company (San Francisco): Satisfaction Survey").count() == 1'
+          - 'table("message").where("res_id", 232).where("subject", "My Company (San Francisco): Satisfaction Survey").first().message_type == "notification"'
+          - 'table("message").where("res_id", 232).where("subject", "My Company (San Francisco): Satisfaction Survey").first().subtype_id == 2'
+          - 'table("message").where("res_id", 232).where("subject", "My Company (San Francisco): Satisfaction Survey").first().author_id == 3'
+          - 'table("message").where("res_id", 232).where("subject", "My Company (San Francisco): Satisfaction Survey").first().email_layout_xmlid == "mail.mail_notification_light"'
+          - '`${table("message").where("res_id", 232).where("subject", "My Company (San Francisco): Satisfaction Survey").first().parent_id}` == `${table("message").where("res_id", 232).where("subtype_id", 30).first().id}`'
+          - 'table("message").where("res_id", 232).where("subject", "My Company (San Francisco): Satisfaction Survey").first().body.contains("Hello Joel Willis,")'
+          - 'table("message").where("res_id", 232).where("subject", "My Company (San Francisco): Satisfaction Survey").first().body.contains("<strong>AnalystP01: stage moves</strong>")'
+          - 'table("message").where("res_id", 232).where("subject", "My Company (San Francisco): Satisfaction Survey").first().body.contains(`/rate/${table("rating").first().access_token}/5`)'
+          - 'table("message").where("res_id", 232).where("subject", "My Company (San Francisco): Satisfaction Survey").first().body.contains("moved to the <b>Done</b> stage")'
+          - '!table("message").where("res_id", 232).where("subject", "My Company (San Francisco): Satisfaction Survey").first().body.contains("assigned to")'
+          # Joel already follows (711): no second follower
+          - 'table("follower").where("res_id", 232).where("partner_id", 8).count() == 1'
+          - 'table("notification").where("res_partner_id", 8).first().notification_type == "email"'
+          # Q-E2 (b): written now, the email waits for the customer's rating page
+          - result.held == 1
+          - result.sent == 0
+          - 'table("notification").where("res_partner_id", 8).first().notification_status == "ready"'
+          - 'table("outbox").first().state == "held"'
+          - 'table("outbox").first().error == "Waits for the customer''s rating page"'
+          # the last rating stays the last answered one: the request doesn't touch it (the
+          # fixture has none)
+          - t232.rating_last_value == ()
+          - 'table("mail_mail").count() == 0'
+        what_if: [rating-reuses-open-request]
+      # The Pending events page: Try again puts a held request back; the next press finds the
+      # rows it wrote (the event's Message-Id) and holds it again, writing nothing twice.
+      - step: The admin presses Try again on the held request
+        do: { record: $ev1, action: retry_event }
+        assert:
+          - 'table("outbox").first().state == "pending"'
+          - 'table("outbox").first().attempts == 0'
+          - 'table("outbox").first().error == ()'
+      - step: The next Send pending emails holds it again
+        clock: +1m
+        do: { action: send_pending_emails, args: {} }
+        assert:
+          - result.held == 1
+          - 'table("rating").count() == 1'
+          - 'table("message").where("res_id", 232).where("subject", "My Company (San Francisco): Satisfaction Survey").count() == 1'
+          - 'table("notification").where("res_partner_id", 8).count() == 1'
+          - 'table("outbox").first().state == "held"'
+      - step: The admin skips it
+        do: { record: $ev1, action: skip_event }
+        assert:
+          - 'table("outbox").first().state == "skipped"'
+          - 'table("outbox").first().error == "Skipped by Mitchell Admin"'
+          # nothing changes in Odoo: the request and its waiting notification stay
+          - 'table("notification").where("res_partner_id", 8).first().notification_status == "ready"'
+      - step: A skipped event can't be tried again
+        do: { record: $ev1, action: retry_event }
+        fails: "Only a failed or held event can be tried again"
+      - step: Nor can Marc skip events
+        as: { app: nodo, uid: 5, name: "Marc Demo" }
+        do: { record: $ev1, action: skip_event }
+        fails: "Only Mitchell Admin sends the pending emails"
+
+  # Odoo's _rating_get_access_token: the customer's open request is reused, never doubled.
+  rating-reuses-open-request:
+    steps:
+      - step: Joel still has an unanswered request on this task
+        before: |
+          set("rating", 9, #{ res_model: "project.task", res_id: 232, partner_id: 8, rating: 0.0, rating_text: "none", access_token: "50ec985413b345c29e2401c9c72a44c5", is_internal: false });
+        assert:
+          - 'table("rating").count() == 1'
+          - 'table("message").where("res_id", 232).where("subject", "My Company (San Francisco): Satisfaction Survey").first().body.contains("/rate/50ec985413b345c29e2401c9c72a44c5/5")'
+
+  # From Odoo's code (_rating_get_operator, the composer's author from email_from): one assignee
+  # is the rated person, the sender and the author.
+  rating-names-the-assignee:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-12-02T01:20:00Z
+    stub:
+      deliver_email: { ok: true }
+    steps:
+      - step: Mitchell drags Marc's task to Done
+        do: { record: $c233, action: move_task, args: { stage_id: 3 } }
+        assert:
+          - 'table("outbox").first().kind == "rating_request"'
+          - 'table("outbox").first().payload.rated_partner_id == 6'
+      - step: The sender asks Joel to rate Marc's work
+        clock: +30s
+        do: { action: send_pending_emails, args: { limit: 20 } }
+        assert:
+          - 'table("rating").first().rated_partner_id == 6'
+          - 'table("message").where("res_id", 233).where("subject", "My Company (San Francisco): Satisfaction Survey").first().author_id == 6'
+          - 'table("message").where("res_id", 233).where("subject", "My Company (San Francisco): Satisfaction Survey").first().email_from == "\"Marc Demo\" <mark.brown23@example.com>"'
+          - 'table("message").where("res_id", 233).where("subject", "My Company (San Francisco): Satisfaction Survey").first().create_uid == 2'
+          - 'table("message").where("res_id", 233).where("subject", "My Company (San Francisco): Satisfaction Survey").first().body.contains("assigned to <strong>Marc Demo</strong>")'
+          # Joel didn't follow 233: the request subscribes him as the customer
+          - 'table("follower").where("res_id", 233).where("partner_id", 8).count() == 1'
+
+  # ---- Notices (processor.md, kind notify) ---------------------------------------------------
+  # Marc reads notices by email: his "assigned to you" notice 5343 on 233 waits with an email
+  # notification `ready` and one `notify` event, as quick_add_task leaves them.
+  notice-email-delivered:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-12-02T01:16:30Z
+    stub:
+      deliver_email: { ok: true }
+    steps:
+      - step: Marc's assignment notice is waiting to be emailed
+        before: |
+          set("notification", 950, #{ mail_message_id: 5343, res_partner_id: 6, author_id: 3, notification_type: "email", notification_status: "ready", mail_email_address: "mark.brown23@example.com", is_read: true });
+          set("outbox", 1, #{ kind: "notify", model: "project.task", res_id: 233, message_id: 5343, partner_ids: [6], payload: #{ channels: #{ "6": "email" }, author_uid: 2, author_partner_id: 3, record_name: "AnalystP01: quick add for Marc" }, action: "quick_add_task", dedupe_key: "notify:project.task:233:m5343", state: "pending", attempts: 0, created_at: "2026-12-02T01:16:00Z", created_uid: 2 });
+        assert:
+          - 'table("outbox").count() == 1'
+      - step: The sender emails it
+        do: { action: send_pending_emails, args: { limit: 20 } }
+        assert:
+          - result.done == 1
+          - result.sent == 1
+          - 'table("notification").get(950).notification_status == "sent"'
+          - 'table("outbox").get(1).state == "done"'
+          # a notice writes no new message: it was written by the save
+          - 'table("message").where("res_id", 233).count() == 2'
+        what_if: [notice-inbox-only]
+
+  # Someone who reads notices in the inbox has nothing to email: the event is done, nothing sent.
+  notice-inbox-only:
+    steps:
+      - step: The notice was for the inbox only
+        before: |
+          set("notification", 950, #{ notification_type: "inbox", notification_status: "sent" });
+          set("outbox", 1, #{ payload: #{ channels: #{ "6": "inbox" }, author_uid: 2, author_partner_id: 3, record_name: "AnalystP01: quick add for Marc" } });
+        assert:
+          - result.done == 1
+          - result.sent == 0
+          - 'table("outbox").get(1).state == "done"'
+
+  # Review #1: events of other models (P05 project notices, CRM). A notice whose event has no
+  # record name takes the message's subject for the email heading, never the task that shares
+  # its id; a customer email on a model nodo can't write yet is skipped with the reason.
+  # No stub: deliver_email writes the in-memory email_out row, so the heading can be read.
+  notice-on-another-model:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-12-02T01:16:30Z
+    steps:
+      - step: A project notice (same id as task 233) is emailed with its own heading
+        before: |
+          set("message", 5343, #{ subject: "Project update for Marc" });
+          set("notification", 950, #{ mail_message_id: 5343, res_partner_id: 6, author_id: 3, notification_type: "email", notification_status: "ready", mail_email_address: "mark.brown23@example.com", is_read: true });
+          set("outbox", 1, #{ kind: "notify", model: "project.project", res_id: 233, message_id: 5343, partner_ids: [6], payload: #{ channels: #{ "6": "email" }, author_uid: 2, author_partner_id: 3 }, action: "post_message", dedupe_key: "notify:project.project:233:m5343", state: "pending", attempts: 0, sent_count: 0, created_at: "2026-12-02T01:16:00Z", created_uid: 2 });
+        do: { action: send_pending_emails, args: {} }
+        assert:
+          - result.sent == 1
+          # the heading is the subject, not task 233's name
+          - 'table("email_out").first().html.contains("margin:2px 0 12px\">Project update for Marc</div>")'
+          - '!table("email_out").first().html.contains("margin:2px 0 12px\">AnalystP01")'
+      - step: A stage email on a project is skipped with the reason
+        before: |
+          set("outbox", 2, #{ kind: "stage_template", model: "project.project", res_id: 1, template_id: 30, payload: #{ author_uid: 2, author_partner_id: 3 }, action: "save_project", dedupe_key: "stage_template:project.project:1:t30", state: "pending", attempts: 0, sent_count: 0, created_at: "2026-12-02T01:16:40Z", created_uid: 2 });
+        do: { action: send_pending_emails, args: {} }
+        assert:
+          - result.skipped == 1
+          - 'table("outbox").get(2).state == "skipped"'
+          - 'table("outbox").get(2).error == "nodo can''t send project.project emails yet"'

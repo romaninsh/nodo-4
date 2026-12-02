@@ -96,6 +96,17 @@ columns:
     type: bool
     expr: >-
       if session.is_project_user == true || session.is_project_user == 1 { sql::expr("true") } else { sql::expr("false") }
+  # P03, the card's smiley (ratings.md): the average of the task's answered ratings, shown when
+  # its stage asks for ratings (Odoo's card rule). The twin of table/task.yaml rating_avg (a card
+  # doesn't join `task`): change both together.
+  - name: rating_avg
+    type: float
+    expr: >-
+      sql::expr("(SELECT round(avg(r.rating)::numeric, 2)::float FROM rating_rating r WHERE r.res_model = 'project.task' AND r.res_id = project_task.id AND r.consumed AND r.rating >= 1)")
+  - name: rating_active
+    type: bool
+    expr: >-
+      sql::expr("coalesce((SELECT st.rating_active AND st.rating_status = 'stage' AND st.rating_template_id IS NOT NULL FROM project_task_type st WHERE st.id = project_task.stage_id), false)")
   # The same order as lib/task/stage.rhai `task_cmp` (the resequence): change both together.
   # Odoo's project card order (priority desc, sequence, state, deadline asc nulls last, id
   # desc) as one sortable key: the API sorts by a single column.
@@ -107,7 +118,7 @@ references:
   # The same task under `task`, whose rule (Odoo's task rules) decides who reads the card.
   row: { table: task, kind: has_many, keys: { id: id } }
 postgres:
-  listen: [project_task, project_task_user_rel, project_tags_project_task_rel]
+  listen: [project_task, project_task_user_rel, project_tags_project_task_rel, rating_rating]
 invariants:
   id:
     script: |

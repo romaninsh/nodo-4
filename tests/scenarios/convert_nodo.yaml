@@ -2,8 +2,8 @@
 # the task screen's Save (Q-V7). Each root reproduces one of the analyst's reference
 # conversions in Odoo: Office Design with a customer (task 224), AGR - S00035 billable and done
 # (225), Research & Development adding Marc (226), plus Home Construction (the fallback sales
-# order item). P01 (the user's Q-B2): the Reception email is no longer sent by the action; it
-# is an event in nodo's outbox, delivered by P03's processor.
+# order item). P03: the conversion emits the first stage's event as every stage change does;
+# the admin's Send pending emails writes the "Reception of …" message and emails it.
 # Spec: agents/chunks/09-convert/notes/convert.md, email.md, sale-line.md, task-screen.md.
 #
 # Fixture `convert` (built from the board fixture and the demo's rows by read-only SELECTs):
@@ -55,16 +55,13 @@ scenarios:
           - 'plumber.duration_tracking.d == "2026-11-29 05:00:00"'
           # whole minutes in "no stage" since the to-do was created (21 h)
           - 'plumber.duration_tracking["0"] == 1260'
-          - plumber.access_token != ()
-          - plumber.access_token.len() == 36
           - plumber.write_uid == 2
           # assignee row and its column untouched; the tag linked
           - mitchell_row.stage_id == 6
           - 'table("todo_tag").where("project_task_id", 137).count() == 1'
-          # Joel follows (Messages, the email's recipient); Marc joins from the project's followers
-          # (Messages); Mitchell, a project follower without subtypes, keeps his Messages
-          - 'table("follower").where("res_model", "project.task").where("res_id", 137).count() == 3'
-          - 'table("follower_subtype").where("mail_followers_id", table("follower").where("res_model", "project.task").where("res_id", 137).where("partner_id", 8).first().id).count() == 1'
+          # Marc joins from the project's followers (Messages); Mitchell, a project follower
+          # without subtypes, keeps his Messages; Joel follows once the Reception is written
+          - 'table("follower").where("res_model", "project.task").where("res_id", 137).count() == 2'
           - 'table("follower_subtype").where("mail_followers_id", table("follower").where("res_model", "project.task").where("res_id", 137).where("partner_id", 6).first().id).count() == 1'
           - 'table("follower_subtype").where("mail_followers_id", 900).count() == 1'
           # one tracking message: Stage Changed, under Task Created, Project / Stage / Customer
@@ -73,7 +70,28 @@ scenarios:
           - 'table("message").where("res_id", 137).where("subtype_id", 30).first().parent_id == 4002'
           - 'table("message").where("res_id", 137).where("subtype_id", 30).first().record_company_id == 1'
           - 'table("message").where("res_id", 137).where("subtype_id", 30).first().message_type == "tracking"'
-          # the Reception message, as Odoo renders template 28 for Mitchell
+          # P03: the first stage's event, as every stage change emits it; nothing of the
+          # Reception is written inside the conversion
+          - 'table("message").where("res_id", 137).where("message_type", "auto_comment").count() == 0'
+          - 'table("outbox").count() == 1'
+          - 'table("outbox").first().kind == "stage_template"'
+          - 'table("outbox").first().template_id == 28'
+          - 'table("outbox").first().payload.partner_id == 8'
+          - 'table("outbox").first().payload.record_name == "Call the plumber"'
+          - '`${table("outbox").first().payload.tracking_message_id}` == `${table("message").where("res_id", 137).where("subtype_id", 30).first().id}`'
+          - 'table("outbox").first().action == "convert_to_task"'
+          - 'table("outbox").first().state == "pending"'
+          - 'table("mail_mail").count() == 0'
+        what_if: [convert-refusals]
+      - step: Send pending emails writes the Reception and emails Joel
+        clock: +30s
+        stub:
+          deliver_email: { ok: true }
+        do: { action: send_pending_emails, args: {} }
+        assert:
+          - result.done == 1
+          - result.sent == 1
+          # the Reception message, as Odoo renders template 28 for Mitchell (5297), byte for byte
           - 'table("message").where("res_id", 137).where("message_type", "auto_comment").first().subject == "Reception of Call the plumber"'
           - 'table("message").where("res_id", 137).where("message_type", "auto_comment").first().body == "<div>\n    Dear Joel Willis,<br><br>\n    Thank you for contacting us. We appreciate your interest in our products/services.<br>\n    Our team is currently reviewing your inquiry and will respond to your email as soon as possible.<br>\n    If you have any further questions or concerns in the meantime, please do not hesitate to let us know. We are here to help.<br><br>\n    Thank you for your patience.<br>\n    Best regards,\n        <br>\n        <div data-o-mail-quote=\"1\">--<br data-o-mail-quote=\"1\"><div data-o-mail-quote=\"1\">Mitchell Admin</div></div>\n</div>\n        "'
           - 'table("message").where("res_id", 137).where("message_type", "auto_comment").first().subtype_id == 2'
@@ -81,22 +99,20 @@ scenarios:
           - 'table("message").where("res_id", 137).where("message_type", "auto_comment").first().email_add_signature == false'
           - '`${table("message").where("res_id", 137).where("message_type", "auto_comment").first().parent_id}` == `${table("message").where("res_id", 137).where("subtype_id", 30).first().id}`'
           - 'table("message_partner").where("res_partner_id", 8).count() == 1'
-          # Odoo's email notification, left `ready` (P03's processor sends it and marks it);
-          # no queued email Odoo could send itself
-          - 'table("notification").where("res_partner_id", 8).first().notification_status == "ready"'
+          # Joel follows (Messages) as the email's recipient
+          - 'table("follower").where("res_model", "project.task").where("res_id", 137).count() == 3'
+          - 'table("follower_subtype").where("mail_followers_id", table("follower").where("res_model", "project.task").where("res_id", 137).where("partner_id", 8).first().id).count() == 1'
+          # the portal link's access token, as Odoo's customer email sets it
+          - plumber.access_token != ()
+          - plumber.access_token.len() == 36
+          # Odoo's email notification, sent; no queued email Odoo could send itself
+          - 'table("notification").where("res_partner_id", 8).first().notification_status == "sent"'
           - 'table("notification").where("res_partner_id", 8).first().notification_type == "email"'
           - 'table("notification").where("res_partner_id", 8).first().mail_email_address == "joel.willis63@example.com"'
           - 'table("notification").where("res_partner_id", 8).first().is_read == true'
           - 'table("mail_mail").count() == 0'
-          # one event for the Reception, to Joel by email (lib/outbox.rhai)
-          - 'table("outbox").count() == 1'
-          - 'table("outbox").first().kind == "notify"'
+          - 'table("outbox").first().state == "done"'
           - '`${table("outbox").first().message_id}` == `${table("message").where("res_id", 137).where("message_type", "auto_comment").first().id}`'
-          - 'table("outbox").first().partner_ids == [8]'
-          - 'table("outbox").first().payload.channels["8"] == "email"'
-          - 'table("outbox").first().action == "convert_to_task"'
-          - 'table("outbox").first().state == "pending"'
-        what_if: [convert-refusals]
 
   convert-refusals:
     steps:
@@ -164,11 +180,22 @@ scenarios:
           - '`${plumber.date_last_stage_update}`.contains("04:59")'
           # Joel follows from the project with no subtypes; Acme as the email's recipient
           - 'table("follower_subtype").where("mail_followers_id", table("follower").where("res_model", "project.task").where("res_id", 137).where("partner_id", 8).first().id).count() == 0'
-          - 'table("follower").where("res_model", "project.task").where("res_id", 137).where("partner_id", 10).count() == 1'
           - 'table("message").where("res_id", 137).where("subtype_id", 30).first().body == "<div>None → <b>AGR - S00035 - Acme Corporation - Sales Order</b> <i>(Project)</i><br>None → <b>New</b> <i>(Stage)</i><br>None → <b>Acme Corporation</b> <i>(Customer)</i><br>None → <b>S00035 - Senior Architect (Invoice on Timesheets) (Acme Corporation)</b> <i>(Sales Order Item)</i>\n</div>"'
+          - 'table("outbox").where("kind", "stage_template").count() == 1'
+          - 'table("outbox").first().payload.partner_id == 10'
+          # the task's company is the record's company of the Reception
+          - 'table("outbox").first().payload.company_id == 1'
+      - step: Send pending emails writes the Reception to Acme
+        clock: +30s
+        stub:
+          deliver_email: { ok: true }
+        do: { action: send_pending_emails, args: {} }
+        assert:
+          - result.sent == 1
+          - 'table("follower").where("res_model", "project.task").where("res_id", 137).where("partner_id", 10).count() == 1'
           - 'table("message").where("res_id", 137).where("message_type", "auto_comment").first().body.contains("Dear Acme Corporation,")'
-          - 'table("notification").where("res_partner_id", 10).first().notification_status == "ready"'
-          - 'table("outbox").where("kind", "notify").count() == 1'
+          - 'table("message").where("res_id", 137).where("message_type", "auto_comment").first().record_company_id == 1'
+          - 'table("notification").where("res_partner_id", 10).first().notification_status == "sent"'
       # The task screen's Save on the converted task (Q-V7): Odoo's tracking note, as on a to-do.
       - step: Mitchell renames the task, lowers the stars and adds Marc on the task screen
         # The in-memory store keeps one store per table key: the assignee row the conversion
@@ -227,8 +254,15 @@ scenarios:
           - 'table("follower").where("res_model", "project.task").where("res_id", 137).where("partner_id", 6).count() == 1'
           - 'table("message").where("res_id", 137).where("message_type", "user_notification").count() == 1'
           - 'table("message").where("res_id", 137).where("subtype_id", 30).first().body == "<div>Mitchell Admin → <b>Mitchell Admin, Marc Demo</b> <i>(Assignees)</i><br>None → <b>Research &amp; Development</b> <i>(Project)</i><br>None → <b>New</b> <i>(Stage)</i>\n</div>"'
-          # "Dear customer", no recipient, nothing to send
+      - step: Send pending emails writes "Dear customer" and emails nobody about it
+        clock: +30s
+        stub:
+          deliver_email: { ok: true }
+        do: { action: send_pending_emails, args: {} }
+        assert:
+          # "Dear customer", no recipient, nothing to send for it (Marc's notice is emailed)
           - 'table("message").where("res_id", 137).where("message_type", "auto_comment").first().body.contains("Dear customer,")'
+          - plumber.access_token == ()
           - 'table("message_partner").count() == 1'
           # the only email notification is Marc's assignment notice (his preference); the
           # Reception has no recipient

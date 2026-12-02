@@ -208,6 +208,22 @@ columns:
     type: string
     expr: >-
       sql::expr("(SELECT string_agg(p.name, ', ' ORDER BY p.name) FROM project_task_user_rel r JOIN res_users u ON u.id = r.user_id JOIN res_partner p ON p.id = u.partner_id WHERE r.task_id = project_task.id)")
+  # P03, ratings (ratings.md): Odoo's rating_avg / rating_count of the task, over its answered
+  # ratings (rating_mixin: consumed, 1-5). The "Last rating" chip shows the average's smiley
+  # (Happy ≥ 3.66, Neutral ≥ 2.33, else Unhappy); open requests are counted apart. The card's
+  # twin is table/board_task.yaml rating_avg; project.yaml counts from the same >= 1.
+  - name: rating_avg
+    type: float
+    expr: >-
+      sql::expr("(SELECT round(avg(r.rating)::numeric, 2)::float FROM rating_rating r WHERE r.res_model = 'project.task' AND r.res_id = project_task.id AND r.consumed AND r.rating >= 1)")
+  - name: rating_count
+    type: int
+    expr: >-
+      sql::expr("(SELECT count(*) FROM rating_rating r WHERE r.res_model = 'project.task' AND r.res_id = project_task.id AND r.consumed AND r.rating >= 1)")
+  - name: rating_open_count
+    type: int
+    expr: >-
+      sql::expr("(SELECT count(*) FROM rating_rating r WHERE r.res_model = 'project.task' AND r.res_id = project_task.id AND NOT coalesce(r.consumed, false))")
   # May I change it (Odoo: project users and managers on a task they can read; other employees
   # read only)? For the screen; save_task checks it again. The group is the session's (sign-in;
   # a session row keeps it as 1).
@@ -219,7 +235,7 @@ references:
   tag_links: { table: task_tag, kind: has_many, foreign_key: project_task_id }
   assignees: { table: task_user, kind: has_many, foreign_key: task_id }
 postgres:
-  listen: [project_task]
+  listen: [project_task, rating_rating]
 invariants:
   id:
     script: |

@@ -5,7 +5,7 @@ import { observer, useCollection } from "@vantage-ui/client/react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { FieldRow } from "@/components/form/ChipFields";
 import { cn } from "@/lib/utils";
-import { shortDate, shortDateTime } from "@/lib/format";
+import { fromServer, shortDate, shortDateTime } from "@/lib/format";
 import { stateLabel, isClosed } from "@/lib/task";
 import { taskPath } from "@/lib/routes";
 import { hoursText, moveLine, type TaskLine } from "@/lib/taskForm";
@@ -242,7 +242,7 @@ export function TimeTab({ allocated, spent, remaining }: { allocated: number | n
 
 // Ours: a folded "Details" line for project managers (Odoo's debug-only Extra Info), read-only.
 export function DetailsLine(d: { company?: string | null; created?: string | null; assigned?: string | null; stageChanged?: string | null; daysToAssign?: number | null; daysToClose?: number | null }) {
-  const when = (v?: string | null) => (v ? shortDateTime(v.endsWith("Z") || v.includes("+") ? v : `${v}Z`) : "—");
+  const when = (v?: string | null) => (v ? shortDateTime(fromServer(v)) : "—");
   return (
     <details className="mx-4 mt-3 text-xs text-muted-foreground">
       <summary className="cursor-pointer select-none">Details</summary>

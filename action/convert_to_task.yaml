@@ -4,11 +4,12 @@
 # and tag changes (notices, followers, personal stage rows), the project, its first stage, its
 # company, the customer and phone (billable projects), the sales order item by Odoo's rule, the
 # state and stage stamps, duration tracking, the project's followers, ONE tracking message
-# (Stage Changed), and the first stage's "Reception of …" message to the customer, its email
-# notification left `ready`. P01 (the user's Q-B2): the email is not sent here any more; an
-# event in nodo's outbox (lib/outbox.rhai) asks the processor (P03) to deliver it.
+# (Stage Changed), and the first stage's customer events. P03 (README Decisions, "Emails are
+# event-driven"): the "Reception of …" message is no longer written here; the conversion emits
+# the same stage event every stage change emits (lib/task/stage.rhai stage_events), and the
+# admin's Send pending emails writes the message as Odoo's and emails the customer.
 # Spec: agents/chunks/09-convert/notes/convert.md, email.md, sale-line.md; mockups/convert.html;
-# agents/chunks/P01-boards/notes/events.md.
+# agents/chunks/P01-boards/notes/events.md, agents/chunks/P03-emails/notes/processor.md.
 #
 # `preview: true` checks and computes the same, writes nothing and returns what would happen
 # (the dialog's consequence line).
@@ -38,6 +39,7 @@ body: |
   import "sale_line" as sl;
   import "task_access" as acc;
   import "task/create" as cr;
+  import "task/stage" as st;
 
   let me = session.uid;
   if me == () { fail("Sign in first"); }
@@ -66,17 +68,13 @@ body: |
   let company_id = if project.company_id == () { () } else { parse_int(`${project.company_id}`) };
   let at = now();
 
-  // 2. Customer, sales order item, the stage's email.
+  // 2. Customer, sales order item, the stage's email (P03: written and sent by Send pending
+  // emails from the stage event, as every other stage change; a template that can't be filled
+  // in fails that event, not the conversion).
   let customer_id = sl::task_customer(project);
   let customer = if customer_id == () { () } else { table("partner").get(customer_id) };
   let line = sl::task_sale_line(project, customer, company_id, table("sale_line"));
-  let rendered = ();
-  if project.first_stage_template_id != () {
-    let tpl = table("mail_template").get(parse_int(`${project.first_stage_template_id}`));
-    rendered = cv::render(tpl, t.name, if customer == () { () } else { customer.name }, author.signature);
-    if rendered == () { fail("This project's first stage sends an email nodo-4 can't write yet"); }
-  }
-  let emailed = customer != () && rendered != ();
+  let emailed = customer != () && project.first_stage_template_id != ();
   if args.preview == true {
     let who = if customer == () { () } else { customer.name };
     let label = if line == () { () } else { line.label };
@@ -172,7 +170,6 @@ body: |
       patch.date_last_stage_update = m::seconds(at);
     }
     if old_ids.len() == 0 && add.len() > 0 { patch.date_assign = m::seconds(at); }
-    if emailed { patch.access_token = cr::access_token(); }
     table("task").patch(tid, patch);
 
     // 6. The project's followers follow the task (their task subtypes added; none removed).
@@ -206,22 +203,18 @@ body: |
     tracking.subtype_id = 30;
     let tracking_id = table("message").insert(tracking);
 
-    // 8. The first stage's template message; an email to the customer when there is one (its
-    // notification left `ready` and an event: P03 sends it). "Dear customer" with no recipient:
-    // nothing to deliver (226).
-    let reception = ();
-    if rendered != () {
-      let msg = cv::template_message(tid, rendered, author, tracking_id, at);
-      reception = table("message").insert(msg);
-      if customer != () {
-        fl::subscribe(table("follower"), table("follower_subtype"), "project.task", tid, [customer_id],
-          fl::default_subtypes(table("subtype").list(), "project.task", false));
-        nt::notify_email(mail, reception, msg, customer, author, at);
-      }
-    }
-    #{ reception: reception, notice: notice_id }
+    // 8. The first stage's customer events, as any stage change emits them (P03): Send pending
+    // emails writes the "Reception of …" message (the customer as follower, the access token,
+    // "Dear customer" without one: 226) and emails it.
+    let task = #{ id: tid, name: t.name, partner_id: customer_id, partner_name: if customer == () { () } else { customer.name },
+      company_id: company_id, is_template: false, project_id: pid };
+    let pids = [];
+    for id in final_ids { let p = people[`${id}`]; if p != () { pids.push(p.partner_id); } }
+    let events = st::emit_stage_events(table("outbox"), task, (), table("task_stage").get(stage_id), author, tracking_id,
+      st::rating_who(pids, project), #{}, "convert_to_task", at);
+    #{ events: events, notice: notice_id }
   };
 
-  // The answer: whether the customer will get the Reception email (P03 sends it).
+  // The answer: whether the customer will get the Reception email (Send pending emails sends it).
   #{ task_id: tid, project: project.label, email: if emailed { "queued" } else { "none" },
      email_to: if emailed { customer.name } else { () }, email_error: () }

@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# "Skip" on the Pending events page (P03, desktop admin): an event that is waiting, to be tried
+# again or held is set aside for good ("Skipped by <name>"); nothing is written in Odoo, and an
+# email notification it left waiting keeps its grey envelope. Only the email sender
+# (lib/mail/sender.rhai) may use it. Returns #{ state }.
+kind: script
+label: Skip
+icon: SkipForward
+table: outbox
+when: 'row.state == "pending" || row.state == "retry" || row.state == "held"'
+body: |
+  import "mail/sender" as snd;
+  let desktop = false;
+  try { desktop = session.is_desktop(); } catch (err) { }
+  let refused = snd::refusal(session.uid, desktop, table("person"));
+  if refused != () { fail(refused); }
+  let ev = table("outbox").get(parse_int(`${row.id}`));
+  if ev == () { fail("That event isn't there any more"); }
+  if ev.state != "pending" && ev.state != "retry" && ev.state != "held" { fail("Only a waiting event can be skipped"); }
+  // The desktop's own session acts as the sender.
+  let me = table("person").get(if session.uid == () { snd::sender_uid() } else { parse_int(`${session.uid}`) });
+  let who = if me == () { "the email sender" } else { me["partner.name"] };
+  table("outbox").patch(ev.id, #{ state: "skipped", error: `Skipped by ${who}`, processed_at: now() });
+  #{ state: "skipped" }

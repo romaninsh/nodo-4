@@ -1,0 +1,41 @@
+# P03, customer ratings (agents/chunks/P03-emails/notes/ratings.md): a task's ratings are read by
+# whoever reads the task (todo_detail's rule through the relation), never written by anyone
+# directly (only the desktop's Send pending emails writes a rating request), and the access
+# token that lets anyone answer for the customer is never served (not in the `ratings` columns,
+# flagged hidden). Real rows: rating 1 (task 28 "Noise Reduction", Office Design, answered 5 by
+# Joel), rating 5 (task 100, an open request).
+# Not here: send_pending_emails, send_event_now, retry_event and skip_event aren't in
+# api/nodo.yaml at all (desktop admin only); their sender check is in tests/scenarios/customer_emails.yaml.
+app: nodo
+cases:
+  - name: Mitchell reads the rating of a task he can read, without its access token
+    table: rating
+    as: users.admin
+    record: { id: 1 }
+    read: { visible: true, columns: { access_token: hidden } }
+
+  - name: Marc reads the rating of a task in a project open to employees
+    table: rating
+    as: users.demo
+    record: { id: 1 }
+    read: { visible: true }
+
+  - name: Nobody writes a rating directly
+    table: rating
+    as: users.*
+    insert: { res_model: project.task, res_id: 28, partner_id: 8, rating: 5, rating_text: top, consumed: true }
+    expect: refused
+
+  - name: Nobody answers a rating for the customer
+    table: rating
+    as: users.*
+    record: { id: 5 }
+    patch: { rating: 5, consumed: true }
+    expect: refused
+
+  - name: Nobody deletes a rating
+    table: rating
+    as: users.admin
+    record: { id: 1 }
+    delete: true
+    expect: refused

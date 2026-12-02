@@ -27,6 +27,7 @@ import { colleagueOptions } from "@/lib/people";
 import { PROJECT_HOME, TODO_HOME, newTaskPath, projectPath, taskPath } from "@/lib/routes";
 import { TaskStateButton } from "./TaskStateButton";
 import { TaskMenu } from "./TaskMenu";
+import { RatingChip } from "@/components/rating/Rating";
 import { ArchivedBanner, CustomerPicker, DetailsLine, MoveNote, ProjectPicker, ReadOnlyRow, SmartChips, TaskLines, TaskTabs, TimeTab, useCustomerSearch, type TabKey } from "./TaskFields";
 import { useDb } from "../../db";
 
@@ -570,6 +571,12 @@ export const TaskForm = observer(({ id, projectId, newColumns, uid, panel }: { i
               repeats={t!.recurring_task ? Number(t!.recurring_count ?? 0) : 0}
               onSubtasks={() => setTab("subtasks")}
             />
+          )}
+          {/* P03: the task's customer ratings, read-only, on the page and in the side panel. */}
+          {!creating && (Number(t!.rating_count ?? 0) > 0 || Number(t!.rating_open_count ?? 0) > 0) && (
+            <div className="flex flex-wrap gap-1.5 px-4 pt-2">
+              <RatingChip taskId={t!.id} avg={t!.rating_avg} count={Number(t!.rating_count ?? 0)} open={Number(t!.rating_open_count ?? 0)} />
+            </div>
           )}
           <div className="flex items-center justify-end gap-0 overflow-x-auto px-4 pt-3 text-xs" aria-label="Stage" title={moving ? "The stage follows the new project: save the move first" : undefined}>
             {open.map((s) => {

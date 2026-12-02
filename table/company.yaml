@@ -1,5 +1,6 @@
 # yaml-language-server: $schema=./table-schema-1.json
-# res_company, read-only: the name and contact line in an email's footer (lib/email.rhai).
+# res_company, read-only: the name and contact line in an email's footer (lib/email.rhai) and
+# the company lines of a template (P03: phone, email, website).
 datasource: odoo
 table: res_company
 title: Company
@@ -8,3 +9,8 @@ columns:
   - { name: id, type: int, flags: [id] }
   - { name: name, type: string, flags: [title] }
   - { name: email, type: string }
+  - { name: phone, type: string }
+  # Odoo's company website is its partner's.
+  - name: website
+    type: string
+    expr: sql::expr("(SELECT p.website FROM res_partner p WHERE p.id = res_company.partner_id)")

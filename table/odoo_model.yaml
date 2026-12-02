@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# ir_model, read-only (P03): a rating row names its record's model and its parent's model by id
+# (rating_rating.res_model_id / parent_res_model_id), looked up by name, never hard-coded.
+datasource: odoo
+table: ir_model
+title: Model
+allow: { actions: [] }
+columns:
+  - { name: id, type: int, flags: [id] }
+  - { name: model, type: string, flags: [title, searchable] }

@@ -28,7 +28,10 @@ fn mail_id(part) {
     `<${digits(15)}.${n.format("%s")}.${n.format("%6f")}${random_string(9, "0123456789")}-openerp-${part}@nodo>`
 }
 
-fn message_id(res_id) { mail_id(`${res_id}-project.task`) }
+fn message_id(res_id) { record_message_id("project.task", res_id) }
+
+// A message's Message-Id on any record (Odoo's `<…-openerp-<id>-<model>@…>`).
+fn record_message_id(model, res_id) { mail_id(`${res_id}-${model}`) }
 
 fn notify_message_id() { mail_id("message-notify") }
 
@@ -95,6 +98,8 @@ fn assigned(task_id, title, assignee, author, at) {
     // Backtick strings take no escapes: the newlines come from "\n".
     let msg = user_notice("project.task", task_id, "<div>\n    Dear " + who + ",\n    <br><br>\n    <span style=\"margin-top:8px\">You have been assigned to the Task " + what + ".</span>\n</div>", (), author, at);
     msg.subject = `You have been assigned to ${title}`;
+    // For the event only (nt::notify keeps it out of the row): the email's heading.
+    msg.record_name = title;
     msg
 }
 

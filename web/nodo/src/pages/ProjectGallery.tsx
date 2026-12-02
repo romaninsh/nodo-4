@@ -10,6 +10,14 @@ import { eventsToast } from "@/lib/project";
 import { BAR_STATES, MENU_STATES, STATE_STYLE, stateLabel as stateWord } from "@/lib/task";
 import { cn } from "@/lib/utils";
 import { AreaSwitcher } from "@/components/AreaSwitcher";
+import { CardRating, RatingList } from "@/components/rating/Rating";
+import type { RatingRow } from "@/lib/rating";
+
+const RATINGS: RatingRow[] = [
+  { id: "1", partner_name: "Joel Willis", consumed: true, rating: 5, feedback: "Good Job", rated_on: "2026-11-28T00:44:22Z" },
+  { id: "9", partner_name: "Joel Willis", consumed: false, create_date: "2026-12-02T01:13:26" },
+  { id: "4", partner_name: "Acme Corporation, Brandon Freeman", consumed: true, rating: 1, feedback: "The installation took three weeks longer than agreed and nobody told us about the delay until we called twice.", rated_on: "2026-11-20T10:00:00Z" },
+];
 
 // /gallery, the Project area (P01): the shared board with a project source, the task card in
 // every state, the state menu, the column cues, the quick add, and the projects overview's
@@ -194,7 +202,7 @@ export function ProjectGallery() {
       <section className="mb-10" id="board">
         <h2 className="text-lg font-semibold">Shared board (project source)</h2>
         <p className="mb-2 text-sm text-muted-foreground">
-          Drag a card to another column (the toast says what is queued for the customer: Q-B6); the envelope on New and the smiley on Done; Cancelled folded; + opens the quick add (try a title with "fail" for a refusal); arrows walk the cards, D opens the state menu. To-do's board runs on the same component (checked on /todo).
+          Drag a card to another column (the toast says what the customer will get: Q-B6); the envelope on New and the smiley on Done; Cancelled folded; + opens the quick add (try a title with "fail" for a refusal); arrows walk the cards, D opens the state menu. To-do's board runs on the same component (checked on /todo).
         </p>
         <BoardDemo />
       </section>
@@ -257,6 +265,24 @@ export function ProjectGallery() {
           <span className="flex items-center gap-1 font-semibold">New <ColumnCue hasTemplate templateName="Project: Request Acknowledgment" /></span>
           <span className="flex items-center gap-1 font-semibold">Done <ColumnCue rates /></span>
           <span className="flex items-center gap-1 font-semibold">In Progress <ColumnCue /></span>
+        </div>
+      </section>
+      <section className="mb-10" id="ratings">
+        <h2 className="text-lg font-semibold">Customer ratings (P03)</h2>
+        <p className="mb-2 text-sm text-muted-foreground">The card smiley (a rating stage with answered ratings): Happy, Neutral, Unhappy. The task's ratings list: answered with a comment, an open request, empty, loading, a long comment.</p>
+        <div className="flex flex-wrap items-start gap-6">
+          <div className="flex items-center gap-3 rounded-md border px-3 py-2 text-sm">
+            <CardRating avg={5} /> 5 <CardRating avg={3} /> 3 <CardRating avg={1} /> 1
+          </div>
+          <div className="w-80 rounded-md border">
+            <RatingList rows={RATINGS} />
+          </div>
+          <div className="w-60 rounded-md border">
+            <RatingList rows={[]} />
+          </div>
+          <div className="w-60 rounded-md border">
+            <RatingList rows={[]} loading />
+          </div>
         </div>
       </section>
       <section className="mb-10" id="projects">

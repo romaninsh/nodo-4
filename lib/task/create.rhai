@@ -105,17 +105,13 @@ fn create_task_with(w, project, row, assignees, tag_ids, opts, author, at) {
         }
     }
 
-    // The stage's template (New: "Request Acknowledgment"); no rating on create.
-    let events = [];
+    // The stage's template (New: "Request Acknowledgment"); no rating on create (Odoo's rule).
     let stage = if r.stage_id == () { () } else { w.stages.get(parse_int(`${r.stage_id}`)) };
-    if stage != () {
-        let task = r;
-        task.partner_name = if project.partner_name == () || r.partner_id == () { () } else { project.partner_name };
-        for e in st::stage_events(task, (), stage, author, created_id, at) {
-            if e.kind != "stage_template" { continue; }
-            ob::emit(w.outbox, e.kind, "project.task", id, #{ template_id: e.template_id, payload: e.payload }, w.action, me, at);
-            events.push(e.kind);
-        }
-    }
+    let task = r;
+    task.id = id;
+    task.partner_name = if project.partner_name == () || r.partner_id == () { () } else { project.partner_name };
+    let pids = [];
+    for u in assignees { pids.push(u.partner_id); }
+    let events = st::emit_stage_events(w.outbox, task, (), stage, author, created_id, st::rating_who(pids, project), #{ rating: false }, w.action, at);
     #{ id: id, events: events }
 }

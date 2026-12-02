@@ -1,8 +1,9 @@
 # yaml-language-server: $schema=./table-schema-1.json
 # The audit log of nodo-4's email actions, in our own SQLite file (nothing in Odoo's database).
-# Only Vantage's logger writes it (application.yaml log_events:): a row per send_email /
-# send_again run, and one per delivery attempt from log_event() (event email_sent or
-# email_failed, the message, the recipient partner and the address or the reason in summary).
+# Only Vantage's logger writes it (application.yaml log_events:): a row per
+# send_again / convert_to_task / send_pending_emails / Pending events page action run, and one per delivery
+# attempt from log_event() (event email_sent, email_failed or email_retry, the message, the
+# recipient partner, the outbox event and the address or the reason in summary).
 datasource: sessions
 title: Action log
 columns:
@@ -17,6 +18,7 @@ columns:
   - { name: args, type: string, label: Arguments }
   - { name: mail_message_id, type: int, label: Message }
   - { name: partner_id, type: int, label: Recipient }
+  - { name: event_id, type: int, label: Event }
   - { name: summary, type: string, label: Summary, flags: [title, searchable] }
 invariants:
   id:

@@ -39,8 +39,6 @@ body: |
   if pids.len() == 0 { fail("This message has no failed email"); }
   let at = now();
   // A retry is a new event each time (the dedupe key carries the moment).
-  ob::emit(table("outbox"), "notify", "project.task", tid,
-    #{ message_id: parse_int(`${msg.id}`), partner_ids: pids, dedupe: `again@${at.format("%Y-%m-%dT%H:%M:%S%.3f")}`,
-       payload: #{ channels: ch, again: true, author_uid: me, author_partner_id: mp.partner_id, record_name: t.name } },
-    "send_again", me, at);
+  ob::notify_event(table("outbox"), #{ id: parse_int(`${msg.id}`), model: "project.task", res_id: tid }, pids, ch, mp, t.name,
+    msg.record_company_id, #{ again: true, dedupe: `again@${at.format("%Y-%m-%dT%H:%M:%S%.3f")}` }, "send_again", at);
   #{ queued: pids.len(), partner_ids: pids }

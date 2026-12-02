@@ -7,6 +7,7 @@ import "odoo_mail" as m;
 import "board" as b;
 import "mail/followers" as fl;
 import "mail/notify" as nt;
+import "outbox" as ob;
 
 // Odoo's states a person picks from the card's menu (Waiting is set by dependencies only).
 fn menu_states() { ["01_in_progress", "02_changes_requested", "03_approved", "1_canceled", "1_done"] }
@@ -98,33 +99,56 @@ fn parent(messages) { b::post_parent(messages) }
 
 // What the move asks the customer, as event rows for lib/outbox.rhai (events.md): the stage's
 // template ("Request Acknowledgment") unless the task is a template, and a rating request when
-// the stage rates and the task has a customer who isn't the mover. Odoo writes neither inside
-// the move here: P03's processor renders and posts them. Returns [#{ kind, template_id, payload }].
-fn stage_events(task, old_stage, new_stage, author, tracking_id, at) {
+// the stage rates and the rating's customer (the task's, else the project's: Odoo's
+// _rating_get_partner) isn't the mover. Odoo writes neither inside the move here: the admin's
+// "Send pending emails" renders and posts them (P03). `who` is rating_who's answer. Returns
+// [#{ kind, template_id, payload }]; emit_stage_events writes them.
+fn stage_events(task, old_stage, new_stage, author, tracking_id, who, at) {
     let out = [];
     if task.is_template == true { return out; }
-    let base = #{
-        task_name: task.name,
-        partner_id: task.partner_id,
-        partner_name: task.partner_name,
-        stage_id: parse_int(`${new_stage.id}`),
-        old_stage_id: if old_stage == () { () } else { parse_int(`${old_stage.id}`) },
-        author_uid: author.id,
-        author_partner_id: author.partner_id,
-        author_name: author["partner.name"],
-        signature: author.signature,
-        lang: author["partner.lang"],
-        company_id: task.company_id,
-        tracking_message_id: tracking_id,
-    };
+    let sid = parse_int(`${new_stage.id}`);
+    let old_sid = if old_stage == () { () } else { parse_int(`${old_stage.id}`) };
     let rates = new_stage.rating_active == true && new_stage.rating_status == "stage" && new_stage.rating_template_id != ();
-    if rates && task.partner_id != () && parse_int(`${task.partner_id}`) != author.partner_id {
-        out.push(#{ kind: "rating_request", template_id: new_stage.rating_template_id, payload: base });
+    let rp = task.partner_id;
+    let rp_name = task.partner_name;
+    if rp == () && who.project_partner_id != () { rp = who.project_partner_id; rp_name = who.project_partner_name; }
+    if rates && rp != () && parse_int(`${rp}`) != author.partner_id {
+        out.push(#{ kind: "rating_request", template_id: new_stage.rating_template_id,
+            payload: ob::stage_payload(author, task.company_id, task.name, parse_int(`${rp}`), rp_name, sid, old_sid, tracking_id, who.rated_partner_id) });
     }
     if new_stage.mail_template_id != () {
-        out.push(#{ kind: "stage_template", template_id: new_stage.mail_template_id, payload: base });
+        let cp = if task.partner_id == () { () } else { parse_int(`${task.partner_id}`) };
+        out.push(#{ kind: "stage_template", template_id: new_stage.mail_template_id,
+            payload: ob::stage_payload(author, task.company_id, task.name, cp, task.partner_name, sid, old_sid, tracking_id, ()) });
     }
     out
+}
+
+// What a rating request needs beyond the task row, pure: the single assignee's partner (Odoo's
+// _rating_get_operator; () with none or several) and the project's customer.
+// `assignee_partner_ids` are the task's assignees' partners, `project` a `project` row or ().
+fn rating_who(assignee_partner_ids, project) {
+    #{
+        rated_partner_id: if assignee_partner_ids.len() == 1 { assignee_partner_ids[0] } else { () },
+        project_partner_id: if project == () || project.partner_id == () { () } else { parse_int(`${project.partner_id}`) },
+        project_partner_name: if project == () { () } else { project.partner_name },
+    }
+}
+
+// The ONE emitter of a stage's customer events (P03 review #2): stage_events, each written as an
+// outbox event. `opts.rating == false` is a create (Odoo asks no rating on create). Returns the
+// kinds emitted. move/state/save (lib/task/write.rhai), create (lib/task/create.rhai) and the
+// conversion all call it.
+fn emit_stage_events(outbox, task, old_stage, new_stage, author, tracking_id, who, opts, action, at) {
+    let kinds = [];
+    if new_stage == () { return kinds; }
+    let tid = parse_int(`${task.id}`);
+    for e in stage_events(task, old_stage, new_stage, author, tracking_id, who, at) {
+        if e.kind == "rating_request" && opts.rating == false { continue; }
+        ob::stage_event(outbox, e, tid, action, parse_int(`${author.id}`), at);
+        kinds.push(e.kind);
+    }
+    kinds
 }
 
 // ---- Checks and the merged change the writer applies (P01 review #1).

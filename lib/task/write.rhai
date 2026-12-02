@@ -66,10 +66,13 @@ fn write(w, t, change, old_stage, new_stage, author, at) {
     }
     let events = [];
     if change.stage_changed {
-        for e in st::stage_events(t, old_stage, new_stage, author, mid, at) {
-            ob::emit(w.outbox, e.kind, "project.task", tid, #{ template_id: e.template_id, payload: e.payload }, w.action, me, at);
-            events.push(e.kind);
+        let pids = [];
+        for r in w.assignees.where("task_id", tid).list() {
+            let p = w.people.get(parse_int(`${r.user_id}`));
+            if p != () { pids.push(p.partner_id); }
         }
+        let project = if t.project_id == () { () } else { w.projects.get(parse_int(`${t.project_id}`)) };
+        events = st::emit_stage_events(w.outbox, t, old_stage, new_stage, author, mid, st::rating_who(pids, project), #{}, w.action, at);
     }
     // A closed write of the newest task of a recurrence makes the next occurrence (Odoo's
     // _inverse_state), before the waiting tasks are recomputed: they then wait on the copy too.
