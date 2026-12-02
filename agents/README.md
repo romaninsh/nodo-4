@@ -24,6 +24,9 @@
   emails, stage templates, ratings); not committed; architecture and UX reviews not run.
 - Project P04 (branch project-04-my-tasks): built 2026-12-02 by the implementer (My Tasks, All
   Tasks, the shared pieces); not committed; architecture and UX reviews not run.
+- Project P06 (branch project-06-project-edit): built 2026-12-02 by the implementer (create,
+  edit with Settings, archive/unarchive/delete, convert's "+ New project…"); not committed;
+  architecture and UX reviews not run.
 - Next areas after To-do: Project, then CRM (Decisions, "Scope: all of Odoo").
 - Known tool glitch (2026-11-29): `run_data_script` answers "no project is open yet" since 03:04
   while ui_tree and test_run work; read the DB with psql instead.
@@ -410,9 +413,26 @@ Records added or changed in the Odoo demo while studying features (and by our pr
   5457-5458, followers 805-806; then Billable on, customer Ready Mat, Dec 7 → Dec 31: message
   5459, collaborator 8; res_partner 12's write stamps bumped at 14:39:54). Screenshots in
   agents/chunks/P06-project-edit/shots/ (git-ignored)
+- P06 implementer (2026-12-02 15:15-15:21), by nodo's web in its own isolated tabs (closed
+  after): project 19 "ImplP06: throwaway project" (New project dialog, customer Ready Mat, Dec 7
+  → Dec 31: account 37, alias 48, collaborator 9, messages 5460-5461, followers 807-808, stages
+  44-47 New/In Progress/Done/Cancelled with their column links); edited on its page (renamed
+  "ImplP06: throwaway edited", manager Marc, Team members only, Milestones on, tasks named
+  "Jobs", company My US Company: notice 5462 with email notification 377 `ready`, tracking 5463,
+  account tracking 5464, follower 809, team member (19, 5), collaborator 9 removed); opened in
+  Odoo (isolated context, admin): form and board (four columns) normal; archived and unarchived
+  twice; deleted from its ⋮: project, account, alias, messages, followers, notification, team
+  row all gone; stages 44-47 left without a project, as Odoo leaves 43. nodo's SQLite outbox
+  keeps the notice's event (its message is gone; the sender skips it). As Marc: no New project,
+  no Archived chip, Renovations' page read-only. tests/notify.sql re-run (consent of
+  2026-11-28): triggers on project_collaborator, project_allowed_internal_users_rel,
+  project_project_project_tags_rel (24 tables), still no tables or columns
 
 
 ## Decisions
+- **Child-table exceptions (the user, 2026-12-02, P06 review #3):** tables outside the root set
+  list only the actions that actually write them (tighter protection); the shared
+  body_checked_actions list stays for the root tables only.
 - **Step C spike failed (2026-12-02):** the task rule as relations gave the same ids but refused
   every task insert, failed live writes on untyped parameters, and couldn't express "company NULL
   or one of mine" from the session. Reverted; Step B's single shared exception list is the end

@@ -1,0 +1,45 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# New project (P06): the Projects overview's "New project" dialog and the convert dialog's "New
+# project …" (Q-P6-5). Writes what Odoo's create wrote for projects 16 and 18: the analytic
+# account with its note and follower, the alias, the project with Odoo's defaults, the customer
+# as collaborator (shared project), "Project created", the manager (me) following, and the four
+# first columns (Q-P6-1). Nobody is told, so no notice and no event. Project managers only.
+# Spec: agents/chunks/P06-project-edit/notes/new-project.md.
+# atomic: the project and all its rows land together.
+# Returns #{ id }.
+kind: script
+label: Create project
+atomic: true
+params:
+  name: { type: string }
+  partner_id: { type: int, required: false }
+  # ISO dates, both or neither.
+  date_start: { type: string, required: false }
+  date: { type: string, required: false }
+body: |
+  import "project/create" as pc;
+  import "project/write" as pw;
+  import "mail/notify" as nt;
+
+  let me = session.uid;
+  if me == () { fail("Sign in first"); }
+  let author = table("person").get(me);
+  if author == () || author.is_project_manager != true { fail("Only project managers can create projects"); }
+  let name = if args.name == () { "" } else { `${args.name}` };
+  name.trim();
+  if name == "" { fail("Give the project a name"); }
+  let ds = pw::day(args.date_start);
+  let de = pw::day(args.date);
+  pw::check_dates(ds, de);
+  let pid = pw::picked(args.partner_id);
+  let partner = if pid == () { () } else { table("partner").get(pid) };
+  if pid != () && partner == () { fail("Pick a customer from the list"); }
+  let defaults = table("project_defaults").where("key", "analytic.project_plan").first();
+  if defaults == () { fail("Projects can't be created: the project settings are missing"); }
+
+  let mail = nt::handles(table("message"), table("message_partner"), table("notification"), table("follower"), table("follower_subtype"), table("person"), table("outbox"), "create_project");
+  let h = #{ mail: mail, defaults: defaults, projects: table("project"), accounts: table("analytic_account"),
+    aliases: table("alias"), collaborators: table("collaborator"), stages: table("task_stage"),
+    columns: table("project_column"), subtypes: table("subtype") };
+  let id = pc::create(h, #{ name: name, partner: partner, date_start: ds, date: de }, author, now());
+  #{ id: id }

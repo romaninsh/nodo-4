@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Archive a project from its page's ⋮ (P06): the project and every task of it, archived ones too,
+# as Odoo's write(active) does; no message. Project managers only.
+# Spec: agents/chunks/P06-project-edit/notes/archive-and-delete.md.
+# atomic: the project and its tasks change together.
+# Returns #{ id, tasks }.
+kind: script
+label: Archive project
+atomic: true
+params:
+  id: { type: int }
+body: |
+  import "project" as pj;
+  import "project/lifecycle" as lc;
+  let c = pj::require_manage(table("project"), table("person"), args.id, session.uid, "archive");
+  if c.p.active != true { fail("This project is already archived"); }
+  let n = lc::set_active(#{ projects: table("project"), tasks: table("task") }, c.p, false, c.author.id, now());
+  #{ id: c.p.id, tasks: n }

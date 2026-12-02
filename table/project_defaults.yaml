@@ -1,0 +1,42 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# What Odoo's project create takes from its settings (P06), as one read-only row: the analytic
+# plan of projects (ir_config_parameter analytic.project_plan) and its root, the timesheet
+# product sale_timesheet gives every new project, the first project stage, and the ir_model ids
+# an alias names. Read once per create; nothing writes here.
+# Spec: agents/chunks/P06-project-edit/notes/new-project.md.
+datasource: odoo
+table: ir_config_parameter
+title: Project defaults
+allow: { actions: [] }
+columns:
+  - { name: id, type: int, flags: [id] }
+  - { name: key, type: string, flags: [title] }
+  - { name: value, type: string }
+  - name: plan_id
+    type: int
+    expr: >-
+      sql::expr("(SELECT p.id FROM account_analytic_plan p WHERE p.id::text = ir_config_parameter.value)")
+  - name: root_plan_id
+    type: int
+    expr: >-
+      sql::expr("(SELECT split_part(p.parent_path, '/', 1)::integer FROM account_analytic_plan p WHERE p.id::text = ir_config_parameter.value)")
+  - name: timesheet_product_id
+    type: int
+    expr: >-
+      sql::expr("(SELECT d.res_id FROM ir_model_data d WHERE d.module = 'sale_timesheet' AND d.name = 'time_product')")
+  - name: project_stage_id
+    type: int
+    expr: >-
+      sql::expr("(SELECT s.id FROM project_project_stage s WHERE s.active ORDER BY s.sequence, s.id LIMIT 1)")
+  - name: task_model_id
+    type: int
+    expr: >-
+      sql::expr("(SELECT m.id FROM ir_model m WHERE m.model = 'project.task')")
+  - name: project_model_id
+    type: int
+    expr: >-
+      sql::expr("(SELECT m.id FROM ir_model m WHERE m.model = 'project.project')")
+invariants:
+  key:
+    script: |
+      table.where("key", "analytic.project_plan");

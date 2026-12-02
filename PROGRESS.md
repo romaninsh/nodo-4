@@ -47,5 +47,9 @@ nodo-4: a copy of Odoo 20 To-do on the same Odoo database (complement). Rebuild 
 - [ ] Project P04 My Tasks and All Tasks: built (branch project-04-my-tasks): my columns with my
   to-dos and project tasks together (move, reorder with tasks keeping their project's order,
   quick add a to-do or a task), All Tasks list and board; one app header with the Project nav
+- [ ] Project P06 create and edit projects: built (branch project-06-project-edit): New project
+  (lands on its board with four columns), the project page as a form for managers with
+  Settings, archive / unarchive / delete with what each does said first, "+ New project…" when
+  converting a to-do
 - [ ] Performance pass (per chunk)
 - [ ] Handover

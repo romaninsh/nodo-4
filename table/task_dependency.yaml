@@ -24,3 +24,5 @@ invariants:
       # P02, the full task form: each body checks Odoo's task rules itself (lib/task_access.rhai).
       - { type: action, name: duplicate_task, when: 'session.uid != ()' }
       - { type: action, name: delete_task, when: 'session.uid != ()' }
+      # P06 (delete: the deleted tasks' dependencies); each body checks project manager rights.
+      - { type: action, name: delete_project, when: 'session.uid != ()' }

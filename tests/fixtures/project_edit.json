@@ -30,7 +30,11 @@
    "allocated_hours": null,
    "write_uid": 1,
    "write_date": "2026-11-28T00:45:09.898029",
-   "member_ids": []
+   "member_ids": [],
+   "account_id": 24,
+   "alias_id": 11,
+   "description": null,
+   "stage_id": 1
   },
   {
    "id": 3,
@@ -62,7 +66,11 @@
    "allocated_hours": null,
    "write_uid": 1,
    "write_date": "2026-11-28T00:44:34.858079",
-   "member_ids": []
+   "member_ids": [],
+   "account_id": 26,
+   "alias_id": 13,
+   "description": null,
+   "stage_id": 1
   }
  ],
  "task": [
@@ -185,6 +193,111 @@
    "create_date": "2026-11-28T00:44:21Z",
    "description": null,
    "date_deadline": null
+  },
+  {
+   "id": 38,
+   "name": "Customer review",
+   "priority": "0",
+   "state": "01_in_progress",
+   "active": true,
+   "project_id": 1,
+   "parent_id": null,
+   "is_template": false,
+   "company_id": null,
+   "project_privacy": "portal",
+   "project_member_ids": [],
+   "project_name": "Office Design",
+   "recurring_task": true,
+   "write_uid": 2,
+   "write_date": "2026-11-28T00:44:21Z",
+   "create_uid": 2,
+   "create_date": "2026-11-28T00:44:21Z",
+   "description": null,
+   "date_deadline": null
+  },
+  {
+   "id": 39,
+   "name": "Daily stand-up meeting - Send minutes",
+   "priority": "0",
+   "state": "01_in_progress",
+   "active": true,
+   "project_id": 1,
+   "parent_id": null,
+   "is_template": false,
+   "company_id": null,
+   "project_privacy": "portal",
+   "project_member_ids": [],
+   "project_name": "Office Design",
+   "recurring_task": true,
+   "write_uid": 2,
+   "write_date": "2026-11-28T00:44:21Z",
+   "create_uid": 2,
+   "create_date": "2026-11-28T00:44:21Z",
+   "description": null,
+   "date_deadline": null
+  },
+  {
+   "id": 242,
+   "name": "AnalystP01D: waits on one",
+   "priority": "0",
+   "state": "04_waiting_normal",
+   "active": true,
+   "project_id": 1,
+   "parent_id": null,
+   "is_template": false,
+   "company_id": null,
+   "project_privacy": "portal",
+   "project_member_ids": [],
+   "project_name": "Office Design",
+   "recurring_task": false,
+   "write_uid": 2,
+   "write_date": "2026-11-28T00:44:21Z",
+   "create_uid": 2,
+   "create_date": "2026-11-28T00:44:21Z",
+   "description": null,
+   "date_deadline": null
+  },
+  {
+   "id": 243,
+   "name": "AnalystP01D: waits on both",
+   "priority": "0",
+   "state": "04_waiting_normal",
+   "active": true,
+   "project_id": 1,
+   "parent_id": null,
+   "is_template": false,
+   "company_id": null,
+   "project_privacy": "portal",
+   "project_member_ids": [],
+   "project_name": "Office Design",
+   "recurring_task": false,
+   "write_uid": 2,
+   "write_date": "2026-11-28T00:44:21Z",
+   "create_uid": 2,
+   "create_date": "2026-11-28T00:44:21Z",
+   "description": null,
+   "date_deadline": null
+  },
+  {
+   "id": 246,
+   "name": "AnalystP01R: repeats, blocked",
+   "priority": "0",
+   "state": "04_waiting_normal",
+   "active": true,
+   "project_id": 1,
+   "parent_id": null,
+   "is_template": false,
+   "company_id": null,
+   "project_privacy": "portal",
+   "project_member_ids": [],
+   "project_name": "Office Design",
+   "recurring_task": true,
+   "write_uid": 2,
+   "write_date": "2026-11-28T00:44:21Z",
+   "create_uid": 2,
+   "create_date": "2026-11-28T00:44:21Z",
+   "description": null,
+   "date_deadline": null
   }
  ],
  "follower": [
@@ -254,6 +367,105 @@
    "id": "786:1",
    "mail_followers_id": 786,
    "mail_message_subtype_id": 1
+  }
+ ],
+ "project_defaults": [
+  {
+   "id": 14,
+   "key": "analytic.project_plan",
+   "value": "1",
+   "plan_id": 1,
+   "root_plan_id": 1,
+   "timesheet_product_id": 200,
+   "project_stage_id": 1,
+   "task_model_id": 2146,
+   "project_model_id": 2149
+  }
+ ],
+ "analytic_account": [
+  {
+   "id": 24,
+   "name": {
+    "en_US": "Office Design"
+   },
+   "label": "Office Design",
+   "plan_id": 1,
+   "root_plan_id": 1,
+   "company_id": null,
+   "partner_id": null,
+   "active": true,
+   "line_count": 0,
+   "project_count": 1
+  },
+  {
+   "id": 26,
+   "name": {
+    "en_US": "Renovations"
+   },
+   "label": "Renovations",
+   "plan_id": 1,
+   "root_plan_id": 1,
+   "company_id": null,
+   "partner_id": null,
+   "active": true,
+   "line_count": 0,
+   "project_count": 1
+  }
+ ],
+ "alias": [
+  {
+   "id": 11,
+   "alias_model_id": 2146,
+   "alias_parent_model_id": 2149,
+   "alias_parent_thread_id": 1,
+   "alias_defaults": "{'project_id': 1}",
+   "alias_contact": "everyone",
+   "alias_status": "not_tested",
+   "alias_incoming_local": false
+  },
+  {
+   "id": 13,
+   "alias_model_id": 2146,
+   "alias_parent_model_id": 2149,
+   "alias_parent_thread_id": 3,
+   "alias_defaults": "{'project_id': 3}",
+   "alias_contact": "everyone",
+   "alias_status": "not_tested",
+   "alias_incoming_local": false
+  }
+ ],
+ "collaborator": [
+  {
+   "id": 1,
+   "project_id": 1,
+   "partner_id": 8,
+   "access_mode": "view",
+   "create_uid": 1,
+   "write_uid": 1
+  }
+ ],
+ "tag": [
+  {
+   "id": 5,
+   "name": {
+    "en_US": "Internal"
+   },
+   "label": "Internal",
+   "color": 5
+  }
+ ],
+ "project_record": [
+  {
+   "id": 1,
+   "label": "Office Design",
+   "active": true,
+   "delete_blocker": "Can't delete: it is shared with customers. Archive it instead."
+  },
+  {
+   "id": 3,
+   "label": "Renovations",
+   "active": true,
+   "delete_blocker": "Can't delete: it has status updates. Archive it instead."
   }
  ]
 }

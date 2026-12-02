@@ -14,44 +14,19 @@ table: task
 atomic: true
 body: |
   import "task_access" as acc;
-  import "mail/records" as rec;
-  import "task/links" as lnk;
+  import "task/delete" as del;
   import "mail/notify" as nt;
   let c = acc::task_to_change(table("task"), table("task_user"), table("follower"), table("person"), row.id, session.uid);
   let t = c.t;
 
-  // The task and every sub-task under it, breadth first (deleted deepest first).
-  let all = [t];
-  let i = 0;
-  while i < all.len() {
-    for s in table("task").where("parent_id", parse_int(`${all[i].id}`)).list() { all.push(s); }
-    i += 1;
-  }
+  // The task and every sub-task under it, deepest first (lib/task/delete.rhai, shared with
+  // delete_project); the task itself is last.
+  let all = del::with_subtasks(table("task"), [t]);
   let subtasks = [];
-  for k in 1..all.len() { subtasks.push(all[k]); }
+  for k in 0..all.len() - 1 { subtasks.push(all[k]); }
   acc::require_subtasks_change(table("task_user"), table("follower"), subtasks, c.author, "deleted");
-  for x in all {
-    if x.has_timesheets == true { fail("Time is logged on this task, so it can't be deleted"); }
-    if x.has_files == true { fail("This task has files attached, so it can't be deleted here yet"); }
-  }
+  for x in all { del::check(x); }
   let mail = nt::handles(table("message"), table("message_partner"), table("notification"), table("follower"), table("follower_subtype"), table("person"), table("outbox"), "delete_task");
-  let recurrences = [];
-  let n = all.len();
-  while n > 0 {
-    n -= 1;
-    let x = all[n];
-    let xid = parse_int(`${x.id}`);
-    rec::delete_mail(mail, table("activity"), "project.task", xid);
-    lnk::delete_links(table("task_tag"), table("task_user"), xid);
-    for d in table("task_dependency").where("task_id", xid).list() { table("task_dependency").delete(d.id); }
-    for d in table("task_dependency").where("depends_on_id", xid).list() { table("task_dependency").delete(d.id); }
-    if x.recurrence_id != () { recurrences.push(parse_int(`${x.recurrence_id}`)); }
-    table("task").delete(xid);
-  }
-  // The last task of a repeat deletes its settings.
-  for rid in recurrences {
-    if table("task").where("recurrence_id", rid).count() == 0 && table("task_recurrence").get(rid) != () {
-      table("task_recurrence").delete(rid);
-    }
-  }
+  del::delete_tasks(#{ mail: mail, activities: table("activity"), tasks: table("task"), task_tags: table("task_tag"),
+    assignees: table("task_user"), deps: table("task_dependency"), recurrences: table("task_recurrence") }, all);
   #{ deleted: c.tid, project_id: t.project_id, subtasks: all.len() - 1 }

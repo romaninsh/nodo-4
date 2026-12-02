@@ -148,21 +148,20 @@ fn priority_label(p) {
     }
 }
 
-// One tracking line: `old → <b>new</b> <i>(Label)</i>`; an empty old value leaves the old part
-// out (`→ <b>…`), as Odoo's template does.
-fn tracking_line(line) {
-    let old = if line.old == () || line.old == "" { "" } else { escape(line.old) + " " };
-    let nv = if line["new"] == () { "" } else { line["new"] };
-    old + "→ <b>" + escape(nv) + "</b> <i>(" + line.label + ")</i>"
+// One tracking line: `old → <b>new</b> <i>(Label)</i>`. An empty value is written `none` when
+// it is given ("None": a project's or account's fields, message 5459); with `none` () an empty
+// old value leaves the old part out (`→ <b>…`) and an empty new one is blank, as Odoo's template
+// does for a task's fields.
+fn tracking_line(line, none) {
+    let empty = |v| v == () || `${v}` == "";
+    let old = if empty.call(line.old) { if none == () { "" } else { none + " " } } else { escape(line.old) + " " };
+    let nv = if empty.call(line["new"]) { if none == () { "" } else { none } } else { escape(line["new"]) };
+    old + "→ <b>" + nv + "</b> <i>(" + line.label + ")</i>"
 }
 
-// ONE tracking message for one save. `lines` are #{ seq, label, old, new } (labels as Odoo
-// words), written in Odoo's tracking order (seq: Title 1, Priority 2, Assignees 3, State 5,
-// Deadline 7) and joined by <br>. `new_state` is the new state when the save changed it, else ():
-// then the message is posted with that state's subtype, threaded under `parent_id`, with the
-// company and the signature; otherwise it is logged as a note (subtype 2, internal).
-// Spec: agents/chunks/02-form/notes/open-and-save.md, "What the original's code does".
-fn tracking(task_id, author, lines, new_state, parent_id, at) {
+// The body of one tracking message: `lines` #{ seq, label, old, new } in Odoo's tracking order
+// (by seq, stable), joined by <br>, in <div>…\n</div>.
+fn tracking_body(lines, none) {
     let sorted = [];
     for l in lines {
         let i = 0;
@@ -172,25 +171,34 @@ fn tracking(task_id, author, lines, new_state, parent_id, at) {
     let body = "<div>";
     for i in 0..sorted.len() {
         if i > 0 { body += "<br>"; }
-        body += tracking_line(sorted[i]);
+        body += tracking_line(sorted[i], none);
     }
-    body += "\n</div>";
+    body + "\n</div>"
+}
+
+// ONE tracking message for one save of record (model, res_id), for tasks, projects and
+// accounts (P06 review #5). `opts`: #{ none (see tracking_line), new_state, parent_id }. With a
+// new state the message is posted with that state's subtype, threaded under `parent_id`, with
+// the company and the signature; otherwise it is logged as a note (subtype 2, internal, notify
+// message id, no company, no signature).
+// Spec: agents/chunks/02-form/notes/open-and-save.md; P06 notes/project-form.md.
+fn tracking_message(model, res_id, author, lines, opts, at) {
     let msg = #{
-        model: "project.task",
-        res_id: task_id,
+        model: model,
+        res_id: res_id,
         message_type: "tracking",
-        body: body,
+        body: tracking_body(lines, opts.none),
         author_id: author.partner_id,
         email_from: email_from(author),
         reply_to: email_from(author),
         date: seconds(at),
     };
-    if new_state != () {
-        msg.subtype_id = state_subtype(new_state);
+    if opts.new_state != () {
+        msg.subtype_id = state_subtype(opts.new_state);
         msg.record_company_id = author.company_id;
-        msg.message_id = message_id(task_id);
+        msg.message_id = record_message_id(model, res_id);
         msg.email_add_signature = true;
-        if parent_id != () { msg.parent_id = parent_id; }
+        if opts.parent_id != () { msg.parent_id = opts.parent_id; }
     } else {
         msg.subtype_id = 2;
         msg.is_internal = true;
@@ -198,6 +206,12 @@ fn tracking(task_id, author, lines, new_state, parent_id, at) {
         msg.email_add_signature = false;
     }
     msg
+}
+
+// A task's tracking (seq: Title 1, Priority 2, Assignees 3, State 5, Deadline 7): empty values
+// left out; posted when `new_state` is given, else logged.
+fn tracking(task_id, author, lines, new_state, parent_id, at) {
+    tracking_message("project.task", task_id, author, lines, #{ none: (), new_state: new_state, parent_id: parent_id }, at)
 }
 
 // A state change alone, posted (threaded under `parent_id`, company set).
@@ -530,6 +544,51 @@ fn activity_done(model, res_id, activity, icon, feedback, originally, author, pa
     };
     if parent_id != () { msg.parent_id = parent_id; }
     msg
+}
+
+// ---------------------------------------------------------------- P06, projects
+// Spec: agents/chunks/P06-project-edit/notes/new-project.md, project-form.md.
+
+// A log note Odoo's _message_log writes on a create ("Project created", "Analytic Account
+// created": messages 5457, 5458): notification, Note, internal, a notify message id, no company,
+// no signature, no subject.
+fn logged(model, res_id, text, author, at) {
+    #{
+        model: model,
+        res_id: res_id,
+        message_type: "notification",
+        subtype_id: 2,
+        is_internal: true,
+        body: "<p>" + escape(text) + "</p>",
+        author_id: author.partner_id,
+        email_from: email_from(author),
+        reply_to: email_from(author),
+        message_id: notify_message_id(),
+        email_add_signature: false,
+        date: seconds(at),
+    }
+}
+
+// A project's or analytic account's tracking note (seq: Odoo's tracking sequence, then field
+// name): an empty value written "None" on either side (message 5459); always logged.
+fn tracking_note(model, res_id, lines, author, at) {
+    tracking_message(model, res_id, author, lines, #{ none: "None", new_state: (), parent_id: () }, at)
+}
+
+// "You have been assigned to the Project <name>" to a new project manager (message 5450), with
+// the project's new name.
+fn project_assigned(project_id, name, manager, author, at) {
+    let body = "<span><span>Dear " + escape(manager["partner.name"]) + ",</span>\n    <br><br>\n    <span style=\"margin-top:8px\">You have been assigned to the Project " + escape(name) + ".</span>\n    <br></span>";
+    let msg = user_notice("project.project", project_id, body, (), author, at);
+    msg.subject = `You have been assigned to ${name}`;
+    msg.record_name = name;
+    msg
+}
+
+// A date as Odoo's tracking prints it: "Dec 31, 2026".
+fn tracking_date(d) {
+    if d == () || `${d}` == "" { return (); }
+    date(`${d}`.sub_string(0, 10)).format("%b %-d, %Y")
 }
 
 // Odoo's seven default personal stages for a user who has none.

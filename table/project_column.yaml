@@ -4,11 +4,12 @@
 # `has_template`: moving a task here asks the customer by email (the stage's template, Odoo's
 # "Request Acknowledgment"); `rates`: it asks for a rating. Both show as a cue on the column
 # title (the user's Q-B6).
-# Spec: agents/chunks/P01-boards/notes/project-board.md, "Data".
+# Spec: agents/chunks/P01-boards/notes/project-board.md, "Data". P06: create_project links a new
+# project's four first columns (Q-P6-1); nothing else writes here.
 datasource: odoo
 table: project_task_type_rel
 title: Project column
-allow: { actions: [] }
+deny: { actions: [update, delete, delete_all] }
 columns:
   - { name: id, type: string, flags: [id], expr: 'sql::concat([sql::ident("project_id"), ":", sql::ident("type_id")])' }
   - { name: project_id, type: int, label: Project, references: project }
@@ -64,6 +65,7 @@ invariants:
   project_id:
     script: |
       table.where(|c| c.ref("project_row").exists());
+      table.before_insert(|record| throw "A project's columns are changed from its board");
     exceptions:
       # Each body checks the task or project itself (lib/task_access.rhai, lib/convert.rhai);
       # an assignee or follower of a task may read it in a project they can't read.
@@ -75,3 +77,5 @@ invariants:
       # P02, the full task form: each body checks Odoo's task rules itself (lib/task_access.rhai).
       - { type: action, name: create_task, when: 'session.uid != ()' }
       - { type: action, name: duplicate_task, when: 'session.uid != ()' }
+      # P06 (create: the four first columns); each body checks project manager rights.
+      - { type: action, name: create_project, when: 'session.uid != ()' }

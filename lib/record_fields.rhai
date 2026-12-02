@@ -83,56 +83,74 @@ fn fields(t, args, ctx) {
         }
     }
 
-    // Tags: the picked set (existing tags), plus new names (found by name, else created).
-    let current_tags = ctx.current_tags;
+    let tc = tag_changes(ctx.tags, ctx.current_tags, args.tag_ids, args.new_tags, ctx.lang);
+
+    // Description: rf::description (sanitised, never dropping Odoo's formatting, a version).
+    let text = #{};
+    if args.description != () {
+        let src = if ctx.text_row == () { t } else { ctx.text_row };
+        text = description(src, args.description, #{ history: ctx.create != true, author: ctx.author, at: ctx.at });
+    }
+    #{ patch: patch, text: text, lines: lines, add: add, remove: remove, link_add: tc.link_add, link_remove: tc.link_remove, create_tags: tc.create_tags }
+}
+
+// Tags of a record form (a to-do, a task, P06 a project): the picked set `tag_ids` (existing
+// tags; () keeps `current`), plus `new_tags` names found by name, else to create. `tags` is
+// table("tag"). Each caller writes its own link rows (task_tag, project_tag). Returns
+// #{ link_add, link_remove (tag ids), create_tags (#{ name, color } to create) }.
+fn tag_changes(tags, current, tag_ids, new_tags, lang) {
     let target = [];
-    if args.tag_ids != () {
-        for raw in args.tag_ids {
+    if tag_ids != () {
+        for raw in tag_ids {
             let id = parse_int(`${raw}`);
             if target.contains(id) { continue; }
-            if ctx.tags.get(id) == () { fail(`Tag ${id} doesn't exist`); }
+            if tags.get(id) == () { fail("Pick a tag from the list"); }
             target.push(id);
         }
     } else {
-        target = current_tags;
+        target = current;
     }
     let create_tags = [];
-    let names = tg::clean_names(args.new_tags);
+    let names = tg::clean_names(new_tags);
     if names.len() > 0 {
-        let all_tags = ctx.tags.list();
+        let all_tags = tags.list();
         for n in names {
-            let id = tg::find(all_tags, n.name, ctx.lang, ());
+            let id = tg::find(all_tags, n.name, lang, ());
             if id == () { create_tags.push(n); } else if !target.contains(id) { target.push(id); }
         }
     }
     let link_add = [];
-    for id in target { if !current_tags.contains(id) { link_add.push(id); } }
+    for id in target { if !current.contains(id) { link_add.push(id); } }
     let link_remove = [];
-    for id in current_tags { if !target.contains(id) { link_remove.push(id); } }
+    for id in current { if !target.contains(id) { link_remove.push(id); } }
+    #{ link_add: link_add, link_remove: link_remove, create_tags: create_tags }
+}
 
-    // Description: sanitised, a version when it changed (not on a create), never dropping
-    // Odoo's formatting (a text that had checklists or inline styles and comes back with none
-    // is refused). No tracking line: Odoo doesn't track it.
+// An HTML description as typed (`raw`) over the stored one (`src.description`), for a to-do, a
+// task or (P06) a project: sanitised as Odoo's Html fields are, never dropping Odoo's formatting
+// (a text that had checklists or inline styles and comes back with none is refused), and with a
+// version in html_field_history when `opts.history` (to-dos and tasks; a project has none).
+// `opts`: #{ history, author, at }. Returns #{ description, html_field_history } with only what
+// changed (#{} when nothing did). No tracking line: Odoo doesn't track it.
+fn description(src, raw, opts) {
     let text = #{};
-    if args.description != () {
-        let src = if ctx.text_row == () { t } else { ctx.text_row };
-        let clean = html::sanitize(`${args.description}`);
-        let stored = if src.description == () { "" } else { src.description };
-        let rich = |x| x.contains("o_checklist") || x.contains("style=");
-        if clean != stored && rich.call(stored) && !rich.call(clean) {
-            fail("This change would remove the description's checklists and formatting");
-        }
-        if clean != stored {
-            text.description = clean;
-            let diff = if ctx.create == true { "" } else { h::make_patch(clean, stored) };
-            if diff != "" {
-                let hist = if src.html_field_history == () { #{} } else { src.html_field_history };
-                hist.description = h::revision(src.html_field_history, diff, me, ctx.author["partner.name"], ctx.at);
-                text.html_field_history = hist;
-            }
+    let clean = html::sanitize(`${raw}`);
+    let stored = if src.description == () { "" } else { src.description };
+    let rich = |x| x.contains("o_checklist") || x.contains("style=");
+    if clean != stored && rich.call(stored) && !rich.call(clean) {
+        fail("This change would remove the description's checklists and formatting");
+    }
+    if clean == stored { return text; }
+    text.description = clean;
+    if opts.history == true {
+        let diff = h::make_patch(clean, stored);
+        if diff != "" {
+            let hist = if src.html_field_history == () { #{} } else { src.html_field_history };
+            hist.description = h::revision(src.html_field_history, diff, parse_int(`${opts.author.id}`), opts.author["partner.name"], opts.at);
+            text.html_field_history = hist;
         }
     }
-    #{ patch: patch, text: text, lines: lines, add: add, remove: remove, link_add: link_add, link_remove: link_remove, create_tags: create_tags }
+    text
 }
 
 // Did `f` (fields' answer) change anything?

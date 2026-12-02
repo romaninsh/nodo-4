@@ -39,6 +39,9 @@ invariants:
       - { type: action, name: task_description_version, when: 'session.uid != ()' }
       # P04, My Tasks: my own row's personal column only (the body checks it is mine).
       - { type: action, name: move_my_card, when: 'session.uid != ()' }
+      # P06 (save: a company change takes off assignees; delete: the deleted tasks' assignees); each body checks project manager rights.
+      - { type: action, name: save_project, when: 'session.uid != ()' }
+      - { type: action, name: delete_project, when: 'session.uid != ()' }
 hook:
   normalise: |
     // Odoo inserts the pair, then writes the stage: create_* stay NULL, write_* are stamped.

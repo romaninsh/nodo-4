@@ -232,3 +232,23 @@ Mitchell and Marc, not profiled further).
 Groundwork #2 (P04 review #9, `task`'s rule through `todo_detail`): not done in P05. The Step C
 spike already showed relation rules refusing task inserts and untyped write-check parameters
 (FEEDBACK.md); `task` keeps its own raw-SQL copy until Vantage can do that.
+
+### Create and edit projects (P06)
+
+Measured on 2026-12-02 (psql `EXPLAIN ANALYZE` on odoo3-db; the pages in an isolated tab as
+Mitchell and Marc).
+
+| screen / action | queries | slowest | notes |
+|---|---|---|---|
+| project page `/project/:id/about` as a manager | as P05, plus the `projects` ref (the star) and `companies` (3 rows) | project_record's new verdict and count columns together 0.17 ms on Office Design | `can_*`, `delete_blocker` and the counts are subqueries on the one row read by id |
+| New project (`create_project`) | one atomic action: account, its note and follower, alias, project, collaborator, note, follower, 4 stages, 4 column links | dialog to board within about 1 s | lands on the new board (Q-P6-1) |
+| Save (`save_project`) | one atomic action; a visibility change rewrites every task's access token (Odoo does too) | well under a second | the confirms are asked before the action runs |
+
+- Scenario tests: `nested_path` columns (`label` of project, stage, account) are patched after
+  the insert, as `lib/tags.rhai` does, so the in-memory store sees the name.
+- Odoo differences left on purpose: nodo never writes `res_partner` (Odoo's form re-saves the
+  customer's phone and email, bumping its write stamps); no company-wide feature switch (Q-P6-2).
+- The project page re-reads its record after Archive / Unarchive: opened from the Archived list,
+  the live copy lagged behind a row that had just left that list (FEEDBACK.md).
+- Task half of P05 review #7 (can_* columns on the task entity) stays for P07: the project
+  chatter reads the server's verdicts (`projectPerms`), tasks still use `chatterPerms(role)`.

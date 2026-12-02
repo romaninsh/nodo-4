@@ -407,3 +407,18 @@
   `res_model`). So the task half of the rule is now written three times again, and these
   rules don't run in scenario tests. **Also wanted**: a parameter for an included rule script
   (the column name), or rule scripts that can `import` from `lib/`.
+
+## A record read by id lags after its row leaves a filtered list of the same entity (P06)
+- **Happened**: the project page opens a project with `db.project_records.ref(id)`; the
+  overview's Archived chip lists `db.project_records.where({ active: false })`. After Unarchive
+  (the row leaves that list) the page's record kept `active: false` for at least 6 s, although
+  the database had the new value and NOTIFY fired. Archive (the row joins the list) showed at
+  once.
+- **Workaround**: `await ref.load()` after the action (web/nodo/src/pages/ProjectPage.tsx).
+- **Wanted**: a ref read by id follows its row whatever happens to other windows of the entity.
+
+## Reserved words in lib/ Rhai are reported at the wrong place (P06)
+- **Happened**: `fn is_shared(v)` and a parameter named `new` in `lib/project/*.rhai` failed every
+  action importing them with "'is_shared' is a reserved keyword", pointing at an unrelated line
+  of the action's body (line 10 of create_project).
+- **Wanted**: the lib file and line in the message.

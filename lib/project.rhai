@@ -39,3 +39,26 @@ fn readable(project, person) {
 fn writable(project, person) {
     readable(project, person) && person.is_project_manager == true
 }
+
+// ---- P06: create, save, archive, delete (agents/chunks/P06-project-edit/notes/).
+
+// A record id as the tables take it: an integer for Odoo's ids (given as a number or text), as
+// it is for anything else (the scenario tests' UUIDs of new rows).
+fn key(v) {
+    if type_of(v) == "i64" { return v; }
+    let s = `${v}`;
+    if s == "" || s.contains("-") { return v; }
+    parse_int(s)
+}
+
+// The project `id` for a project action (`what`: "change", "archive", "delete"…): refused
+// unless I am a project manager who can read it. Returns #{ p, author }.
+fn require_manage(projects, people, id, uid, what) {
+    if uid == () { fail("Sign in first"); }
+    let author = people.get(uid);
+    if author == () || author.is_project_manager != true { fail(`Only project managers can ${what} projects`); }
+    if id == () || `${id}` == "" || `${id}` == "0" { fail("Which project?"); }
+    let p = projects.get(key(id));
+    if p == () || !readable(p, author) { fail("You can't open this project"); }
+    #{ p: p, author: author }
+}

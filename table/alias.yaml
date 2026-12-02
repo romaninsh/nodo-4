@@ -1,0 +1,43 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# A project's email alias (mail_alias): the row Odoo's mail.alias.mixin writes for every project
+# (P06). nodo writes it on create (no name: incoming email is around the request) and deletes it
+# with its project; it never changes an existing one. Project managers read the projects' ones.
+# Spec: agents/chunks/P06-project-edit/notes/new-project.md, settings.md, groundwork.md.
+datasource: odoo
+table: mail_alias
+title: Email alias
+deny: { actions: [delete_all] }
+columns:
+  - { name: id, type: int, flags: [id, auto] }
+  - { name: alias_name, type: string, flags: [title] }
+  - { name: alias_full_name, type: string }
+  - { name: alias_model_id, type: int }
+  - { name: alias_parent_model_id, type: int }
+  - { name: alias_parent_thread_id, type: int }
+  - { name: alias_force_thread_id, type: int }
+  - { name: alias_domain_id, type: int }
+  # Python's repr of a dict, as Odoo stores it: {'project_id': 16}.
+  - { name: alias_defaults, type: string }
+  - { name: alias_contact, type: string, enum: [everyone, partners, followers] }
+  - { name: alias_status, type: string }
+  - { name: alias_incoming_local, type: bool }
+  - { name: create_uid, type: int }
+  - { name: write_uid, type: int }
+  - { name: create_date, type: timestamp }
+  - { name: write_date, type: timestamp }
+invariants:
+  alias_parent_model_id:
+    script: |
+      // Project managers read the aliases of projects; nobody else reads any.
+      if session.is_project_manager == true || session.is_project_manager == 1 {
+        table.with_condition(sql::expr("alias_parent_model_id = (SELECT m.id FROM ir_model m WHERE m.model = 'project.project')"));
+      } else {
+        table.where("id", -1);
+      }
+      table.before_insert(|record| throw "Projects are changed from the project page only");
+      table.before_update(|record, stored| throw "Projects are changed from the project page only");
+      table.before_delete(|id, row| throw "Projects are changed from the project page only");
+    exceptions:
+      # P06: each body checks project manager rights itself (lib/project.rhai).
+      - { type: action, name: create_project, when: 'session.uid != ()' }
+      - { type: action, name: delete_project, when: 'session.uid != ()' }

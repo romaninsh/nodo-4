@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { observer, useCollection, useWindow } from "@vantage-ui/client/react";
-import { chatterPerms, filterWhere, offeredSubtypes, type ChatFile, type ChatMessage, type ChatterRole, type Person, type Reaction, type SearchFilter } from "@/lib/chatter";
+import { chatterPerms, projectPerms, filterWhere, offeredSubtypes, type ChatFile, type ChatMessage, type ChatterRole, type Person, type Reaction, type SearchFilter } from "@/lib/chatter";
 import { runOnRecord, type RecordAction, type RecordArgs, type RecordModel } from "@/lib/recordActions";
 import { projectAboutPath, todoPath, taskPath } from "@/lib/routes";
 import { useConfirm } from "@/components/Confirm";
@@ -34,7 +34,8 @@ type Props = {
   phone: boolean;
   follower?: boolean;
   task?: { canWrite: boolean; projectId?: string; projectName?: string };
-  project?: { canPost: boolean; name: string; allowDependencies: boolean; followedTasks: number };
+  // P06: the server's verdicts for the rest of the chatter (project_records.can_*).
+  project?: { canPost: boolean; canManageFollowers: boolean; canFiles: boolean; canAssignOthers: boolean; name: string; allowDependencies: boolean; followedTasks: number };
 };
 type Search = { term: string; filter: SearchFilter };
 
@@ -92,18 +93,20 @@ const SearchResults = observer(({ model, resId, search, children }: { model: str
 const Core = observer(({ model = "project.task", resId: todoId, uid, draft, onDraft, phone, follower: todoFollower, task, project, search, onSearch }: Props & { search?: ChatterData["search"]; onSearch: (s: Search | undefined) => void }) => {
   const db = useDb();
   const confirm = useConfirm();
-  const role: ChatterRole = project
-    ? project.canPost ? "project-manager" : "project-reader"
-    : task ? (task.canWrite ? "task-writer" : "task-reader") : todoFollower ? "follower" : "assignee";
-  const perms = chatterPerms(role);
+  // A project reads the server's verdicts (P06); a to-do or task still its role (P07 brings the
+  // task's can_* columns).
+  const role: ChatterRole = task ? (task.canWrite ? "task-writer" : "task-reader") : todoFollower ? "follower" : "assignee";
+  const perms = project
+    ? projectPerms({ post: project.canPost, manageFollowers: project.canManageFollowers, files: project.canFiles })
+    : chatterPerms(role);
   // No activities from here: a to-do's follower, a project I only read.
   const noActivities = !perms.activities;
   const hub = useActivityHub();
   const tid = Number(todoId);
   const rec = { model, resId: todoId };
   // P05 review #1: without write on a task (Odoo's message_subscribe of someone else), an
-  // activity goes to myself only; the dialog offers just me.
-  const selfOnly = model !== "project.task" ? !perms.manageFollowers : !!task && !perms.manageFollowers;
+  // activity goes to myself only; the dialog offers just me. A project: can_assign_others.
+  const selfOnly = project ? !project.canAssignOthers : !!task && !perms.manageFollowers;
   const [count, setCount] = useState(PAGE);
   const [attempt, setAttempt] = useState(0);
 

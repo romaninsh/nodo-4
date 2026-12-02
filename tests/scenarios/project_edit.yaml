@@ -1,6 +1,5 @@
-# P06 drafts: creating, editing, archiving and deleting PROJECTS (project.project) as Odoo 20's
-# project, hr_timesheet, sale_project and sale_timesheet write them. Every scenario is skipped
-# until P06 is built; the implementer removes `skip:` one by one.
+# P06: creating, editing, archiving and deleting PROJECTS (project.project) as Odoo 20's
+# project, hr_timesheet, sale_project and sale_timesheet write them.
 # Spec: agents/chunks/P06-project-edit/notes/ (new-project.md, project-form.md,
 # visibility-and-team.md, settings.md, archive-and-delete.md, groundwork.md).
 #
@@ -16,15 +15,17 @@
 # 3 Renovations (employees, manager Mitchell 2, no customer, milestones); Renovations' tasks
 # 62-65 (66 archived), Office Design's task 250; project followers 61, 62, 786; settings
 # web.base.url and analytic.project_plan (1). People, partners, companies and subtypes from
-# `base`. When building, add to the fixture: the analytic accounts 24 (Office Design) and 26
-# (Renovations), aliases 11 and 13, collaborator 1 (Office Design, Joel, view), project_update
-# rows of 1 and 3 (for the delete refusals), Office Design's waiting tasks 242, 243, 246 and its
-# recurring tasks (for the feature switches), tag 5 "Internal".
+# `base`. Added when building: the analytic accounts 24 (Office Design) and 26 (Renovations),
+# aliases 11 and 13, collaborator 1 (Office Design, Joel, view), the projects' update counts
+# (expr columns: 3 and 1, for the delete refusals), Office Design's waiting tasks 242, 243, 246
+# and its repeating tasks 38, 39 (for the feature switches), tag 5 "Internal", and the
+# project_defaults row (analytic.project_plan 1, its root 1, timesheet product 200, project
+# stage 1, the ir_model ids of tasks and projects).
 #
-# Not written here, waiting for the user (questions.md): the first columns of a new project
-# (Q-P6-1), the company-wide feature switch (Q-P6-2), Billable (Q-P6-3), duplicate (Q-P6-4),
-# the convert dialog (Q-P6-5), colour (Q-P6-6), which tasks Unarchive brings back (Q-P6-7),
-# company changes (Q-P6-8). Each gets its scenario once answered.
+# The user's answers (questions.md): four first columns (Q-P6-1); feature switches per project
+# only (Q-P6-2, nothing company-wide is written); a customer switches Billable on (Q-P6-3);
+# Unarchive brings every task back (Q-P6-7); the company is editable with Odoo's effects
+# (Q-P6-8). Duplicate (Q-P6-4) is P15's; no colour (Q-P6-6).
 fixtures: [base, project_edit]
 vars:
   office: { record: project, id: 1 }
@@ -38,7 +39,6 @@ scenarios:
   # customer as collaborator (portal + customer), "Analytic Account created" and "Project
   # created" notes, Mitchell following both as creator / manager.
   manager-creates-a-project:
-    skip: until P06 is built
     session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-12-02T14:28:38Z
     steps:
@@ -70,13 +70,22 @@ scenarios:
           - 'table("follower").where("res_model", "project.project").where("res_id", result.id).count() == 1'
           - 'table("follower").where("res_model", "project.project").where("res_id", result.id).first().partner_id == 3'
           - 'table("message").where("model", "account.analytic.account").count() == 1'
+          - 'table("follower").where("res_model", "account.analytic.account").first().partner_id == 3'
+          # the stage of projects, the timesheet product, the account and alias linked
+          - 'table("project").get(result.id).stage_id == 1'
+          - 'table("project").get(result.id).timesheet_product_id == 200'
+          - '`${table("project").get(result.id).account_id}` == `${table("analytic_account").where("partner_id", 10).first().id}`'
+          - '`${table("project").get(result.id).alias_id}` == `${table("alias").where("alias_parent_thread_id", result.id).first().id}`'
+          # the four first columns (Q-P6-1): New, In Progress, Done, Cancelled (folded)
+          - 'table("project_column").where("project_id", result.id).count() == 4'
+          - 'table("task_stage").where("label", "Cancelled").first().fold == true'
+          - 'table("task_stage").where("label", "New").first().sequence == 5'
           # nobody is told: no notification, no event
           - 'table("notification").count() == 0'
           - 'table("outbox").count() == 0'
 
   # Project 18 (14:35): no customer: not billable, no collaborator; still an account and alias.
   create-without-a-customer:
-    skip: until P06 is built
     session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-12-02T14:35:00Z
     steps:
@@ -99,7 +108,6 @@ scenarios:
         fails: "The end date can't be before the start date"
 
   project-user-cannot-create:
-    skip: until P06 is built
     session: { app: nodo, uid: 5, name: "Marc Demo" }
     clock: 2026-12-02T14:00:00Z
     steps:
@@ -113,7 +121,6 @@ scenarios:
   # the analytic account renamed with its own tracking note; Marc follows and becomes the only
   # team member; the customer's collaborator is removed.
   manager-edits-a-project:
-    skip: until P06 is built
     session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-12-02T14:29:47Z
     steps:
@@ -147,7 +154,6 @@ scenarios:
   # tracking lines Email, Phone, Expiration Date, Customer with "None" for the empty side;
   # Billable on; a collaborator for Ready Mat. Here on Renovations (employees: no collaborator).
   customer-on-an-internal-project:
-    skip: until P06 is built
     session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-12-02T14:39:54Z
     steps:
@@ -161,7 +167,6 @@ scenarios:
           - 'table("message").where("model", "project.project").where("res_id", 3).where("message_type", "tracking").first().body.starts_with("<div>None → <b>")'
 
   sharing-with-customers-invites-the-customer:
-    skip: until P06 is built
     session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-12-02T15:00:00Z
     steps:
@@ -174,7 +179,6 @@ scenarios:
   # Project 16 (portal → followers): collaborators deleted, access tokens cleared on the project
   # and every task; the manager becomes a team member.
   going-private-revokes-customer-access:
-    skip: until P06 is built
     session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-12-02T15:00:00Z
     steps:
@@ -189,7 +193,6 @@ scenarios:
           - 'table("project_member").where("project_project_id", 1).where("res_users_id", 5).count() == 1'
 
   planned-dates-both-or-neither:
-    skip: until P06 is built
     session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-12-02T15:00:00Z
     steps:
@@ -204,7 +207,6 @@ scenarios:
         fails: "The end date can't be before the start date"
 
   project-user-cannot-edit:
-    skip: until P06 is built
     session: { app: nodo, uid: 5, name: "Marc Demo" }
     clock: 2026-12-02T15:00:00Z
     steps:
@@ -217,11 +219,57 @@ scenarios:
       - step: Marc tries to delete it
         do: { action: delete_project, args: { id: 3 } }
         fails: "Only project managers can delete projects"
+      - step: Marc tries to unarchive an archived project
+        before: |
+          set(renovations, #{ active: false });
+        do: { action: unarchive_project, args: { id: 3 } }
+        fails: "Only project managers can unarchive projects"
+
+  # A manager, but not of the project's company: every project action refuses (pj::require_manage).
+  manager-outside-the-company:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-12-02T15:00:00Z
+    steps:
+      - step: Mitchell tries to change a project of a company he doesn't work for
+        before: |
+          set(renovations, #{ company_id: 99 });
+        do: { action: save_project, args: { id: 3, name: "Not mine" } }
+        fails: "You can't open this project"
+      - step: Nor archive it
+        before: |
+          set(renovations, #{ company_id: 99 });
+        do: { action: archive_project, args: { id: 3 } }
+        fails: "You can't open this project"
+      - step: Nor delete it
+        before: |
+          set(renovations, #{ company_id: 99 });
+        do: { action: delete_project, args: { id: 3 } }
+        fails: "You can't open this project"
+
+  # Architecture review #1: the description is sanitised as a task's (rf::description) and
+  # never loses Odoo's checklists or styles.
+  description-is-sanitised:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-12-02T15:00:00Z
+    steps:
+      - step: A description with a script and an onerror handler is stored without them
+        do:
+          action: save_project
+          args: { id: 3, description: "<p>Second floor.</p><script>alert(1)</script><img src=\"x\" onerror=\"alert(1)\">" }
+        assert:
+          - renovations.description.contains("Second floor.")
+          - '!renovations.description.contains("<script")'
+          - '!renovations.description.contains("onerror")'
+          - '!renovations.description.contains("alert(1)")'
+      - step: A save that drops the checklist is refused
+        before: |
+          set(renovations, #{ description: "<ul class=\"o_checklist\"><li>Paint</li></ul>" });
+        do: { action: save_project, args: { id: 3, description: "<p>Paint</p>" } }
+        fails: "This change would remove the description's checklists and formatting"
 
   # Project 16 at 14:31:59: archive writes active false on the project and on EVERY task
   # (archived ones too), no message. Unarchive: Q-P6-7 decides task 66.
   archive-and-unarchive:
-    skip: until P06 is built
     session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-12-02T14:31:59Z
     steps:
@@ -242,11 +290,13 @@ scenarios:
         assert:
           - renovations.active == true
           - 'table("task").get(62).active == true'
+          # Q-P6-7: Room 2, archived on its own before, comes back too (as Odoo)
+          - room2.active == true
+          - result.tasks == 5
 
   # Project 17 (a fresh one) at 14:32: the project, its tasks, its chatter, alias and empty
   # account go; nothing else.
   delete-a-new-project:
-    skip: until P06 is built
     session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-12-02T14:32:00Z
     steps:
@@ -259,13 +309,42 @@ scenarios:
         assert:
           - throwaway == ()
           - 'table("alias").where("alias_parent_thread_id", result.id).count() == 0'
-          - 'table("analytic_account").count() == 0'
+          # its account went (only the fixture's 24 and 26 are left)
+          - 'table("analytic_account").count() == 2'
+          - result.tasks == 0
           - 'table("message").where("model", "project.project").where("res_id", result.id).count() == 0'
           - 'table("message").where("model", "account.analytic.account").count() == 0'
           - 'table("follower").where("res_model", "project.project").where("res_id", result.id).count() == 0'
 
+  # Architecture review #2: Odoo's task unlink takes every sub-task, any depth, in any project
+  # (_get_all_subtasks): a project with a task, its sub-task in Renovations and that one's
+  # sub-task back in the project; all three go, leaves first.
+  delete-takes-every-sub-task:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-12-02T14:32:00Z
+    steps:
+      - step: Mitchell creates "Tree"
+        do: { action: create_project, args: { name: "Tree" } }
+        vars:
+          tree: { record: project, from: result.id }
+      - step: Mitchell deletes it, with its task tree
+        before: |
+          set("task", 9101, #{ name: "Top", project_id: tree.id, parent_id: (), active: true, state: "01_in_progress" });
+          set("task", 9102, #{ name: "Middle, in Renovations", project_id: 3, parent_id: 9101, active: true, state: "01_in_progress" });
+          set("task", 9103, #{ name: "Bottom", project_id: tree.id, parent_id: 9102, active: false, state: "01_in_progress" });
+        do: { action: delete_project, args: { id: $tree } }
+        assert:
+          - tree == ()
+          - result.tasks == 3
+          - 'table("task").get(9101) == ()'
+          - 'table("task").get(9102) == ()'
+          - 'table("task").get(9103) == ()'
+          - 'table("task").get(62) != ()'
+
+  # The refusals come in delete_project's order: timesheets, customers, updates, rates. In the
+  # live database Office Design also has timesheets (so its page names those first); the fixture
+  # leaves them out to reach the customers' refusal.
   delete-refused-while-shared:
-    skip: until P06 is built
     session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-12-02T15:00:00Z
     steps:
@@ -274,7 +353,6 @@ scenarios:
         fails: "Can't delete: it is shared with customers. Archive it instead."
 
   delete-refused-with-updates:
-    skip: until P06 is built
     session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-12-02T15:00:00Z
     steps:
@@ -285,7 +363,6 @@ scenarios:
   # settings.md: dependencies off puts Office Design's waiting tasks back to In Progress, each
   # with its own state tracking (subtype In Progress 31). The company-wide switch: Q-P6-2.
   dependencies-off-frees-waiting-tasks:
-    skip: until P06 is built
     session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-12-02T15:00:00Z
     steps:
@@ -297,7 +374,6 @@ scenarios:
           - 'table("message").where("model", "project.task").where("res_id", 242).where("subtype_id", 31).count() == 1'
 
   recurring-off-stops-repeating:
-    skip: until P06 is built
     session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-12-02T15:00:00Z
     steps:
@@ -309,7 +385,6 @@ scenarios:
 
   # hr_timesheet write: Timesheets on for a project without an account creates one first.
   timesheets-on-creates-the-account:
-    skip: until P06 is built
     session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-12-02T15:00:00Z
     steps:
@@ -321,3 +396,67 @@ scenarios:
           - renovations.allow_timesheets == true
           - renovations.account_id != ()
           - 'table("analytic_account").get(renovations.account_id).plan_id == 1'
+          - 'table("message").where("model", "account.analytic.account").first().body == "<p>Analytic Account created</p>"'
+
+  # The user's Q-P6-8 (settings.md "Company"): every task of Renovations moves to My US Company
+  # and loses the assignees who don't work there (Monica works for San Francisco only); the
+  # account follows; not tracked. A customer of another company refuses the change.
+  company-change-moves-the-tasks:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-12-02T15:00:00Z
+    steps:
+      - step: Mitchell moves Renovations to My US Company
+        before: |
+          set("task_user", 9001, #{ task_id: 62, user_id: 6 });
+          set("task_user", 9002, #{ task_id: 62, user_id: 5 });
+        do: { action: save_project, args: { id: 3, company_id: 2 } }
+        assert:
+          - renovations.company_id == 2
+          - 'table("task").get(62).company_id == 2'
+          - room2.company_id == 2
+          - 'table("task_user").where("task_id", 62).where("user_id", 6).count() == 0'
+          - 'table("task_user").where("task_id", 62).where("user_id", 5).count() == 1'
+          - 'table("analytic_account").get(26).company_id == 2'
+          # Mitchell works there too: he stays the manager; nothing is tracked
+          - renovations.user_id == 2
+          - 'table("message").where("model", "project.project").where("res_id", 3).count() == 0'
+      - step: A customer of another company refuses the move
+        before: |
+          set("partner", 12, #{ company_id: 1 });
+          set(renovations, #{ partner_id: 12 });
+        do: { action: save_project, args: { id: 3, company_id: 3 } }
+        fails: "This customer belongs to My Company (San Francisco): pick that company or another customer"
+
+  # Q-P6-5's and the dialog's other refusals, and the manager rule (project-form.md step 1).
+  manager-must-work-for-the-company:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-12-02T15:00:00Z
+    steps:
+      - step: Mitchell hands a My US Company project to Monica, who works in San Francisco only
+        before: |
+          set(renovations, #{ company_id: 2 });
+        do: { action: save_project, args: { id: 3, user_id: 6 } }
+        fails: "Pick a manager who works for My US Company"
+      - step: An empty name is refused on save
+        do: { action: save_project, args: { id: 3, name: "  " } }
+        fails: "Give the project a name"
+
+  # Tags by id and typed (created as the task form creates them), the team of an
+  # invited-customers project (invited_users, new in Odoo 20) with the manager kept in it.
+  tags-and-team:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-12-02T15:00:00Z
+    steps:
+      - step: Mitchell tags Renovations and shares it with its team and invited customers
+        do: { action: save_project, args: { id: 3, tag_ids: [5], new_tags: ["Kitchens"], privacy_visibility: "invited_users", member_ids: [5] } }
+        assert:
+          - 'table("project_tag").where("project_project_id", 3).count() == 2'
+          - 'table("tag").where("label", "Kitchens").count() == 1'
+          - renovations.privacy_visibility == "invited_users"
+          # Marc as asked, and Mitchell, the manager
+          - 'table("project_member").where("project_project_id", 3).count() == 2'
+          - 'table("message").where("model", "project.project").where("res_id", 3).first().body == "<div>All internal users → <b>Team members and invited portal users</b> <i>(Visibility)</i>\n</div>"'
+      - step: Removing a tag keeps the other
+        do: { action: save_project, args: { id: 3, tag_ids: [5] } }
+        assert:
+          - 'table("project_tag").where("project_project_id", 3).count() == 1'

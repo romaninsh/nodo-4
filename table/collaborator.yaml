@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# The customers invited to see a project (project_collaborator): Odoo adds the customer of a
+# project shared with customers ("portal" / "invited_users"), and removes every collaborator
+# when the project stops being shared (P06). Read as the project is (project_record's rule).
+# P14 (sharing) reuses it.
+# Spec: agents/chunks/P06-project-edit/notes/visibility-and-team.md.
+datasource: odoo
+table: project_collaborator
+title: Project collaborator
+deny: { actions: [delete_all] }
+columns:
+  - { name: id, type: int, flags: [id, auto] }
+  - { name: project_id, type: int, label: Project, flags: [mandatory], references: project_record }
+  - { name: partner_id, type: int, label: Customer, flags: [mandatory], references: partner }
+  - { name: access_mode, type: string, label: Access, enum: [view, edit, edit_limited] }
+  - { name: create_uid, type: int }
+  - { name: write_uid, type: int }
+  - { name: create_date, type: timestamp }
+  - { name: write_date, type: timestamp }
+references:
+  project_row: { table: project_record, kind: has_many, keys: { id: project_id } }
+invariants:
+  project_id:
+    script: |
+      table.where(|c| c.ref("project_row").exists());
+      table.before_insert(|record| throw "Projects are changed from the project page only");
+      table.before_update(|record, stored| throw "Projects are changed from the project page only");
+      table.before_delete(|id, row| throw "Projects are changed from the project page only");
+    exceptions:
+      # P06: each body checks project manager rights itself (lib/project.rhai).
+      - { type: action, name: create_project, when: 'session.uid != ()' }
+      - { type: action, name: save_project, when: 'session.uid != ()' }
+      - { type: action, name: delete_project, when: 'session.uid != ()' }

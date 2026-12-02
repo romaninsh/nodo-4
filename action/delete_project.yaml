@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Delete a project from its page's ⋮ (P06), with what Odoo's unlink deletes: every task of it
+# (archived too) and every sub-task under them, any depth, other projects' too, with their rows, its messages, followers and activities, team and tags, its
+# alias, and its analytic account when nothing else uses it. Refused, in the screen's words,
+# with timesheets, status updates, customers invited or employee rates (the page says so before
+# the confirm). Project managers only.
+# Spec: agents/chunks/P06-project-edit/notes/archive-and-delete.md.
+# atomic: everything goes, or nothing.
+# Returns #{ id, tasks }.
+kind: script
+label: Delete project
+atomic: true
+params:
+  id: { type: int }
+body: |
+  import "project" as pj;
+  import "project/lifecycle" as lc;
+  import "mail/notify" as nt;
+  let c = pj::require_manage(table("project"), table("person"), args.id, session.uid, "delete");
+  let mail = nt::handles(table("message"), table("message_partner"), table("notification"), table("follower"), table("follower_subtype"), table("person"), table("outbox"), "delete_project");
+  let h = #{ mail: mail, author: c.author, records: table("project_record"), activities: table("activity"), projects: table("project"), tasks: table("task"),
+    task_tags: table("task_tag"), assignees: table("task_user"), deps: table("task_dependency"),
+    recurrences: table("task_recurrence"), accounts: table("analytic_account"), aliases: table("alias"),
+    collaborators: table("collaborator"), members: table("project_member"), project_tags: table("project_tag") };
+  let n = lc::delete(h, c.p);
+  #{ id: c.p.id, tasks: n }

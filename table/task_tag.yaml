@@ -26,3 +26,5 @@ invariants:
       - { type: action, name: create_task, when: 'session.uid != ()' }
       - { type: action, name: duplicate_task, when: 'session.uid != ()' }
       - { type: action, name: delete_task, when: 'session.uid != ()' }
+      # P06 (delete: the deleted tasks' tag links); each body checks project manager rights.
+      - { type: action, name: delete_project, when: 'session.uid != ()' }

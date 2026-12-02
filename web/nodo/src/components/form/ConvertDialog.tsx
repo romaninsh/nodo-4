@@ -9,6 +9,7 @@ import { plainError } from "@/lib/errors";
 import type { ConvertPreview, ConvertResult } from "@/lib/task";
 import { useTagOptions } from "@/components/tags/useTagOptions";
 import { useConfirm } from "@/components/Confirm";
+import { NewProjectDialog } from "@/components/project/NewProjectDialog";
 import { useDb } from "../../db";
 import { AssigneeField, TagField, type NewTag, type PersonOption } from "./ChipFields";
 
@@ -25,11 +26,14 @@ type Props = {
 };
 
 type RunOut = { ok: boolean; value?: unknown };
+// The picker's "+ New project…" entry.
+const NEW = "__new__";
 type Runner = { start: (a: unknown) => { done: Promise<RunOut>; error?: { message?: string } } };
 
 // "Convert to Task" (chunk 09): Odoo's dialog (Project, Assignees, Tags; Convert to Task /
 // Discard), plus the line saying what will happen and the project's tags first.
-// Spec: agents/chunks/09-convert/mockups/convert.html (approved), notes/convert.md.
+// Spec: agents/chunks/09-convert/mockups/convert.html (approved), notes/convert.md. P06 (Q-P6-5):
+// project managers get "+ New project…", the New project dialog, then the new project picked.
 export const ConvertDialog = observer((p: Props) => {
   const db = useDb();
   const confirm = useConfirm();
@@ -43,6 +47,11 @@ export const ConvertDialog = observer((p: Props) => {
   const [error, setError] = useState<{ text: string; field?: "project" } | undefined>();
   const [busy, setBusy] = useState(false);
   const project = projects.items.find((x) => x.id === projectId);
+  const people = useCollection(db.people.sort("login", "asc"));
+  const manager = people.items.find((x) => x.id === p.meId)?.is_project_manager === true;
+  const [creating, setCreating] = useState(false);
+  // A project just created shows in the picker before the live list catches up.
+  const [made, setMade] = useState<{ id: string; name: string } | undefined>();
   const changed = !!projectId || users.join() !== p.userIds.join() || tags.join() !== p.tagIds.join() || newTags.length > 0;
 
   const runner = async (): Promise<Runner | undefined> => {
@@ -135,6 +144,7 @@ export const ConvertDialog = observer((p: Props) => {
                 disabled={busy}
                 value={projectId}
                 onChange={(e) => {
+                  if (e.target.value === NEW) return setCreating(true);
                   setProjectId(e.target.value);
                   setError(undefined);
                 }}
@@ -146,6 +156,8 @@ export const ConvertDialog = observer((p: Props) => {
                     {x.label}
                   </option>
                 ))}
+                {made && !projects.items.some((x) => x.id === made.id) && <option value={made.id}>{made.name}</option>}
+                {manager && <option value={NEW}>+ New project…</option>}
               </select>
               {error?.field === "project" && (
                 <span role="alert" className="text-destructive">
@@ -185,6 +197,19 @@ export const ConvertDialog = observer((p: Props) => {
             </p>
           )}
         </div>
+        {creating && (
+          <NewProjectDialog
+            open
+            phone={p.phone}
+            onClose={() => setCreating(false)}
+            onCreated={(np) => {
+              setCreating(false);
+              setMade(np);
+              setProjectId(np.id);
+              setError(undefined);
+            }}
+          />
+        )}
         <div className="flex items-center gap-2 border-t px-4 py-3">
           <Button disabled={busy} onClick={() => void convert()} className={cn(p.phone && "h-11")}>
             {busy ? "Converting…" : "Convert to Task"}

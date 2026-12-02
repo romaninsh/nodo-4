@@ -294,6 +294,25 @@ export function chatterPerms(role: ChatterRole): ChatterPerms {
   };
 }
 
+// A project's chatter from the server's verdicts (P06, P05 architecture review #7:
+// project_records.can_post, can_manage_followers, can_files, can_assign_others), not from a
+// role worked out here. Reading the project already means following it myself, keeping my own
+// preferences, pinning and editing my own messages.
+export type ProjectVerdicts = { post: boolean; manageFollowers: boolean; files: boolean };
+export function projectPerms(v: ProjectVerdicts): ChatterPerms {
+  return {
+    follow: true,
+    ownPrefs: true,
+    manageFollowers: v.manageFollowers,
+    editOwn: true,
+    pin: true,
+    files: v.files,
+    activities: v.post,
+    post: v.post,
+    ...(v.post ? {} : { postReason: PROJECT_POST_REASON }),
+  };
+}
+
 // The subtypes a follower of `model` may pick, in the preferences dialog's order (generic
 // ones first, then the model's own, by sequence): never hidden ones; on a project, Task Waiting
 // only when it uses task dependencies (Odoo's _mail_get_message_subtypes; P05).

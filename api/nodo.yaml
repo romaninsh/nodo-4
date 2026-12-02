@@ -42,16 +42,23 @@ entities:
       default_sort: rank
       row_actions: [toggle_favorite]
     api: { sortable: [rank, overview_rank, label, date] }
-  # P05: a project's own page (/project/:id/about): its details read-only and what its chatter
-  # offers me, read by id under Odoo's project read rule (archived ones too).
+  # P05: a project's own page (/project/:id/about), read under Odoo's project read rule (archived
+  # ones too). P06: the form's fields and the server's verdicts (can_*); the overview's
+  # "Archived" chip lists the archived ones (managers read them all; filter active).
   - name: project_records
     observe: project_record
     deny: { actions: [insert, update, delete] }
     params:
       columns: [label, privacy_visibility, active, is_template, allow_task_dependencies, partner_id, partner_name, user_id,
         manager_name, date_start, date, description, member_ids, project_tag_ids, label_tasks_local, task_count,
-        is_followed, my_followed_task_count, can_post, last_update_status]
-    api: { list: false }
+        is_followed, my_followed_task_count, can_post, last_update_status,
+        company_id, company_name, partner_phone, partner_email, allow_milestones, allow_recurring_tasks, allow_timesheets,
+        allow_billable, allocated_hours, sale_line_label, can_manage_followers, can_files, can_assign_others, can_edit,
+        can_archive, can_unarchive, delete_blocker, all_task_count, archived_task_count,
+        waiting_task_count, recurring_task_count, collaborator_names, write_date]
+      filter: [active, is_template]
+      default_sort: label
+    api: { sortable: [label] }
   # Chunk 09: the first task screen (/task/:id), read by id as Odoo's task rules allow; its
   # Save is save_task, its chatter runs on todo_detail. P01: the side panel reads it too.
   - name: tasks
@@ -89,6 +96,15 @@ entities:
     params:
       columns: [name, display_name, email, phone, company_id, commercial_partner_id, is_company, parent_name, active]
       filter: [active, company_id, is_company, name]
+      default_sort: name
+    api: { sortable: [name] }
+  # P06: the project page's Company picker: the companies I work for (is_mine), by name.
+  - name: companies
+    observe: company
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [name, is_mine]
+      filter: [is_mine]
       default_sort: name
     api: { sortable: [name] }
   # P04: the cards of every board (my-tasks-board.md, all-tasks.md "Data"; P05 groundwork #1):
@@ -302,7 +318,9 @@ actions: [sign_in, sign_out, quick_add, multi_edit, ensure_my_columns, create_to
   # project), one set (record-table.md, Q-H7); each body checks Odoo's rules for the record.
   post_message, edit_message, delete_message, react, pin_message, unpin_message, toggle_bookmark, mark_read, mark_unread,
   send_again, follow, unfollow, add_followers, remove_follower, set_follower_subtypes, delete_attachment,
-  schedule_activity, edit_activity, mark_activity_done, cancel_activity, restore_activity]
+  schedule_activity, edit_activity, mark_activity_done, cancel_activity, restore_activity,
+  # P06: projects created, saved, archived, unarchived and deleted (each body: managers only).
+  create_project, save_project, archive_project, unarchive_project, delete_project]
 auth:
   local:
     session:
