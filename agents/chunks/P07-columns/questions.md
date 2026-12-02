@@ -78,7 +78,7 @@ By the user on 2026-12-02 (as recommended), with Odoo's project 20 board and the
   list comes with P17.
 - Q-P7-4: **leave the ready-made column sets out.**
 - The "decided by an earlier answer" items stand (not overturned).
-- The wireframe was not explicitly approved: the user interrupted to send P06 security fixes
-  first. Ask for approval before building P07.
+- Wireframe `mockups/project-columns.html`: **approved** (2026-12-02, after PR #25's fixes);
+  PNG saved beside it.
 
 ## Postponed
