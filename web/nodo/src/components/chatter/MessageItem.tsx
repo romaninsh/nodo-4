@@ -80,7 +80,7 @@ export function MessageItem(p: ItemProps) {
             <p className="text-xs">
               <b>{m.author_name}</b> {timeLabel(m.date)}
             </p>
-            <div className={cn("mt-1 rounded-lg border px-2 py-1 text-foreground", bubble && BUBBLE[bubble])} dangerouslySetInnerHTML={{ __html: safeBody(m.body) }} />
+            <div className={cn("safe-html mt-1 rounded-lg border px-2 py-1 text-foreground", bubble && BUBBLE[bubble])} dangerouslySetInnerHTML={{ __html: safeBody(m.body) }} />
           </div>
         </>
       ),
@@ -177,7 +177,7 @@ export function MessageItem(p: ItemProps) {
               bubble && BUBBLE[bubble],
             )}
           >
-            <div dangerouslySetInnerHTML={{ __html: withEditedMark(p.term ? highlight(m.body, p.term) : safeBody(m.body), m.edited) }} />
+            <div className="safe-html" dangerouslySetInnerHTML={{ __html: withEditedMark(p.term ? highlight(m.body, p.term) : safeBody(m.body), m.edited) }} />
           </div>
         )}
         {files.length > 0 && (
