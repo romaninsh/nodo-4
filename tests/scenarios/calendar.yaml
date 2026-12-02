@@ -18,7 +18,7 @@ scenarios:
 
   # ---------------------------------------------------------------- quick create
   quick-create:
-    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-11-29T03:20:36Z
     steps:
       - step: Mitchell clicks Tuesday 1 December in the month and adds a plain to-do
@@ -87,7 +87,7 @@ scenarios:
 
   # ---------------------------------------------------------------- move (drag)
   move:
-    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-11-29T03:22:24Z
     steps:
       - step: Mitchell drags Call the plumber from Wednesday 4:15 PM to 11:00 AM in the week
@@ -122,7 +122,7 @@ scenarios:
   # ---------------------------------------------------------------- edit in place (the user, on the
   # calendar wireframe): clicking a to-do opens a compact form; OK sends ONE save_todo
   edit-in-place:
-    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-11-29T09:00:00Z
     steps:
       - step: Mitchell clicks Call the plumber, renames it, sets Thu 3 Dec 10:00 AM, two stars, tag Home, column This Week, and presses OK

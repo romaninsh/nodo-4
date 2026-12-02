@@ -18,7 +18,7 @@ scenarios:
   # Odoo's `color` is a plain Integer (copy=True, no tracking): a duplicate keeps it, and the
   # other to-do actions leave it alone.
   colour-carried:
-    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-11-29T15:10:00Z
     steps:
       - step: Empty Trash Bins is Teal
@@ -47,7 +47,7 @@ scenarios:
 
   # ---------------------------------------------------------------- the card menu's colours
   set-colour:
-    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-11-29T15:10:22Z
     steps:
       - step: Call the plumber has no colour yet (Odoo leaves it NULL on create)
@@ -95,7 +95,7 @@ scenarios:
   colour-not-mine:
     steps:
       - step: Marc tries to colour Mitchell's own to-do
-        as: { app: todo, uid: 5, name: "Marc Demo" }
+        as: { app: nodo, uid: 5, name: "Marc Demo" }
         do: { record: $plumber, action: set_color, args: { color: 3 } }
         fails: "You are not on this to-do"
 

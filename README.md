@@ -10,7 +10,7 @@ working with Odoo stopped.
 
 ## What's there
 
-- **Board** (`web/todo/`, served by the `todo` API): your to-dos in your own columns, with quick add
+- **Board** (the To-do section of `web/nodo/`, served by the `nodo` API): your to-dos in your own columns, with quick add
   (`Call Bob #Work @Marc !`), stars, done, drag between columns, search, filters and group-by, a
   list view with editing in place, archive, duplicate and delete. It has keyboard shortcuts, works on
   a phone, and updates live when someone changes a to-do in Odoo.
@@ -38,7 +38,7 @@ build is, and `agents/` holds the specs, decisions and reviews.
 ## Running it
 
 Open this folder in Vantage. It needs `SECRET_ODOO_URL` in `.env`, a `postgres://` URL to the Odoo
-database. Vantage asks for it. The web board runs at the `todo` API's address once its dev
+database. Vantage asks for it. The web board runs at the `nodo` API's address once its dev
 container is started. `ingress.sh` builds the local session store and the email audit log
 (`data/sessions.db`).
 
@@ -54,7 +54,7 @@ and API key there and change the request body in `table/email_out.yaml` (one exp
 <https://nodo.demo.vantage-ui.com> runs the board on Odoo Community 20's demo data. The sign-in
 page lists Odoo's demo accounts, Mitchell Admin (`admin`/`admin`) and Marc Demo (`demo`/`demo`):
 click one to fill in the login and password, then click Sign in. The list appears because
-`web/todo/public/config/settings.json` sets `"demoLogins": true`. A deployment with real people
+`web/nodo/public/config/settings.json` sets `"demoLogins": true`. A deployment with real people
 mounts its own `/config/settings.json` without it.
 
 - **Reset every night.** At 04:00 UTC `.github/workflows/seed.yaml` packs `seed/master` into the
@@ -77,7 +77,7 @@ mounts its own `/config/settings.json` without it.
   `tests/access/identities.yaml` with the sign-in passwords, which is not committed.
 - `tests/notify.sql`: the change notifications nodo-4 adds to the Odoo database. They add no
   tables or columns.
-- `web/todo`: `npm test` (unit tests) and `npm run build` (type check and build).
+- `web/nodo`: `npm test` (unit tests) and `npm run build` (type check and build).
 
 ## Changes come in as pull requests
 

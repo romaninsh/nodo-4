@@ -1,6 +1,6 @@
 # Personal stages (board columns): each person sees and changes only their own.
 # 5 = Mitchell's Inbox, 12 = Marc's Inbox.
-app: todo
+app: nodo
 table: personal_stage
 cases:
   - name: Marc sees his own columns

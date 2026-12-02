@@ -1,6 +1,6 @@
 # The form's detail read (description and versions): the same rule as `todo`, and no writes.
 # 67 is Mitchell's alone, 69 is Marc's alone, 73 is shared.
-app: todo
+app: nodo
 table: todo_detail
 cases:
   - name: Mitchell reads his own to-do's description

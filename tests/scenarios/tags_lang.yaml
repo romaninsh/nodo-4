@@ -16,7 +16,7 @@ vars:
 scenarios:
 
   french-reader:
-    session: { app: todo, uid: 5, name: "Marc Demo", lang: fr_FR }
+    session: { app: nodo, uid: 5, name: "Marc Demo", lang: fr_FR }
     clock: 2026-11-29T05:00:00Z
     steps:
       - step: Marc, reading in French, renames "Liste de Marc" to "Liste de courses"
@@ -51,7 +51,7 @@ scenarios:
           - 'marcs.name == #{ en_US: "Liste de courses", fr_FR: "Liste de courses" }'
 
   english-reader:
-    session: { app: todo, uid: 2, name: "Mitchell Admin", lang: en_US }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", lang: en_US }
     clock: 2026-11-29T05:30:00Z
     steps:
       - step: 'Mitchell quick adds "Buy bread #errands": Errands is linked, no tag created'

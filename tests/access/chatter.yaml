@@ -1,7 +1,7 @@
 # Chatter rows (followers, messages, notifications): read on my to-dos only, written only
 # by the board's actions (quick_add, toggle_done, set_priority), never directly.
 # Follower 235 / message 1362 are on Mitchell's 67; follower 239 / message 1366 on Marc's 69.
-app: todo
+app: nodo
 cases:
   - name: Marc reads the followers of his to-do
     table: follower

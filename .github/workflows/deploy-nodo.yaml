@@ -1,4 +1,4 @@
-# The To-do web app (api/todo.yaml with web/todo on vantage-server, ./Dockerfile) to Cloud Run as
+# The nodo staff web app (api/nodo.yaml with web/nodo on vantage-server, ./Dockerfile) to Cloud Run as
 # nodo-vg (https://nodo.demo.vantage-ui.com), on every merge to main that changes it. It took over
 # romaninsh/nodo-vg's live slot. Auth: Workload Identity Federation as github-nodo-vg
 # (vantage-terraform; it admits only romaninsh/nodo-4's protected main); the database URL comes
@@ -15,7 +15,7 @@ on:
       - 'datasource/**'
       - 'action/**'
       - 'lib/**'
-      - 'web/todo/**'
+      - 'web/nodo/**'
       - 'tests/schema.sql'
       - 'tests/notify.sql'
       - 'tests/ws_probe.mjs'

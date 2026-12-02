@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=./api-schema-1.json
-title: To-do
+title: nodo
 entities:
   - name: todos
     observe: todo

@@ -2,7 +2,7 @@
 # row isn't even readable (tests/access/todo.yaml), and over the API every action on it
 # answers "no record" (tests/api/cross_user.mjs). Each body also checks "I am an assignee".
 # 67 is Mitchell's alone, 69 Marc's alone.
-app: todo
+app: nodo
 table: todo
 cases:
   - name: Marc is offered the actions on his own to-do

@@ -1,7 +1,7 @@
 # The calendar's shaded holidays (chunk 08, Q-K4): my company's public holidays, read-only.
 # Mitchell and Marc are both in company 1; companies 2 and 3 have their own Christmas Day rows
 # (leaves 58, 45), which never reach them.
-app: todo
+app: nodo
 table: unusual_day
 cases:
   - name: Mitchell sees his company's Christmas Day

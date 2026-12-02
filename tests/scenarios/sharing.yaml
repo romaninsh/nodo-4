@@ -29,7 +29,7 @@ scenarios:
   # Odoo: tick rows, edit the Assignees cell of one, Save → "Field: Assignees / Add: Marc Demo"
   # → Update. The change is a delta (LINK / UNLINK commands), applied to every ticked row.
   multi-edit-assignees:
-    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-11-28T18:10:26Z
     steps:
       - step: Mitchell ticks both to-dos, adds Marc in the Assignees cell and confirms Update
@@ -144,7 +144,7 @@ scenarios:
   # colleague) can be assigned, as they are the only ones who can mention, follow or sign in.
   # Odoo lets Monica Light be assigned (internal) though she has no To-do menu.
   colleagues-only-assignees:
-    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-11-28T18:20:00Z
     steps:
       - step: Mitchell adds Monica Light on the form and clicks Save
@@ -172,7 +172,7 @@ scenarios:
   # Odoo: a follower reads a private to-do by link and may post on it; project users may even
   # edit it. Ours keeps every write to assignees (Q-S1 decides the reads). This guards the writes.
   follower-cannot-save:
-    session: { app: todo, uid: 8, name: "Sam Newman" }
+    session: { app: nodo, uid: 8, name: "Sam Newman" }
     clock: 2026-11-28T18:30:00Z
     steps:
       - step: Sam, who follows Analyst3 but isn't on it, tries to rename it

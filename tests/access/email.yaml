@@ -3,7 +3,7 @@
 # (tests/scenarios/email.yaml). Real rows: to-do 195 is Mitchell's alone; its message 5177
 # (by Mitchell) has Odoo's failed emails to Marc (notification 287, queued email 269) and
 # Monica (288, 270). To-do 213 is Mitchell's, Marc follows it only.
-app: todo
+app: nodo
 cases:
   - name: Mitchell reads the email notifications of his to-do's message
     table: notification
@@ -84,6 +84,6 @@ cases:
     action: send_again
     expect: offered
 
-# Not here: send_email, deliver_email and the provider table email_out aren't in api/todo.yaml
+# Not here: send_email, deliver_email and the provider table email_out aren't in api/nodo.yaml
 # at all, so no client can call or write them; an access case on email_out would really send
 # (a REST write can't be rolled back).

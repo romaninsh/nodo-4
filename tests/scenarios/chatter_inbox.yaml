@@ -12,7 +12,7 @@ vars:
 
 scenarios:
   read-and-unread:
-    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-11-28T12:20:00Z
     steps:
       - step: Mitchell reads Marc's note that mentioned him

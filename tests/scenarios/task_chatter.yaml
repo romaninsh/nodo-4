@@ -32,7 +32,7 @@ scenarios:
 
   # Marc follows 227 but isn't assigned: a Project user, so Odoo lets him write it.
   marc-on-a-task-he-follows:
-    session: { app: todo, uid: 5, name: "Marc Demo" }
+    session: { app: nodo, uid: 5, name: "Marc Demo" }
     clock: 2026-11-29T11:00:00Z
     steps:
       - step: Marc unfollows Office Design's task
@@ -107,7 +107,7 @@ scenarios:
   # Monica reads Office Design's tasks (portal project) but isn't a Project user: read only.
   # (She can't sign in to nodo-4 today, no To-do group; her rule is checked here.)
   monica-reads-a-task:
-    session: { app: todo, uid: 6, name: "Monica Light" }
+    session: { app: nodo, uid: 6, name: "Monica Light" }
     clock: 2026-11-29T11:00:00Z
     steps:
       - step: Monica changes her own notification preferences
@@ -139,7 +139,7 @@ scenarios:
 
   # 60 is Research & Development's (team members only: Mitchell); Marc neither follows nor is on it.
   task-marc-cant-read:
-    session: { app: todo, uid: 5, name: "Marc Demo" }
+    session: { app: nodo, uid: 5, name: "Marc Demo" }
     steps:
       - step: Marc tries to follow it
         do: { record: $rnd_other, action: follow }
@@ -153,7 +153,7 @@ scenarios:
 
   # To-do privacy is unchanged: Mitchell's own to-do stays his.
   todo-stays-private:
-    session: { app: todo, uid: 5, name: "Marc Demo" }
+    session: { app: nodo, uid: 5, name: "Marc Demo" }
     steps:
       - step: Marc tries to follow Mitchell's to-do
         do: { record: $my_todo, action: follow }
@@ -164,7 +164,7 @@ scenarios:
 
   # Templates are never read here, as the SQL rule on `task` (security review of PR #8).
   template-task:
-    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     steps:
       - step: Mitchell, a project manager, tries to save a template task
         do: { record: $template_task, action: save_task, args: { priority: "1" } }
@@ -179,7 +179,7 @@ scenarios:
   # save_task's new assignees pass Odoo's Assignees filter: active internal users of the task's
   # company (security review of PR #8). 501 is in company 2; Sam is in company 1 only.
   save-task-assignee-company:
-    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-11-29T11:00:00Z
     steps:
       - step: Mitchell adds Marc, who works for every company

@@ -1,7 +1,7 @@
 # Assignee rows: everyone on a to-do sees its assignees; each moves only their own card,
 # and nobody adds themselves (or others) to someone else's to-do.
 # Rows: 37 = Mitchell on 67; 44 = Mitchell on shared 73; 45 = Marc on shared 73.
-app: todo
+app: nodo
 table: todo_user
 cases:
   - name: Marc sees Mitchell's row on their shared to-do

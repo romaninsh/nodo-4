@@ -33,7 +33,7 @@ scenarios:
 
   # ---------------------------------------------------------------- schedule, edit, done, cancel
   activities:
-    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-11-28T16:39:37Z
     steps:
       - step: Mitchell schedules a Call for Marc
@@ -351,7 +351,7 @@ scenarios:
 
   # ---------------------------------------------------------------- Mark Done in the dialog
   done-at-once:
-    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-11-28T16:41:04Z
     steps:
       - step: Mitchell logs a call he just made, with a note and feedback
@@ -392,7 +392,7 @@ scenarios:
 
   # ---------------------------------------------------------------- Add a To-Do from anywhere
   add-a-todo:
-    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-11-28T16:37:18Z
     steps:
       - step: Mitchell adds a to-do from anywhere
@@ -607,7 +607,7 @@ scenarios:
       - step: Sam, who has no columns yet, adds a to-do from anywhere
         # project_task.py:create → _populate_missing_personal_stages: the 7 default stages
         # first, then the to-do in the first one (Inbox)
-        as: { app: todo, uid: 8, name: "Sam Newman" }
+        as: { app: nodo, uid: 8, name: "Sam Newman" }
         do:
           action: create_todo_from_anywhere
           args: { summary: "Analyst4: Sam's first", date_deadline: "2026-12-02" }

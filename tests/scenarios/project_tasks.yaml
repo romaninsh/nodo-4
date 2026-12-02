@@ -14,7 +14,7 @@ vars:
 scenarios:
 
   project-task-untouched:
-    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-11-28T11:00:00Z
     steps:
       - step: Mitchell drags Call the plumber into This Week, where the project task also sits
@@ -67,21 +67,21 @@ scenarios:
 
   # Each board action, pointed at the project task directly, is refused before it writes.
   project-task-move-refused:
-    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     steps:
       - step: A client sends move_card for the project task
         do: { record: $pt, action: move_card, args: { stage_id: 8 } }
         fails: "Only to-dos can be changed here, not project tasks"
 
   project-task-priority-refused:
-    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     steps:
       - step: A client sends set_priority for the project task
         do: { record: $pt, action: set_priority, args: { priority: "1", exact: true } }
         fails: "Only to-dos can be changed here, not project tasks"
 
   project-task-multi-edit-refused:
-    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     steps:
       - step: A client sends multi_edit with the project task among the ids
         do: { action: multi_edit, args: { ids: [68, 200], field: "priority", value: "2" } }
@@ -92,14 +92,14 @@ scenarios:
           - pt.priority == "3"
 
   project-task-duplicate-refused:
-    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     steps:
       - step: A client sends duplicate for the project task
         do: { record: $pt, action: duplicate }
         fails: "Only to-dos can be changed here, not project tasks"
 
   project-task-archive-refused:
-    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     steps:
       - step: A body calls archive with the project task
         do: |
@@ -107,7 +107,7 @@ scenarios:
         fails: "Only to-dos can be changed here, not project tasks"
 
   project-task-delete-refused:
-    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     steps:
       - step: A body calls delete_todo with the project task
         do: |
@@ -121,7 +121,7 @@ scenarios:
 
   # Chunk 04: activities go on to-dos only.
   project-task-activity-refused:
-    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     steps:
       - step: A client sends schedule_activity for the project task
         do: { record: $pt, action: schedule_activity, args: { activity_type_id: 4, summary: "x" } }
@@ -180,7 +180,7 @@ scenarios:
   # (convert_to_task) is in convert_nodo.yaml, on fixture `convert`.
   # Spec: agents/chunks/09-convert/notes/convert.md, after-conversion.md.
   converted-in-odoo:
-    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-11-29T05:00:00Z
     steps:
       - step: Mitchell converts Call the plumber into a task of Research & Development in Odoo

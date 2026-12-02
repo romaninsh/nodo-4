@@ -25,7 +25,7 @@ scenarios:
 
   # ---------------------------------------------------------------- create side effects
   quick-add:
-    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-11-28T08:17:32Z
     steps:
       - step: Mitchell quick adds a plain to-do in Today
@@ -158,7 +158,7 @@ scenarios:
 
   # ---------------------------------------------------------------- keyword grammar
   keywords:
-    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-11-28T08:18:05Z
     steps:
       - step: Tags and users in the middle count when the title ends with a keyword
@@ -255,7 +255,7 @@ scenarios:
 
   # ---------------------------------------------------------------- mark as done
   toggle-done:
-    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-11-28T08:19:32Z
     steps:
       - step: Mitchell marks Change left screen cable done
@@ -308,7 +308,7 @@ scenarios:
 
   # ---------------------------------------------------------------- move, reorder, priority
   move-and-priority:
-    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-11-28T08:20:38Z
     steps:
       - step: Mitchell drags Call the plumber from Today to This Week, below Change left screen cable
@@ -394,7 +394,7 @@ scenarios:
   move-not-mine:
     steps:
       - step: Marc drags Mitchell's card into his own This Week column
-        as: { app: todo, uid: 5, name: "Marc Demo" }
+        as: { app: nodo, uid: 5, name: "Marc Demo" }
         do: { record: $plumber, action: move_card, args: { stage_id: 14 } }
         fails: "You are not on this to-do"
 
@@ -434,7 +434,7 @@ scenarios:
   # ---------------------------------------------------------------- round 2: list edits
   # notes/list-view.md. Seen in Odoo on to-do 142 (messages 5036-5038).
   list-edits:
-    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-11-28T09:08:03Z
     steps:
       - step: Mitchell adds a line under Today in the list
@@ -517,7 +517,7 @@ scenarios:
   # ---------------------------------------------------------------- round 2: archive, duplicate, delete
   # notes/archive-duplicate-delete.md. Seen in Odoo on 138 → 141.
   archive-duplicate-delete:
-    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-11-28T09:03:57Z
     steps:
       - step: Mitchell duplicates Empty Trash Bins
@@ -586,7 +586,7 @@ scenarios:
   # ---------------------------------------------------------------- round 2: first sign-in
   # notes/first-sign-in-columns.md. Sam (uid 8) is internal and has no columns in the fixture.
   first-sign-in:
-    session: { app: todo, uid: 8, name: "Sam Newman" }
+    session: { app: nodo, uid: 8, name: "Sam Newman" }
     clock: 2026-11-28T09:10:00Z
     steps:
       - step: Sam opens To-do for the first time

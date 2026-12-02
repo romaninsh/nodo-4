@@ -34,14 +34,14 @@
 - **NOTIFY triggers for live updates**: allowed (statement-level NOTIFY triggers on the tables we show; no structure).
 - **Odoo sign-in (2026-11-29)**: when the browser restarts, the user lets agents sign in to the
   local Odoo demo themselves as Mitchell Admin with Odoo's demo default login (never written in
-  the repo). Tab 0 = Odoo, tab 1 = nodo-4 at http://127.0.0.1:50500 (start `todo`'s web dev
+  the repo). Tab 0 = Odoo, tab 1 = nodo-4 at the `nodo` API's URL from `api_status` (start `nodo`'s web dev
   container first if `web_dev_status` says stopped).
 - **Browser tabs rule (learned 2026-11-28)**: never close a tab a sub-agent may still be using;
   closing one shifts the tab indices and the next navigation can land in the user's Odoo tab.
   Close extra tabs only when no sub-agent that uses the browser is running.
 - **Browser**: Playwright MCP (visible Chrome). The Odoo tab (tab 0) is signed in by the user;
   never navigate it away from Odoo, never close it. Other pages open in new tabs.
-- **UI library**: shadcn/ui (Tailwind + Radix), in `web/todo/`.
+- **UI library**: shadcn/ui (Tailwind + Radix), in `web/nodo/` (folder `web/todo/` until the 2026-12-02 rename).
 - **Screens**: familiar, improved where it helps: Odoo's columns, cards, words and order, but
   fewer clicks to add and a real phone layout (2026-11-28).
 - **Look**: close to Odoo's colours: its purple accent, its tag colour palette, star yellow;
