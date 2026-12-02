@@ -76,6 +76,16 @@ cases:
     as: users.demo
     list: { count: 4, where: { project_id: 1 } }
 
+  - name: Marc can't list the columns of a team-members-only project he isn't on
+    table: project_column
+    as: users.demo
+    list: { count: 0, where: { project_id: 2 } }
+
+  - name: Mitchell lists Research & Development's columns
+    table: project_column
+    as: users.admin
+    list: { count: 4, where: { project_id: 2 } }
+
   # The board's row actions on a task Marc can read (a portal project's).
   - name: Marc is offered the move on Office Design's task
     table: board_task

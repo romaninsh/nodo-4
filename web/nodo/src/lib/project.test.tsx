@@ -2,7 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { useRef } from "react";
 import { eventsToast, hours, nextOccurrenceText, projectDates, projectWhere, statusOf, PROJECT_DEFAULT } from "./project";
-import { lastArea, rememberArea } from "./routes";
+import { MemoryRouter } from "react-router";
+import { TODO_HOME, lastArea, rememberArea } from "./routes";
+import { AreaSwitcher } from "@/components/AreaSwitcher";
+import { deadlineLabel, shortDate } from "./format";
 import { convertToast } from "./task";
 import { sendAgainOutcome } from "./email";
 import { Board } from "@/components/board/Board";
@@ -59,6 +62,13 @@ describe("project helpers (P01)", () => {
     expect(hours(-184.5)).toBe("-184h 30m");
     expect(hours(24)).toBe("24h");
   });
+  it("keeps the panel's deadline and milestone dates short", () => {
+    const now = new Date(2026, 11, 2, 10, 0);
+    expect(deadlineLabel(new Date(2026, 10, 30, 0, 44).toISOString(), now).label).toBe("2 days ago · Nov 30, 12:44 AM");
+    expect(deadlineLabel(new Date(2027, 0, 5, 9, 0).toISOString(), now).label).toBe("Next month · Jan 5, 2027, 9:00 AM");
+    expect(shortDate("2028-11-28", now)).toBe("Nov 28, 2028");
+    expect(shortDate("2026-12-24", now)).toBe("Dec 24");
+  });
   it("says what a move queued for the customer (Q-B6)", () => {
     expect(eventsToast(["rating_request"], "Done", "Joel Willis")).toBe("Moved to Done. Joel Willis will be asked for a rating.");
     expect(eventsToast([], "In Progress", "Joel Willis")).toBeUndefined();
@@ -73,6 +83,23 @@ describe("project helpers (P01)", () => {
     expect(lastArea()).toBe("project");
     rememberArea("todo");
     expect(lastArea()).toBe("todo");
+  });
+});
+
+describe("AreaSwitcher", () => {
+  it("names the current area and lists the others", async () => {
+    render(<MemoryRouter><AreaSwitcher current="project" show /></MemoryRouter>);
+    const trigger = screen.getByRole("button", { name: /Area: Project/ });
+    expect(trigger.textContent).toBe("Project ");
+    fireEvent.keyDown(trigger, { key: "Enter" });
+    const items = await screen.findAllByRole("menuitem");
+    expect(items.map((i) => i.textContent)).toEqual(["To-do"]);
+    expect(items[0]!.getAttribute("href")).toBe(TODO_HOME);
+    expect(lastArea()).toBe("project");
+  });
+  it("is hidden from people without Project", () => {
+    const { container } = render(<MemoryRouter><AreaSwitcher current="todo" show={false} /></MemoryRouter>);
+    expect(container.textContent).toBe("");
   });
 });
 

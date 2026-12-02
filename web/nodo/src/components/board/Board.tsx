@@ -60,7 +60,10 @@ function BoardView<C extends BoardCard>({ source, searchRef, onError, onHelp, ne
   // Keyboard: single keys only when not typing.
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
   keys.current = (e: KeyboardEvent) => {
-    if (document.querySelector("[role=dialog]")) return;
+    // An open menu (the area switcher, a card's menu) has the keys: arrows and Enter are its.
+    if (document.querySelector("[role=dialog], [role=menu]")) return;
+    // Enter on a button or link presses it, not the focused card.
+    if (e.key === "Enter" && e.target instanceof Element && e.target.closest("button, a")) return;
     if (e.key === "Escape") {
       setAdding(undefined);
       source.keys.escape?.();

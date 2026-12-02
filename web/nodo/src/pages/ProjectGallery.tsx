@@ -9,6 +9,7 @@ import { ProjectRow, GRID, type ProjectRowData, type ProjectLookups } from "@/co
 import { eventsToast } from "@/lib/project";
 import { BAR_STATES, MENU_STATES, STATE_STYLE, stateLabel as stateWord } from "@/lib/task";
 import { cn } from "@/lib/utils";
+import { AreaSwitcher } from "@/components/AreaSwitcher";
 
 // /gallery, the Project area (P01): the shared board with a project source, the task card in
 // every state, the state menu, the column cues, the quick add, and the projects overview's
@@ -110,8 +111,6 @@ function BoardDemo({ empty, noStages }: { empty?: boolean; noStages?: boolean })
     renderQuickAdd: (column, ctx) => (
       <TaskQuickAdd
         column={column.label}
-        emails={(column as Col).stage.hasTemplate}
-        customer="Joel Willis"
         people={[{ id: "5", login: "demo", name: "Marc Demo" }, { id: "2", login: "admin", name: "Mitchell Admin" }]}
         tagNames={["Design", "Bug"]}
         onClose={ctx.close}
@@ -235,6 +234,21 @@ export function ProjectGallery() {
           </div>
           <StateMenuPreview state="02_changes_requested" />
           <TaskStateButton state="02_changes_requested" labelled onPick={() => {}} />
+        </div>
+      </section>
+      <section className="mb-10" id="area-switcher">
+        <h2 className="text-lg font-semibold">Area switcher</h2>
+        <p className="mb-2 text-sm text-muted-foreground">One dropdown just before New, naming the current area; opening it lists the other areas (Project users only). Enter or a click opens, arrows move, Esc closes.</p>
+        <div className="flex flex-wrap items-center gap-6">
+          <span className="flex items-center gap-2 rounded-md border px-3 py-2">
+            <AreaSwitcher current="project" show /> <span className="text-sm text-muted-foreground">on Project screens</span>
+          </span>
+          <span className="flex items-center gap-2 rounded-md border px-3 py-2">
+            <AreaSwitcher current="todo" show /> <span className="text-sm text-muted-foreground">on To-do screens</span>
+          </span>
+          <span className="flex items-center gap-2 rounded-md border px-3 py-2">
+            <AreaSwitcher current="project" show phone /> <span className="text-sm text-muted-foreground">phone (44 px)</span>
+          </span>
         </div>
       </section>
       <section className="mb-10" id="column-cues">

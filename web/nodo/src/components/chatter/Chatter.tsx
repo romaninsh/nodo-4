@@ -7,7 +7,7 @@ import { useDb } from "../../db";
 import type { Chatter as ChatterRow } from "../../vantage.gen";
 import { ChatterView } from "./ChatterView";
 import { useActivityHub } from "../activities/ActivityHub";
-import { ChatterActivities } from "../activities/live";
+import { ChatterActivities, TaskActivities } from "../activities/live";
 import { isMac } from "@/lib/activities";
 import { emailStates, sendAgainOutcome, type SendOutcome } from "@/lib/email";
 import type { ChatterActions, ChatterData, Draft, Follower, Subtype } from "./types";
@@ -228,7 +228,7 @@ const Core = observer(({ todoId, uid, draft, onDraft, phone, follower: todoFollo
       onDraft={onDraft}
       phone={phone}
       onActivity={hub && !follower ? () => hub.schedule(todoId) : undefined}
-      activities={hub ? <ChatterActivities todoId={todoId} phone={phone} readOnly={follower} /> : undefined}
+      activities={task ? <TaskActivities taskId={todoId} phone={phone} /> : hub ? <ChatterActivities todoId={todoId} phone={phone} readOnly={follower} /> : undefined}
     />
   );
 });

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { CircleHelp, Mail, X } from "lucide-react";
+import { CircleHelp, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -15,12 +15,10 @@ export type QuickAddTaskResult = { ok: true; id: string; events: string[] } | { 
 
 // A project column's quick add (quick-add-task.md): Task Title with To-do's keywords and an
 // Assignees box (empty by default, as Odoo's), Add (Enter, stays open for the next), Edit (adds,
-// then opens it in the panel), Esc closes. On a column that emails the customer, a line says so
-// (the user's Q-B6). `submit` runs quick_add_task (the gallery passes a stub).
+// then opens it in the panel), Esc closes. `submit` runs quick_add_task (the gallery passes a
+// stub).
 export function TaskQuickAdd({
   column,
-  emails,
-  customer,
   people,
   tagNames,
   submit,
@@ -32,8 +30,6 @@ export function TaskQuickAdd({
   onArrowDown,
 }: {
   column: string;
-  emails?: boolean;
-  customer?: string | null;
   people: Person[];
   tagNames: string[];
   submit: (name: string, userIds: number[]) => Promise<QuickAddTaskResult>;
@@ -171,11 +167,6 @@ export function TaskQuickAdd({
           Close
         </Button>
       </div>
-      {emails && (
-        <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-          <Mail className="size-3" /> Adding here emails {customer || "the customer"} that the request was received
-        </p>
-      )}
       {pending.map((x) => (
         <div key={x.key} aria-live="polite" className="mt-2 rounded-md border border-dashed bg-card px-3 py-2 text-sm font-semibold text-muted-foreground">
           {x.name} <span className="font-normal">· adding…</span>

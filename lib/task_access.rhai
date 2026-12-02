@@ -156,6 +156,17 @@ fn require_task_write(assignees, followers, t, person) {
     if level != "write" { fail("Only project users can change tasks"); }
 }
 
+// Can `person` read project task `t` (a `task` row) under Odoo's task rules? The cheap check
+// first (privacy, membership, manager), then assignee and follower rows only when needed.
+fn can_read_task(assignees, followers, t, person) {
+    if task_level(t, person, false, false) != () { return true; }
+    if t == () || person == () || t.project_id == () { return false; }
+    let tid = parse_int(`${t.id}`);
+    let assignee = is_assignee(assignees, tid, parse_int(`${person.id}`));
+    let follower = !assignee && fl::is_following(followers, "project.task", tid, person.partner_id);
+    task_level(t, person, assignee, follower) != ()
+}
+
 // The message `mid` (a `messages` handle), refused unless it is on record (model, res_id).
 fn message_on(messages, mid, model, res_id) {
     let msg = messages.get(mid);

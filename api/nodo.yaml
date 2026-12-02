@@ -56,7 +56,7 @@ entities:
     deny: { actions: [insert, update, delete] }
     params:
       columns: [name, priority, state, active, color, project_id, project_name, stage_id, stage_name, stage_bar, partner_id, partner_name, sale_line_id, sale_line_label, date_deadline, duration_tracking, description, tag_ids, tag_names, assignee_ids, can_edit, write_date,
-        milestone_name, subtask_count, closed_subtask_count, is_blocked, recurring_task]
+        milestone_name, milestone_deadline, milestone_late, subtask_count, closed_subtask_count, is_blocked, recurring_task]
       row_actions: [save_task]
     api: { list: false }
   # P01: a project's board (project-board.md "Data"): its cards, filtered and ordered by the
@@ -120,6 +120,15 @@ entities:
     params:
       columns: [res_id, activity_type_id, activity_type.label, activity_type.icon, summary, note, date_deadline, user_id, user_tz, create_uid, create_date, active]
       filter: [res_id, active, user_id]
+      default_sort: date_deadline
+    api: { sortable: [date_deadline, id] }
+  # P01: a project task's planned activities, read-only, in its chatter (panel and page).
+  - name: task_activities
+    observe: task_activity
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [res_id, activity_type_id, activity_type.label, activity_type.icon, summary, note, date_deadline, user_id, user_tz, create_uid, create_date, active]
+      filter: [res_id, active]
       default_sort: date_deadline
     api: { sortable: [date_deadline, id] }
   - name: activity_cells

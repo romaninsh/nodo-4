@@ -184,8 +184,6 @@ const ProjectBoardCore = observer(({ uid, onSignedOut }: { uid: number; onSigned
       return (
         <TaskQuickAdd
           column={column.label}
-          emails={c.stage.has_template === true}
-          customer={project?.partner_name}
           people={colleagues}
           tagNames={tags.items.map((x) => x.name_local ?? x.label ?? "")}
           focusToken={ctx.focusToken}

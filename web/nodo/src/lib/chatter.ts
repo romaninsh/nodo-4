@@ -111,6 +111,7 @@ export function mentionQuery(text: string, caret: number): { start: number; quer
 export function editableText(html: string): string {
   const doc = new DOMParser().parseFromString(`<div>${html}</div>`, "text/html");
   const root = doc.body.firstElementChild!;
+  expandTracking(root);
   root.querySelectorAll("span.o-mail-Message-edited").forEach((s) => s.remove());
   root.querySelectorAll("br").forEach((b) => b.replaceWith("\n"));
   const blocks = [...root.querySelectorAll("p, div")];
@@ -143,6 +144,33 @@ const DOT = '<circle cx="12" cy="12" r="4"/>';
 const actIcon = (name: string) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ACT_ICON_PATHS[name] ?? DOT}</svg>`;
 
+// Odoo's demo stores some tracking lines compactly: `old<b>new</b><i>Field</i>` with nothing
+// between the parts (one line per <p>, or lines split by <br>). Shown as our own tracking lines
+// are written: "old → new (Field)", an empty value as "None". Only a <b> directly followed by
+// an <i> is touched, so our own `old → <b>new</b> <i>(Field)</i>` lines stay as they are.
+export function expandTracking(root: Element) {
+  const doc = root.ownerDocument;
+  for (const b of [...root.querySelectorAll("b")]) {
+    const i = b.nextSibling;
+    if (!(i instanceof Element) || i.tagName !== "I") continue;
+    // The whole line must be the compact shape: plain text, <b>, <i>, then the line's end (a
+    // written note with bold then italic words keeps its look).
+    const after = i.nextSibling;
+    if (after && !(after instanceof Element && after.tagName === "BR") && !(after.nodeType === 3 && !(after.textContent ?? "").trim() && !after.nextSibling)) continue;
+    // The old value: the text from the line's start (the block's start or a <br>) up to <b>.
+    const before: ChildNode[] = [];
+    for (let n = b.previousSibling; n && !(n instanceof Element && n.tagName === "BR"); n = n.previousSibling) before.unshift(n);
+    if (before.some((n) => n.nodeType !== 3)) continue;
+    const old = before.map((n) => n.textContent ?? "").join("").trim();
+    if (old.endsWith("→")) continue;
+    before.forEach((n) => n.remove());
+    b.before(`${old || "None"} → `);
+    if (!(b.textContent ?? "").trim()) b.textContent = "None";
+    b.after(" ");
+    i.textContent = `(${(i.textContent ?? "").trim()})`;
+  }
+}
+
 const DROP_TAGS = new Set(["SCRIPT", "STYLE", "IFRAME", "OBJECT", "EMBED", "FORM", "INPUT", "BUTTON", "TEXTAREA", "SELECT", "LINK", "META", "BASE"]);
 
 // A stored body made safe to show: no scripts, handlers or javascript: links; links open in a
@@ -150,6 +178,7 @@ const DROP_TAGS = new Set(["SCRIPT", "STYLE", "IFRAME", "OBJECT", "EMBED", "FORM
 export function safeBody(html: string): string {
   const doc = new DOMParser().parseFromString(`<div>${html}</div>`, "text/html");
   const root = doc.body.firstElementChild!;
+  expandTracking(root);
   const walk = (el: Element) => {
     for (const child of [...el.children]) {
       if (DROP_TAGS.has(child.tagName)) {

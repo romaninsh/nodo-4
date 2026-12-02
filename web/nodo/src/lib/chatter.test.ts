@@ -77,3 +77,29 @@ describe("chatter rules", () => {
     expect(sizeLabel(38883)).toBe("38 KB");
   });
 });
+
+// Odoo demo's compact tracking bodies (21 rows, e.g. task 30's message 1271), shown as ours.
+describe("compact tracking lines", () => {
+  const text = (html: string) => new DOMParser().parseFromString(`<div>${safeBody(html)}</div>`, "text/html").body.textContent;
+  it("one line in a <p>", () => {
+    expect(safeBody("<p>New<b>In Progress</b><i>Stage</i></p>")).toBe("<p>New → <b>In Progress</b> <i>(Stage)</i></p>");
+    expect(editableText("<p>In Progress<b>Done</b><i>Stage</i></p>")).toBe("In Progress → Done (Stage)");
+  });
+  it("several <p> lines", () => {
+    expect(text("<p>New<b>In Progress</b><i>Stage</i></p><p>Bob<b>Ann</b><i>Assignee</i></p>")).toBe("New → In Progress (Stage)Bob → Ann (Assignee)");
+  });
+  it("lines split by <br>", () => {
+    expect(safeBody("<p>New<b>Done</b><i>Stage</i><br>1<b>3</b><i>Priority</i></p>")).toBe("<p>New → <b>Done</b> <i>(Stage)</i><br>1 → <b>3</b> <i>(Priority)</i></p>");
+  });
+  it("an empty value is None", () => {
+    expect(text("<p><b>Dec 10</b><i>Deadline</i></p>")).toBe("None → Dec 10 (Deadline)");
+    expect(text("<p>Dec 10<b></b><i>Deadline</i></p>")).toBe("Dec 10 → None (Deadline)");
+  });
+  it("leaves our own lines and written notes alone", () => {
+    const ours = "<div>In Progress → <b>Done</b> <i>(State)</i>\n</div>";
+    expect(safeBody(ours)).toBe(ours);
+    const note = "<p>Please <b>read</b><i>this</i> today</p>";
+    expect(safeBody(note)).toBe(note);
+    expect(safeBody("<p>See <a href=\"https://x.y/\">x</a><b>now</b><i>ok</i></p>")).not.toContain("→");
+  });
+});

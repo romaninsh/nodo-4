@@ -200,6 +200,32 @@ scenarios:
           - 'table("message").where("res_id", 34).count() == 0'
           - '`${t34.date_last_stage_update}`.contains("2026-11-28")'
 
+  # Odoo's board resequences only the cards the user sees: a task Marc can't read keeps its
+  # sequence and write stamps (security review, P01). Office Design made team-members-only
+  # (Marc isn't a member): he reads 232 (follower) and 233 (assignee), not 30, 32, 34, 33.
+  move-skips-unreadable-cards:
+    session: { app: nodo, uid: 5, name: "Marc Demo" }
+    clock: 2026-12-02T01:30:00Z
+    steps:
+      - step: Marc drags AnalystP01 from New to the top of In Progress
+        before: |
+          for t in [t30, t32, t33, t34, t232, t233] { set(t, #{ project_privacy: "followers" }); }
+        do: { record: $c232, action: move_task, args: { stage_id: 2 } }
+        assert:
+          - t232.stage_id == 2
+          - t232.write_uid == 5
+          # the cards he can't read: untouched
+          - t30.sequence == 1
+          - t32.sequence == 2
+          - t34.sequence == 3
+          - t33.sequence == 4
+          - t30.write_uid == 2
+          - '`${t30.write_date}`.contains("2026-12-02T01:13:11")'
+          - '`${t33.write_date}`.contains("2026-12-02T01:13:11")'
+          # the column he sees (232 on top, then 233) renumbered from its smallest sequence
+          - t232.sequence == 10
+          - t233.sequence == 11
+
   # ---- The state button and the stars on a card (card-actions.md) ----------------------------
   # Odoo, 01:15:10: 232 In Progress → Changes Requested from the card (message 5340).
   set-state-from-card:

@@ -37,10 +37,27 @@ export function relativeDeadline(iso: string, now = new Date()) {
 // One deadline format for the board, the list and the form: the relative words, then the
 // date and time ("In 6 days · 12/4/2026, 10:00 AM"). A deadline picked without a time is 09:00.
 export const DEFAULT_DEADLINE_TIME = "09:00";
-export function deadlineLabel(iso: string) {
-  const r = relativeDeadline(iso);
+// The form's label is compact so it fits one line ("2 days ago · Nov 30, 12:44 AM", the year
+// only when it isn't this year); `at` is the full date and time, for the tooltip.
+export function deadlineLabel(iso: string, now = new Date()) {
+  const r = relativeDeadline(iso, now);
   const at = new Date(iso).toLocaleString("en-US", { dateStyle: "short", timeStyle: "short" });
-  return { ...r, at, label: `${r.text} · ${at}` };
+  return { ...r, at, label: `${r.text} · ${shortDateTime(iso, now)}` };
+}
+
+// "Nov 30, 12:44 AM"; "Nov 30, 2027, 9:00 AM" in another year.
+export function shortDateTime(iso: string, now = new Date()) {
+  const d = new Date(iso);
+  const year = d.getFullYear() !== now.getFullYear() ? { year: "numeric" as const } : {};
+  return d.toLocaleString("en-US", { month: "short", day: "numeric", ...year, hour: "numeric", minute: "2-digit" });
+}
+
+// A date without time ("2028-11-28"): "Nov 28", with the year when it isn't this year.
+export function shortDate(ymd: string, now = new Date()) {
+  const [y, m, d] = ymd.slice(0, 10).split("-").map(Number);
+  const date = new Date(y!, (m ?? 1) - 1, d ?? 1);
+  const year = date.getFullYear() !== now.getFullYear() ? { year: "numeric" as const } : {};
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", ...year });
 }
 
 export function idList(v: unknown): string[] {

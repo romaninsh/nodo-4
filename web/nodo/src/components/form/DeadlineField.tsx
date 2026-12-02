@@ -114,9 +114,10 @@ export function DeadlineField({ value, onChange, phone, defaultOpen }: { value: 
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <button
-            title={d?.at}
+            title={d ? `${d.text} · ${d.at}` : undefined}
             className={cn(
-              "rounded-md border border-dashed px-2 text-left text-sm hover:border-solid",
+              // One line in any width: cut with "…", the full date in the tooltip.
+              "max-w-full truncate rounded-md border border-dashed px-2 text-left text-sm whitespace-nowrap hover:border-solid",
               phone ? "h-11 w-full" : "h-8 min-w-40",
               !d && "text-muted-foreground",
               d?.tone === "overdue" && "font-semibold text-red-600",

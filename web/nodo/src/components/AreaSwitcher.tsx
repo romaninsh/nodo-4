@@ -6,46 +6,35 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { PROJECT_HOME, TODO_HOME, rememberArea, type Area } from "@/lib/routes";
 
-const AREAS: { area: Area; label: string; to: string }[] = [
+// The areas, in menu order. A new area (CRM) is one more entry here and in `Area`.
+export const AREAS: { area: Area; label: string; to: string }[] = [
   { area: "todo", label: "To-do", to: TODO_HOME },
   { area: "project", label: "Project", to: PROJECT_HOME },
 ];
 
-// The area switcher (P01, project-area.md): To-do | Project, left of the title, for Project
-// users only (others see To-do's header unchanged). A segmented control on a computer, a menu
-// on a phone. The area shown is remembered: "/" goes back to it.
+// The area switcher (P01, the user's change): one dropdown just before "New" naming only the
+// current area ("Project ▾"); opening it lists the other areas. Shown to Project users only
+// (others have To-do alone and see its header unchanged). The area shown is remembered: "/"
+// goes back to it. Keyboard: Enter or Space opens, arrows move, Enter picks, Esc closes.
 export function AreaSwitcher({ current, show, phone }: { current: Area; show: boolean; phone?: boolean }) {
   useEffect(() => rememberArea(current), [current]);
   if (!show) return null;
-  if (phone)
-    return (
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="sm" className="h-11" aria-label={`Area: ${AREAS.find((a) => a.area === current)?.label}`}>
-            {AREAS.find((a) => a.area === current)?.label} <ChevronDown className="size-4" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start">
-          {AREAS.map((a) => (
-            <DropdownMenuItem key={a.area} asChild className="min-h-11">
-              <Link to={a.to}>{a.label}</Link>
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
-    );
+  const here = AREAS.find((a) => a.area === current)!;
+  const others = AREAS.filter((a) => a.area !== current);
   return (
-    <nav aria-label="Area" className="flex overflow-hidden rounded-md border text-sm">
-      {AREAS.map((a) => (
-        <Link
-          key={a.area}
-          to={a.to}
-          aria-current={a.area === current ? "page" : undefined}
-          className={cn("px-3 py-1.5", a.area === current ? "bg-primary text-primary-foreground" : "hover:bg-accent")}
-        >
-          {a.label}
-        </Link>
-      ))}
-    </nav>
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="sm" className={cn("gap-1 px-2 text-base font-semibold", phone && "h-11")} aria-label={`Area: ${here.label}. Switch area`} title="Switch area">
+          {here.label} <ChevronDown className="size-4 text-muted-foreground" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="min-w-40">
+        {others.map((a) => (
+          <DropdownMenuItem key={a.area} asChild className={cn(phone && "min-h-11")}>
+            <Link to={a.to}>{a.label}</Link>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

@@ -67,6 +67,15 @@ columns:
     type: string
     expr: >-
       sql::expr("(SELECT ms.name FROM project_milestone ms WHERE ms.id = project_task.milestone_id)")
+  # The panel's Milestone row (same SQL as table/board_task.yaml): its deadline, red when late.
+  - name: milestone_deadline
+    type: date
+    expr: >-
+      sql::expr("(SELECT ms.deadline FROM project_milestone ms WHERE ms.id = project_task.milestone_id)")
+  - name: milestone_late
+    type: bool
+    expr: >-
+      sql::expr("coalesce((SELECT ms.deadline < current_date AND NOT coalesce(ms.is_reached, false) FROM project_milestone ms WHERE ms.id = project_task.milestone_id), false) AND project_task.state NOT IN ('1_done', '1_canceled')")
   # The panel's summary line (the board's cards read table/board_task.yaml).
   # The card's sub-task counter "↳ closed/all" (active sub-tasks).
   - name: subtask_count

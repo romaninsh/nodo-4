@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowDown, ArrowUp, ExternalLink, Lock, X } from "lucide-rea
 import { observer, useCollection, useRecord } from "@vantage-ui/client/react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { idList } from "@/lib/format";
+import { idList, shortDate } from "@/lib/format";
 import { plainError } from "@/lib/errors";
 import { EMPTY, changed, same, toArgs, unsaved, type Edits, type FormValues, type SaveState } from "@/lib/todoForm";
 import { stateLabel, stagesOf, timeInStage } from "@/lib/task";
@@ -47,6 +47,8 @@ export const TaskForm = observer(({ id, uid, panel }: { id: string; uid: number;
   const note = (location.state as { note?: string } | null)?.note;
   const me = String(uid);
   const phone = useMedia("(max-width: 559px)");
+  // Below this the panel's two field columns are too narrow for a label and a value: stacked.
+  const panelNarrow = useMedia("(max-width: 639px)");
   const ref = useMemo(() => db.tasks.ref(id), [db, id]);
   const rec = useRecord(ref);
   const t = rec.value;
@@ -233,8 +235,8 @@ export const TaskForm = observer(({ id, uid, panel }: { id: string; uid: number;
   const err = save.kind === "error" ? save : undefined;
   const ro = (label: string, value: string | null | undefined, empty = "None", hint?: string) => (
     <FieldRow label={label} phone={phone}>
-      <span className={cn("flex items-center gap-1 py-1 text-sm", value ? "text-foreground/80" : "text-muted-foreground")} title={hint ?? "Changed on the full page (P02)"}>
-        {value || empty} <Lock className="size-3 text-muted-foreground" aria-label="read-only" />
+      <span className={cn("flex min-w-0 items-center gap-1 py-1 text-sm", value ? "text-foreground/80" : "text-muted-foreground")} title={hint ?? (panel ? "Change it on the full page" : "Can't be changed here yet")}>
+        <span className="truncate">{value || empty}</span> <Lock className="size-3 shrink-0 text-muted-foreground" aria-label="read-only" />
       </span>
     </FieldRow>
   );
@@ -353,7 +355,7 @@ export const TaskForm = observer(({ id, uid, panel }: { id: string; uid: number;
                 value={values.name}
                 aria-invalid={(err && !values.name.trim()) || undefined}
                 onChange={(e) => change({ name: e.target.value })}
-                className={cn("w-full min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-2 py-1 font-semibold outline-none hover:border-border focus:border-ring", phone ? "text-xl" : "text-2xl")}
+                className={cn("w-full min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-2 py-1 font-semibold outline-none hover:border-border focus:border-ring", phone ? "basis-full text-xl" : "text-2xl")}
               />
               <PriorityStars value={values.priority} onChange={(p) => change({ priority: String(p) })} hover buttonClassName={phone ? "p-2.5" : "p-1"} starClassName={phone ? "size-6" : "size-5"} />
               <TaskStateButton
@@ -366,9 +368,47 @@ export const TaskForm = observer(({ id, uid, panel }: { id: string; uid: number;
                 }}
               />
             </div>
+            {panel ? (
+              // The panel: two columns (left Assignees, Customer, Milestone; right Tags,
+              // Deadline) as one grid, so a row's two fields share its height and every label
+              // has the same width: labels and values line up across the columns. A narrow
+              // panel or a phone stacks them in reading order.
+              (() => {
+                const assignees = (
+                  <AssigneeField
+                    key="assignees"
+                    ids={values.user_ids}
+                    people={peopleOpts}
+                    meId={me}
+                    confirmingSelf={false}
+                    onChange={(ids) => change({ user_ids: ids })}
+                    onRemoveSelf={() => change({ user_ids: values.user_ids.filter((x) => x !== me) })}
+                    onConfirmSelf={() => {}}
+                    onKeepSelf={() => {}}
+                    phone={phone}
+                  />
+                );
+                const customer = <div key="customer">{ro("Customer", t.partner_name)}</div>;
+                const milestone = t.milestone_name ? (
+                  <FieldRow key="milestone" label="Milestone" phone={phone}>
+                    <span className={cn("min-w-0 truncate py-1 text-sm", t.milestone_late ? "font-semibold text-red-600" : "text-foreground/80")} title={t.milestone_late ? "Its deadline has passed" : undefined}>
+                      {t.milestone_name}
+                      {t.milestone_deadline ? ` · ${shortDate(String(t.milestone_deadline))}` : ""}
+                    </span>
+                  </FieldRow>
+                ) : null;
+                const tagsField = <TagField key="tags" ids={values.tag_ids} newTags={values.new_tags} tags={tags.options} onChange={(ids, n) => change({ tag_ids: ids, new_tags: n })} phone={phone} />;
+                const deadline = <DeadlineField key="deadline" value={values.date_deadline} onChange={(d) => change({ date_deadline: d })} phone={phone} />;
+                const narrow = phone || panelNarrow;
+                const cells = narrow
+                  ? [assignees, customer, milestone, tagsField, deadline]
+                  : [assignees, tagsField, customer, deadline, milestone, milestone && <div key="gap" />];
+                return <div className={cn("mt-3 grid items-start gap-y-1", narrow ? "grid-cols-1" : "grid-cols-2 gap-x-4")}>{cells.filter(Boolean)}</div>;
+              })()
+            ) : (
             <div className={cn("mt-3 grid gap-x-6", phone ? "grid-cols-1" : "grid-cols-2")}>
               <div className="flex flex-col gap-1">
-                {!panel && ro("Project", t.project_name)}
+                {ro("Project", t.project_name)}
                 <AssigneeField
                   ids={values.user_ids}
                   people={peopleOpts}
@@ -380,26 +420,25 @@ export const TaskForm = observer(({ id, uid, panel }: { id: string; uid: number;
                   onKeepSelf={() => {}}
                   phone={phone}
                 />
-                {ro("Customer", t.partner_name, "None", "Changed on the full page (P02)")}
+                {ro("Customer", t.partner_name)}
               </div>
               <div className="flex flex-col gap-1">
                 <TagField ids={values.tag_ids} newTags={values.new_tags} tags={tags.options} onChange={(ids, n) => change({ tag_ids: ids, new_tags: n })} phone={phone} />
                 <DeadlineField value={values.date_deadline} onChange={(d) => change({ date_deadline: d })} phone={phone} />
-                {!panel && ro("Sales Order Item", t.sale_line_label)}
+                {ro("Sales Order Item", t.sale_line_label)}
               </div>
             </div>
+            )}
           </fieldset>
           {panel && (
-            <p className="mx-4 mt-2 text-sm text-muted-foreground">
-              {[
-                t.milestone_name ? `⚑ ${t.milestone_name}` : undefined,
-                Number(t.subtask_count ?? 0) > 0 ? `↳ ${t.closed_subtask_count ?? 0}/${t.subtask_count} sub-tasks` : undefined,
-                t.is_blocked ? "Waiting on another task" : undefined,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-              {" "}Milestone, sub-tasks, dependencies and time are on the full page.
-            </p>
+            <>
+              {(Number(t.subtask_count ?? 0) > 0 || t.is_blocked) && (
+                <p className="mx-4 mt-1 text-sm text-foreground/80">
+                  {[Number(t.subtask_count ?? 0) > 0 ? `↳ ${t.closed_subtask_count ?? 0}/${t.subtask_count} sub-tasks` : undefined, t.is_blocked ? "Waiting on another task" : undefined].filter(Boolean).join(" · ")}
+                </p>
+              )}
+              <p className="mx-4 mt-1 text-xs text-muted-foreground">Sub-tasks, dependencies and time are on the full page.</p>
+            </>
           )}
           {panel ? (
             <section className="mx-4 mt-4 rounded-md border p-3">

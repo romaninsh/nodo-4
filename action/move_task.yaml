@@ -44,11 +44,13 @@ body: |
   let mail = nt::handles(table("message"), table("message_partner"), table("notification"), table("follower"), table("follower_subtype"), table("person"), table("outbox"), "move_task");
   let w = wr::handles(mail, table("task"), table("task_stage"), table("project_column"), table("task_dependency"), table("project"), table("task_recurrence"), table("task_user"), table("personal_stage"), table("task_tag"));
 
-  // The target column as the board shows it, before the drop (one query).
+  // The target column as MY board shows it, before the drop (one query): Odoo resequences the
+  // cards the user sees, so a task I can't read keeps its sequence and write stamps.
   let with_closed = args.include_closed == true;
   let cards = [];
   for c in table("task").where("project_id", pid).where("stage_id", sid).list() {
     if !st::shown(c, with_closed) { continue; }
+    if parse_int(`${c.id}`) != tid && !acc::can_read_task(table("task_user"), table("follower"), c, author) { continue; }
     c.nid = parse_int(`${c.id}`);
     cards.push(c);
   }

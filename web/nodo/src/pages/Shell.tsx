@@ -141,7 +141,8 @@ const ShellCore = observer(({ uid, view, onSignedOut, panel }: { uid: number; vi
         <Button size="sm" className="max-md:h-11" onClick={() => setNewSignal((n) => n + 1)}>
           <Plus className="size-4" /> New
         </Button>
-        <h1 className="text-lg font-semibold">To-dos</h1>
+        {/* On a phone the area dropdown already says "To-do": the title gives its room to search. */}
+        <h1 className={cn("text-lg font-semibold", phone && me?.is_project_user === true && "sr-only")}>To-dos</h1>
         <SearchBar ref={searchRef} filters={filters} onChange={setFilters} />
         {phone ? (
           // On a phone the four views fold into one menu (chunk 08, phone.md).
