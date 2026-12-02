@@ -5,6 +5,7 @@ session:
   valid: >-
     (identity == () || (identity.active == true && identity.share != true && identity.is_regular == true))
     && (session.assumed || session.expires_at > now())
+    && (session.assumed || session.partner_id != ())
   principal: |
     if identity == () {
       #{ name: if session.name == () { "desktop" } else { session.name }, uid: session.uid }
@@ -17,6 +18,13 @@ session:
     # The person's Odoo language (res_partner.lang, e.g. "fr_FR"), set at sign-in; translated
     # names (table/tag.yaml name_local) read it and fall back to English when it is empty.
     lang: {}
+    # Read once at sign-in (action/sign_in.yaml) for the access rules, so no rule asks Odoo's
+    # group tables: a group or company change applies at the next sign-in (the user, 2026-12-02).
+    # A session made before these existed has no partner_id; `valid:` above signs it out.
+    partner_id: {}
+    company_ids: { list: true }
+    is_project_manager: {}
+    is_project_user: {}
   signed_out: [sign_in]
   desktop: '#{ uid: user_id, name: user }'
 user: { table: odoo_user, label: login }

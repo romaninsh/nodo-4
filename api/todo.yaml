@@ -130,7 +130,7 @@ entities:
     deny: { actions: [insert, update, delete] }
     params:
       # Chunk 09: is_project_user shows "Convert to Task" (Project users only, as Odoo).
-      columns: [login, partner_id, partner.name, active, share, is_regular, is_tag_manager, is_project_user]
+      columns: [login, partner_id, partner.name, active, share, is_regular, is_project_manager, is_project_user]
       filter: [active, share, is_regular]
       default_sort: login
   # My inbox notifications on the chatter's messages ("Mark as Read"), and (chunk 09) the email

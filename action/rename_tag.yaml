@@ -18,7 +18,7 @@ body: |
   label.trim();
   if label == "" { fail("Give the tag a name"); }
   let person = table("person").get(me);
-  let no = tg::refusal(row, me, person != () && person.is_tag_manager == true);
+  let no = tg::refusal(row, me, person != () && person.is_project_manager == true);
   if no != () { fail(no); }
   let id = parse_int(`${row.id}`);
   if tg::find(table("tag").list(), label, session.lang, id) != () { fail(`A tag named ${label} already exists`); }

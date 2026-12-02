@@ -38,6 +38,8 @@ columns:
   - { name: create_date, type: timestamp }
   - { name: write_date, type: timestamp }
 references:
+  # The record whose chatter it is (res_id); todo_detail holds the one "may I read it" rule.
+  record: { table: todo_detail, kind: has_many, keys: { id: res_id } }
   files: { table: message_attachment, kind: has_many, foreign_key: message_id }
   reactions: { table: reaction, kind: has_many, foreign_key: message_id }
   recipients: { table: message_partner, kind: has_many, foreign_key: mail_message_id }
@@ -47,12 +49,10 @@ postgres:
 invariants:
   res_id:
     script: |
-      // Chunk 09: the records whose chatter I may read are todo_detail's (copied, FEEDBACK.md):
-      // my to-dos as before, or a project task Odoo's task rules let me read (table/task.yaml).
-      // Chunk 05 (Q-S1): an assignee, or a follower of the to-do (read by its link; never on the board).
-      table.with_condition(sql::expr(
-        "model = 'project.task' AND res_id::integer IN (SELECT d.id FROM project_task d WHERE d.is_template IS NOT TRUE AND ((d.project_id IS NULL AND d.parent_id IS NULL AND d.id IN (SELECT r.task_id FROM project_task_user_rel r WHERE r.user_id = {} UNION SELECT f.res_id FROM mail_followers f JOIN res_users fu ON fu.partner_id = f.partner_id WHERE f.res_model = 'project.task' AND fu.id = {})) OR (d.project_id IS NOT NULL AND (d.company_id IS NULL OR d.company_id IN (SELECT cu.cid FROM res_company_users_rel cu WHERE cu.user_id = {})) AND (EXISTS (WITH RECURSIVE g(gid) AS (SELECT gu.gid FROM res_groups_users_rel gu WHERE gu.uid = {} UNION SELECT r3.hid FROM g JOIN res_groups_implied_rel r3 ON r3.gid = g.gid) SELECT 1 FROM g WHERE g.gid = (SELECT x.res_id FROM ir_model_data x WHERE x.module = 'project' AND x.name = 'group_project_manager' AND x.model = 'res.groups')) OR d.project_id IN (SELECT pp.id FROM project_project pp WHERE pp.privacy_visibility IN ('employees', 'portal')) OR d.project_id IN (SELECT a.project_project_id FROM project_allowed_internal_users_rel a WHERE a.res_users_id = {}) OR d.id IN (SELECT r2.task_id FROM project_task_user_rel r2 WHERE r2.user_id = {}) OR d.id IN (SELECT f2.res_id FROM mail_followers f2 JOIN res_users fu2 ON fu2.partner_id = f2.partner_id WHERE f2.res_model = 'project.task' AND fu2.id = {})))))",
-        [session.uid, session.uid, session.uid, session.uid, session.uid, session.uid, session.uid]));
+      // The chatter of a record I may read: todo_detail's own rule (my to-dos, and the project
+      // tasks Odoo's task rules let me read) applies inside the relation.
+      table.where("model", "project.task");
+      table.where(|t| t.ref("record").exists());
       table.before_insert(|record| throw "Messages are written by the board's actions only");
       table.before_update(|record| throw "Messages are written by the board's actions only");
       table.before_delete(|id| throw "Messages are written by the board's actions only");
@@ -62,16 +62,12 @@ invariants:
       - { type: action, name: save_task, when: 'session.uid != ()' }
       # The chatter (chunk 03): bodies check "I am an assignee" and that the row is this to-do's.
       - { type: action, name: post_message, when: 'session.uid != ()' }
-      # Chunk 09: Send again checks "I am on this to-do" and "I wrote the message" (send_again.yaml).
-      - { type: action, name: send_again, when: 'session.uid != ()' }
       - { type: action, name: edit_message, when: 'session.uid != ()' }
       - { type: action, name: delete_message, when: 'session.uid != ()' }
       - { type: action, name: pin_message, when: 'session.uid != ()' }
       - { type: action, name: unpin_message, when: 'session.uid != ()' }
-      - { type: action, name: react, when: 'session.uid != ()' }
-      - { type: action, name: toggle_bookmark, when: 'session.uid != ()' }
-      - { type: action, name: mark_read, when: 'session.uid != ()' }
-      - { type: action, name: mark_unread, when: 'session.uid != ()' }
+      # (Batch D: send_again, react, toggle_bookmark, mark_read and mark_unread only read
+      # messages; todo_detail, excepted for them, ends the relation, so they need none here.)
       - { type: action, name: add_followers, when: 'session.uid != ()' }
       - { type: action, name: quick_add, when: 'session.uid != ()' }
       - { type: action, name: duplicate, when: 'session.uid != ()' }

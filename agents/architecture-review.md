@@ -13,7 +13,7 @@ portal (agents/README.md, Decisions).
 
 | # | finding | places | fix | files | when |
 |---|---|---|---|---|---|
-| 1 | The task-readable SQL is copied into 12 table rules, and the group-membership CTE into 15 places | 12 + 15 | relation rules through one `record` reference; group and company facts in the session | ~16 | now (PR D) |
+| 1 | The task-readable SQL is copied into 12 table rules, and the group-membership CTE into 15 places | 12 + 15 | relation rules through one `record` reference; group and company facts in the session | ~16 | done (PR D) |
 | 2 | 232 rule-exception lines in 20 files; each new write action has to be added to up to 10 tables | 20 files | first cut them with #1; then a relation-based to-do rule and API `deny:` for direct writes | spike, then ~30 | spike now, redesign with Project |
 | 3 | "I am an assignee" check copied into 20 actions; chatter access preamble into 15; "message is on this record" into 9 | 44 sites | `lib/task_access.rhai` helpers taking table handles | ~37 | now (PR B) |
 | 4 | Follower subscribe written out 15 times in 13 actions; "first column or default columns" 10 times; assign notice 6 times | 31 sites | `lib/mail/followers.rhai`, `lib/task/assignees.rhai` | ~18 | now (PR C) |
@@ -492,6 +492,63 @@ order: `vantage-server test -v` before and after gives the same 788 write lines,
 - Tests: scenarios green, 360 steps in 16 files (358, convert.yaml's 7 moved, plus the 2
   backfill steps); writes 791 = the 788 unchanged + 3 of the new backfill step; access tests
   green (187); `vantage-server test --strict` exit 0.
+
+### PR D: done (2026-12-02, branch `arch-04-rules`)
+
+**Spike (#1, on `message`): passed.** `message` got `record: { table: todo_detail, kind:
+has_many, keys: { id: res_id } }` and the rule `table.where("model", "project.task");
+table.where(|t| t.ref("record").exists());`. `preview_query` as Marc renders `EXISTS (SELECT 1
+FROM project_task WHERE <todo_detail's rule> AND project_task.id = mail_message.res_id)`. Same
+rows as the old SQL for all 3 internal users (count and md5 of the ids), 207 scenarios and 187
+access cases green with identical outcomes, 0.2–0.6 ms in Postgres either way. Two dead ends
+on the way (FEEDBACK.md): a column has_one is refused in a rule's closure ("isn't a has_many"),
+and a has_many with `narrow_via: res_id` isn't found by `t.ref`; `keys:` works.
+
+**Then, 35 files:**
+- **Chatter rules through relations** (#1): `message`, `chatter_message`, `follower`,
+  `attachment` narrow by `t.ref("record")`; `message_partner`, `notification`, `reaction`,
+  `bookmark` (plus "my own": `res_partner_id = session.partner_id`), `message_attachment` by
+  `t.ref("parent_message")`; `follower_subtype` by `t.ref("parent_follower")`. 10 copies of
+  the 1.4 kB SQL gone. `chatter_message` keeps one small SQL condition (`model = 'project.task'
+  AND message_type <> 'user_notification'`: a rule's `where` has no "not equal" and the key
+  doesn't list `model`).
+- **Session facts at sign-in** (agents/README.md Decisions, 2026-12-02: a group or company change
+  applies at the next sign-in): `partner_id`, `company_ids` (list), `is_project_manager`,
+  `is_project_user` in `application.yaml` `session.fields`, `table/session.yaml`,
+  `tests/schema.sql`, set by `action/sign_in.yaml` from the `person` row. `todo_detail`, `task`
+  and `project` rules and `task.can_edit` read them: the group CTE is gone from every rule (left
+  in `person`'s three per-person columns and `odoo_user.is_regular`, which describe people, not
+  the session), the company subquery is `company_id = ANY('{1,2,3}')`, followers match
+  `session.partner_id` without the res_users join, and a manager's rule has only the company
+  condition (built in Rhai). A session row reads the flags back as `1`, so the rules test
+  `== true || == 1` (FEEDBACK.md).
+- **Old sessions**: a session made before this has no `partner_id`; `valid:` now also needs
+  `session.assumed || session.partner_id != ()`, so the token is refused ("unknown token") and
+  the web shows "Your session ended. Sign in again." (checked: a real session with the new
+  columns cleared). `ingress.sh` adds the columns to an existing `data/sessions.db`; the image
+  builds a fresh file anyway (its sessions don't survive a restart).
+- **Exceptions removed (18)**, where the action only reads the table and `todo_detail` (or
+  `message` / `follower`) is excepted for it, so the relation ends there: `message` send_again,
+  react, toggle_bookmark, mark_read, mark_unread; `follower` post_message, send_again,
+  edit_message, delete_message, pin_message, unpin_message, react, toggle_bookmark, mark_read,
+  mark_unread; `follower_subtype` post_message; `notification` send_again; `message_partner`
+  duplicate. The rest write the table and still hit its "written by the actions only" throws:
+  those go with #2 step 2 (API `deny:` instead of rule throws).
+- **#9**: `is_tag_manager` → `is_project_manager` (person, api/todo.yaml, 3 tag actions,
+  task_access.rhai, convert.rhai, TagsProvider, 3 fixtures, tags.yaml).
+- **Web**: `vantage.gen.ts` regenerated (new relations, the rename); `main.tsx` casts the schema
+  (client 0.5.2's type refuses `foreignKey: null`, FEEDBACK.md).
+- **FEEDBACK.md**: "One rule fragment repeated" rewritten as solved with relation rules (what
+  stays true: `todo_detail`'s OR of two closures stays raw SQL, `task` keeps the task half);
+  two new entries (bool session fields read as 1; the client type).
+- Tests: scenarios green, 207 / 360 CLI steps, the 791 write lines identical to before; access
+  187 green with identical outcomes, columns and refusal texts; `vantage-server test --strict`
+  exit 0; web tsc clean, vitest 141. Per-table row counts for Mitchell and Marc equal the old
+  SQL's for all 13 rule tables; `todo_detail`, `task`, `project` also by md5 of the ids. Timings:
+  NOTES.md "Access rules through relations".
+- Left: #2 step 2 (the relation-based to-do rule, set_color spike) not attempted here; no access
+  case tells a manager from a non-manager on a task (the demo data has no task Mitchell reaches
+  only as a manager); upgrading `@vantage-ui/client` to 0.7.x to drop the cast.
 
 A and D are independent of the others. B comes before C, because C edits some of the same
 actions. E can go last. The API rename (#13) is a decision for the user, not a batch.

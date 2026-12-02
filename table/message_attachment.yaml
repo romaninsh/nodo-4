@@ -10,15 +10,14 @@ columns:
   - { name: id, type: string, flags: [id], expr: 'sql::concat([sql::ident("message_id"), ":", sql::ident("attachment_id")])' }
   - { name: message_id, type: int, label: Message, references: message }
   - { name: attachment_id, type: int, label: File, references: attachment }
+references:
+  # The message it belongs to; its rule (and through it todo_detail's) applies inside.
+  parent_message: { table: message, kind: has_many, keys: { id: message_id } }
 invariants:
   message_id:
     script: |
-      // Chunk 09: the records whose chatter I may read are todo_detail's (copied, FEEDBACK.md):
-      // my to-dos as before, or a project task Odoo's task rules let me read (table/task.yaml).
-      // Chunk 05 (Q-S1): an assignee, or a follower of the to-do (read by its link; never on the board).
-      table.with_condition(sql::expr(
-        "message_id::integer IN (SELECT m.id FROM mail_message m WHERE m.model = 'project.task' AND m.res_id IN (SELECT d.id FROM project_task d WHERE d.is_template IS NOT TRUE AND ((d.project_id IS NULL AND d.parent_id IS NULL AND d.id IN (SELECT r.task_id FROM project_task_user_rel r WHERE r.user_id = {} UNION SELECT f.res_id FROM mail_followers f JOIN res_users fu ON fu.partner_id = f.partner_id WHERE f.res_model = 'project.task' AND fu.id = {})) OR (d.project_id IS NOT NULL AND (d.company_id IS NULL OR d.company_id IN (SELECT cu.cid FROM res_company_users_rel cu WHERE cu.user_id = {})) AND (EXISTS (WITH RECURSIVE g(gid) AS (SELECT gu.gid FROM res_groups_users_rel gu WHERE gu.uid = {} UNION SELECT r3.hid FROM g JOIN res_groups_implied_rel r3 ON r3.gid = g.gid) SELECT 1 FROM g WHERE g.gid = (SELECT x.res_id FROM ir_model_data x WHERE x.module = 'project' AND x.name = 'group_project_manager' AND x.model = 'res.groups')) OR d.project_id IN (SELECT pp.id FROM project_project pp WHERE pp.privacy_visibility IN ('employees', 'portal')) OR d.project_id IN (SELECT a.project_project_id FROM project_allowed_internal_users_rel a WHERE a.res_users_id = {}) OR d.id IN (SELECT r2.task_id FROM project_task_user_rel r2 WHERE r2.user_id = {}) OR d.id IN (SELECT f2.res_id FROM mail_followers f2 JOIN res_users fu2 ON fu2.partner_id = f2.partner_id WHERE f2.res_model = 'project.task' AND fu2.id = {}))))))",
-        [session.uid, session.uid, session.uid, session.uid, session.uid, session.uid, session.uid]));
+      // On a message I may read: the message rule (todo_detail's in the end) applies inside.
+      table.where(|t| t.ref("parent_message").exists());
       table.before_insert(|record| throw "Files are changed by the chatter's actions only");
       table.before_update(|record| throw "Files are changed by the chatter's actions only");
       table.before_delete(|id| throw "Files are changed by the chatter's actions only");

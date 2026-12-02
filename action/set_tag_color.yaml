@@ -18,7 +18,7 @@ body: |
   // The range 0-11 is the `tag` hook's; a missing colour is refused here.
   if color == () { fail("Pick one of the 12 colours"); }
   let person = table("person").get(me);
-  let no = tg::refusal(row, me, person != () && person.is_tag_manager == true);
+  let no = tg::refusal(row, me, person != () && person.is_project_manager == true);
   if no == "You can only change tags you created" { no = "You can only change the colour of tags you created"; }
   if no != () { fail(no); }
   let id = parse_int(`${row.id}`);

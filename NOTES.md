@@ -149,3 +149,21 @@ Measured on 2026-12-01 signed in as Mitchell in an isolated tab, query log on.
 |---|---|---|---|
 | board open (`/`, warm) | unchanged: `color` is one more column of the existing todo window (27 rows, 20.3 ms); the line, the menu grid, the list picker and the calendar dot read nothing more | 30.1 ms (the subtype window, not this chunk) | no repeated todo query |
 | `set_color` (one pick) | one assignee count and one UPDATE of project_task (color, write_uid, write_date); nothing when the colour is unchanged | the line changes at once (optimistic) | another open board or list follows through the existing NOTIFY without reload (checked between two tabs) |
+
+### Access rules through relations (architecture batch D)
+
+Measured on 2026-12-02. Database side: `EXPLAIN ANALYZE` in odoo3-db, best of 5, the old rule
+(HEAD) against the new one, same rows (count and md5 of the ids) for Mitchell (uid 2) and Marc
+(uid 5). App side: query log on, an isolated tab signed in as Marc, then Mitchell; another
+session was writing at the same time, so the app's numbers are loose.
+
+| query | before | after | notes |
+|---|---|---|---|
+| chatter window, `/task/227` as Marc (chatter_message, 5 rows, with the files subquery) | 0.28–0.34 ms | 0.19 ms | `EXISTS (SELECT 1 FROM project_task WHERE <todo_detail's rule> AND id = res_id)`; the files column nests message's rule one level deeper and still costs nothing measurable |
+| chatter window, `/todo/69` as Marc (1 row) | 0.28–0.30 ms | 0.17 ms | |
+| message rule alone (all of Marc's 386 / Mitchell's 459) | 0.55 / 0.46 ms | 0.56 / 0.52 ms | the spike's form (group CTE still inside); same rows for all 3 internal users |
+| todo_detail rule (Marc 130 rows / Mitchell 154) | 0.34 / 0.27 ms | 0.16 / 0.12 ms | no group CTE (session flag), followers by session.partner_id without the res_users join |
+| task rule (109 / 117) | 0.25 / 0.11 ms | 0.13 / 0.05 ms | Mitchell, a manager, gets only the company condition |
+| project rule (6 / 8) | 0.12 / 0.09 ms | 0.04 / 0.05 ms | |
+| board open (`/`, Marc, then Mitchell; app) | todo window 10–20 ms (rows above) | todo window 44 ms, under load; todo_user 14 ms | the board's queries didn't change (todo, todo_user, personal_stage rules untouched); the difference is the concurrent writer |
+| task screen and chatter (app) | chatter window 13.1 ms (chunk 09 row) | chatter_message 21.7 ms/query, todo_detail 28 ms, task window 61–66 ms (100 rows) | under the same load; no repeated query, no per-row query |

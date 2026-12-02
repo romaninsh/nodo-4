@@ -81,11 +81,12 @@ columns:
     expr: >-
       sql::expr("(SELECT coalesce(jsonb_agg(r.user_id ORDER BY r.user_id), '[]'::jsonb) FROM project_task_user_rel r WHERE r.task_id = project_task.id)")
   # May I change it (Odoo: project users and managers on a task they can read; other employees
-  # read only)? For the screen; save_task checks it again.
+  # read only)? For the screen; save_task checks it again. The group is the session's (sign-in;
+  # a session row keeps it as 1).
   - name: can_edit
     type: bool
     expr: >-
-      if session.uid == () { sql::expr("false") } else { sql::expr("EXISTS (WITH RECURSIVE g(gid) AS (SELECT gu.gid FROM res_groups_users_rel gu WHERE gu.uid = {} UNION SELECT r.hid FROM g JOIN res_groups_implied_rel r ON r.gid = g.gid) SELECT 1 FROM g WHERE g.gid = (SELECT d.res_id FROM ir_model_data d WHERE d.module = 'project' AND d.name = 'group_project_user' AND d.model = 'res.groups'))", [session.uid]) }
+      if session.is_project_user == true || session.is_project_user == 1 { sql::expr("true") } else { sql::expr("false") }
 references:
   tag_links: { table: task_tag, kind: has_many, foreign_key: project_task_id }
 postgres:
@@ -96,10 +97,23 @@ invariants:
       // Odoo's task rules for internal users: a task of a project, in my companies, and a
       // project manager reads every one; anyone else when the project is readable
       // ("employees"/"portal", or I am a team member), or I am an assignee or a follower.
+      // The same as the project-task half of table/todo_detail.yaml (a rule can't reach its
+      // own table through a relation). Companies and groups come from the session (sign-in).
       // Casts: write checks re-run this over the written values as untyped parameters.
-      table.with_condition(sql::expr(
-        "project_id::integer IS NOT NULL AND is_template::boolean IS NOT TRUE AND (company_id::integer IS NULL OR company_id::integer IN (SELECT cu.cid FROM res_company_users_rel cu WHERE cu.user_id = {})) AND (EXISTS (WITH RECURSIVE g(gid) AS (SELECT gu.gid FROM res_groups_users_rel gu WHERE gu.uid = {} UNION SELECT r.hid FROM g JOIN res_groups_implied_rel r ON r.gid = g.gid) SELECT 1 FROM g WHERE g.gid = (SELECT d.res_id FROM ir_model_data d WHERE d.module = 'project' AND d.name = 'group_project_manager' AND d.model = 'res.groups')) OR project_id::integer IN (SELECT pp.id FROM project_project pp WHERE pp.privacy_visibility IN ('employees', 'portal')) OR project_id::integer IN (SELECT a.project_project_id FROM project_allowed_internal_users_rel a WHERE a.res_users_id = {}) OR id::integer IN (SELECT r.task_id FROM project_task_user_rel r WHERE r.user_id = {}) OR id::integer IN (SELECT f.res_id FROM mail_followers f JOIN res_users fu ON fu.partner_id = f.partner_id WHERE f.res_model = 'project.task' AND fu.id = {}))",
-        [session.uid, session.uid, session.uid, session.uid, session.uid]));
+      let me = session.uid;
+      let partner = session.partner_id;
+      let mine = "{";
+      for c in session.company_ids { if mine != "{" { mine += ","; } mine += `${c}`; }
+      mine += "}";
+      let cond = "(project_id::integer IS NOT NULL AND is_template::boolean IS NOT TRUE AND (company_id::integer IS NULL OR company_id::integer = ANY(CAST({} AS integer[])))";
+      let params = [mine];
+      // A session row keeps the flag as 1 (SQLite); an MCP view or assumed session may pass true.
+      if !(session.is_project_manager == true || session.is_project_manager == 1) {
+        cond += " AND (project_id::integer IN (SELECT pp.id FROM project_project pp WHERE pp.privacy_visibility IN ('employees', 'portal')) OR project_id::integer IN (SELECT a.project_project_id FROM project_allowed_internal_users_rel a WHERE a.res_users_id = {}) OR id::integer IN (SELECT r.task_id FROM project_task_user_rel r WHERE r.user_id = {}) OR id::integer IN (SELECT f.res_id FROM mail_followers f WHERE f.res_model = 'project.task' AND f.partner_id = {}))";
+        params += [me, me, partner];
+      }
+      cond += ")";
+      table.with_condition(sql::expr(cond, params));
       table.before_insert(|record| throw "Tasks are changed through the task screen only");
       table.before_update(|record| throw "Tasks are changed through the task screen only");
       table.before_delete(|id| throw "Tasks are changed through the task screen only");
