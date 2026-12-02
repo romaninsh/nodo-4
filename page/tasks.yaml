@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Admin (chunk 09): Odoo's project tasks as the task rules show them, with their assignee and
+# tag tabs. Changed only through "Save task" (the task screen's save, with Odoo's tracking note):
+# direct adds, edits and deletes are off.
+title: Tasks
+body:
+  - kind: binder
+    name: tasks
+    observe: task
+    params:
+      allow_add: false
+      allow_edit: false
+      allow_delete: false
+      columns:
+        name: { label: Title }
+        project_id: { label: Project, link: project }
+        stage_name: { label: Stage }
+        state:
+          label: State
+          labels: { 01_in_progress: In Progress, 02_changes_requested: Changes Requested, 03_approved: Approved, 04_waiting_normal: Waiting, 1_done: Done, 1_canceled: Cancelled }
+          color: { warning: [02_changes_requested], success: [03_approved, 1_done], muted: [04_waiting_normal], danger: [1_canceled] }
+        priority: { label: Priority, labels: { "0": Low, "1": Medium, "2": High, "3": Urgent } }
+        partner_id: { label: Customer, link: partner }
+        date_deadline: { label: Deadline, date_precision: day }
+        tag_names: { label: Tags }
+        active: { label: Active }
+      default_sort: { column: date_deadline, direction: desc }
+      # The desktop reads every project_task row (rules lifted for the admin app), so to-dos
+      # (no project) show too; the funnel narrows to one project.
+      filter: [project_id, state, "~name"]
+      row_actions: [save_task]

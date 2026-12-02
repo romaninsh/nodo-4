@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Admin: Odoo's companies (read only); a task takes its project's company, and an email's
+# footer the company's name and address.
+title: Companies
+body:
+  - kind: binder
+    name: companies
+    observe: company
+    params:
+      columns:
+        name: { label: Name }
+        email: { label: Email }

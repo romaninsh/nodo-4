@@ -20,8 +20,9 @@ import { TagsProvider } from "@/components/tags/TagsProvider";
 import { useTagOptions } from "@/components/tags/useTagOptions";
 import { useDb } from "../db";
 import { colleagueOptions } from "@/lib/people";
+import { TODO_HOME } from "@/lib/routes";
 
-// The first task screen (/task/:id, chunk 09): where a conversion lands, and the seed of the
+// The first task screen (/project/task/:id, chunk 09): where a conversion lands, and the seed of the
 // Project area. Title, stars, assignees, tags, deadline and description are edited with the
 // to-do form's parts and saved with Save (save_task: Odoo's task tracking); stage, state,
 // project, customer and sales order item are shown read-only. The chatter is ours.
@@ -152,7 +153,7 @@ const TaskCore = observer(({ uid }: { uid: number }) => {
       <div className="mx-auto max-w-3xl p-4">
         <div role="alert" className="rounded-md border bg-accent/40 p-3 text-sm">
           <p>This task isn't available to you.</p>
-          <Button size="sm" className="mt-2" onClick={() => navigate("/")}>
+          <Button size="sm" className="mt-2" onClick={() => navigate(TODO_HOME)}>
             Back to the board
           </Button>
         </div>
@@ -177,7 +178,7 @@ const TaskCore = observer(({ uid }: { uid: number }) => {
   return (
     <div className="flex h-dvh flex-col bg-card">
       <header className="flex flex-wrap items-center gap-2 border-b px-3 py-2">
-        <Link to="/" className="flex items-center gap-1 text-sm text-muted-foreground hover:underline">
+        <Link to={TODO_HOME} className="flex items-center gap-1 text-sm text-muted-foreground hover:underline">
           <ArrowLeft className="size-4" /> To-dos
         </Link>
         <span className="text-muted-foreground">/</span>

@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Admin (chunk 09): Odoo's email templates, read only; a project stage's template gives the
+# "Reception of ..." email a conversion sends.
+title: Email templates
+body:
+  - kind: binder
+    name: mail_templates
+    observe: mail_template
+    params:
+      columns:
+        label: { label: Name }
+        model: { label: Applies to }
+        email_to: { label: To (emails) }
+        partner_to: { label: To (partners) }
+        use_default_to: { label: Default recipients }
+      default_sort: { column: label, direction: asc }

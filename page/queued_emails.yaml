@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Admin (chunk 09): Odoo's queued emails (mail_mail). nodo-4 sends its own emails and removes
+# Odoo's queued copy (send_email), so failed ones left by Odoo show here. "Send email" resends
+# a chatter message's email by its id; each attempt is on the Action log page.
+title: Queued emails
+body:
+  - kind: binder
+    name: queued_emails
+    observe: mail_mail
+    params:
+      allow_add: false
+      allow_edit: false
+      columns:
+        mail_message_id: { label: Message, link: message }
+        state:
+          label: Status
+          labels: { outgoing: Outgoing, sent: Sent, received: Received, exception: Delivery failed, cancel: Cancelled }
+          color: { danger: [exception], success: [sent], muted: [cancel] }
+        failure_type: { label: Failure }
+        failure_reason: { label: Reason }
+        is_notification: { label: Notification }
+        auto_delete: { label: Delete when sent }
+      toolbar:
+        - { use: send_email, label: Send a message's email, icon: Send }

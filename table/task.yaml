@@ -89,6 +89,7 @@ columns:
       if session.is_project_user == true || session.is_project_user == 1 { sql::expr("true") } else { sql::expr("false") }
 references:
   tag_links: { table: task_tag, kind: has_many, foreign_key: project_task_id }
+  assignees: { table: task_user, kind: has_many, foreign_key: task_id }
 postgres:
   listen: [project_task]
 invariants:

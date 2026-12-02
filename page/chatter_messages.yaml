@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Admin (chunk 03): the chatter as the web form reads it (messages and notes on to-dos and
+# tasks, with author, kind, files and pins), read only. Written through the To-do
+# descriptions page's chatter actions.
+title: Chatter messages
+body:
+  - kind: binder
+    name: chatter_messages
+    observe: chatter_message
+    params:
+      columns:
+        date: { label: Date }
+        res_id: { label: To-do or task }
+        subtype_label: { label: Kind }
+        author_id: { label: Author, link: partner }
+        subject: { label: Subject }
+        body: { label: Body }
+        is_internal: { label: Internal }
+        edited: { label: Edited }
+        pinned_at: { label: Pinned, date_precision: day }
+      default_sort: { column: date, direction: desc }

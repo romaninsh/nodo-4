@@ -8,7 +8,17 @@ body:
       columns: [name, state, priority, date_deadline, tag_names, active, project_id]
       # The form's actions (chunk 02), for checking from the desktop while viewing as a person.
       # Chunk 04, activities.
-      row_actions: [save_todo, description_version, schedule_activity, edit_activity, cancel_activity, restore_activity, mark_activity_done]
+      # Chunks 01, 06-10: the card, list and form actions; convert_to_task is chunk 09's.
+      row_actions:
+        [save_todo, description_version, schedule_activity, edit_activity, cancel_activity,
+        { use: restore_activity, label: Restore activity }, { use: mark_activity_done, label: Mark activity done },
+        rename, { use: toggle_done, label: Done / not done }, set_priority, set_deadline, set_color, move_card,
+        duplicate, archive, unarchive, { use: delete_todo, label: Delete to-do }, { use: delete_attachment, label: Remove a file },
+        convert_to_task]
       toolbar:
         - { use: create_todo, label: New to-do, icon: Plus }
         - { use: create_todo_from_anywhere, label: Add a To-Do, icon: CalendarCheck }
+        - { use: quick_add, label: Quick add, icon: Zap }
+        - { use: multi_edit, label: Edit several, icon: ListChecks }
+        - { use: ensure_my_columns, label: Create my columns, icon: Kanban }
+        - { use: backfill_created, label: Backfill chatter rows, icon: Wrench }

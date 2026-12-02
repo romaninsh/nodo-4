@@ -271,6 +271,9 @@ Records added or changed in the Odoo demo while studying features (and by our pr
   the session (a change applies at the next sign-in); one staff app named **nodo** (`api/nodo.yaml`,
   `web/nodo/`) with To-do, Project and CRM as sections, renamed in a rename-only PR; **"No colour"**
   (British spelling) everywhere on screen. PRs A-E as in architecture-review.md, plus the rename.
+  Security review of PR #15 (2026-12-02): lost groups/companies keep their old reach until the
+  next sign-in. Offered ending the session on the 30-second recheck; the user declined: "next
+  sign-in is fine". Accepted trade-off, don't re-raise.
 - **Scope: all of Odoo (the user, 2026-11-29, on chunk 09 Q-V1).** nodo-4 is no longer only the
   To-do app: the goal is to migrate all of Odoo into Vantage, one app at a time. The rule
   "nodo-4 never writes project tasks" is retired, not given an exception. nodo-4 may read and

@@ -6,6 +6,7 @@ import { useDb } from "../../db";
 import { useToast } from "@/components/Toast";
 import { useMedia } from "@/lib/useMedia";
 import { idList } from "@/lib/format";
+import { todoPath, viewPath } from "@/lib/routes";
 import { defaultsFor, isAddTodoKey, isMac, offeredTypes, plainNote, todayYmd, type Act, type ActType, type ActValues } from "@/lib/activities";
 import type { ActivityTypes, TodoActivities } from "../../vantage.gen";
 import { ScheduleActivityDialog } from "./ScheduleActivityDialog";
@@ -178,7 +179,7 @@ export const ActivityHub = observer(({ uid, children }: { uid: number; children:
     if (!out.ok) return plainError(r.error?.message, "Couldn't add the to-do");
     const res = out.value as { id?: number | string; message?: string };
     setAdding(false);
-    toast(res.message ?? "Your to-do has been successfully added to your pipeline.", () => navigate(`/todo/${res.id}`), { label: "Open" });
+    toast(res.message ?? "Your to-do has been successfully added to your pipeline.", () => navigate(res.id === undefined ? viewPath("board") : todoPath(res.id)), { label: "Open" });
     return undefined;
   }
 

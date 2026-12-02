@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Admin (chunk 09): the tags on each task. Written by "Save task" and "Convert to Task"; also
+# the Tags tab on the Tasks page.
+title: Task tags
+body:
+  - kind: binder
+    name: task_tags
+    observe: task_tag
+    params:
+      allow_add: false
+      allow_edit: false
+      allow_delete: false
+      columns:
+        project_task_id: { label: Task, link: task }
+        tag_name: { label: Tag }

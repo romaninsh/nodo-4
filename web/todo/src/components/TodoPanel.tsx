@@ -38,6 +38,7 @@ import { ConvertDialog } from "@/components/form/ConvertDialog";
 import { convertToast, convertedNote, type ConvertResult } from "@/lib/task";
 import { Button } from "@/components/ui/button";
 import { colleagueOptions, personOption } from "@/lib/people";
+import { taskPath } from "@/lib/routes";
 
 
 type Props = {
@@ -93,7 +94,7 @@ export const TodoPanel = observer(({ id, uid, order, onOpenId, onClose, focus: f
   const converted = !isNew && !!rid && !t && d?.project_id != null;
   // Opened by its old link: straight to the task, with a line saying what happened.
   useEffect(() => {
-    if (converted && !seenTodo.current && !converting) navigate(`/task/${rid}`, { replace: true, state: { note: convertedNote(d?.project_name) } });
+    if (converted && !seenTodo.current && !converting) navigate(taskPath(rid), { replace: true, state: { note: convertedNote(d?.project_name) } });
   }, [converted, rid, d?.project_name, navigate, converting]);
   const isProjectUser = people.items.find((x) => x.id === me)?.is_project_user === true;
   // Q-S1 A (chunk 05): not on my board, but readable by its link: I follow it without being
@@ -533,7 +534,7 @@ export const TodoPanel = observer(({ id, uid, order, onOpenId, onClose, focus: f
               <p>{convertedNote(d?.project_name)}</p>
               {dirty && <p className="mt-1">Your changes can't be saved: it is a project task now.</p>}
               <div className="mt-2 flex gap-2">
-                <Button size="sm" onClick={() => navigate(`/task/${rid}`)}>
+                <Button size="sm" onClick={() => navigate(taskPath(rid))}>
                   Open the task
                 </Button>
                 <Button size="sm" variant="outline" onClick={() => (discard(), onClose())}>
@@ -621,7 +622,7 @@ export const TodoPanel = observer(({ id, uid, order, onOpenId, onClose, focus: f
           onConverted={(r: ConvertResult) => {
             const msg = convertToast(r);
             toast(msg.warn ? `⚠ ${msg.text}` : msg.text);
-            navigate(`/task/${r.task_id}`, { state: { converted: true } });
+            navigate(taskPath(r.task_id), { state: { converted: true } });
           }}
         />
       )}
