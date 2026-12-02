@@ -1,6 +1,7 @@
 // The chatter's view rules, pure: which bubble a message gets, the day separators, hidden
 // (deleted) messages, mentions in the composer, bodies made safe to show.
 // Spec: agents/chunks/03-chatter/notes/message-list.md, send-and-log.md.
+import DOMPurify from "dompurify";
 import { todoPath } from "./routes";
 
 export type ChatMessage = {
@@ -171,24 +172,79 @@ export function expandTracking(root: Element) {
   }
 }
 
-const DROP_TAGS = new Set(["SCRIPT", "STYLE", "IFRAME", "OBJECT", "EMBED", "FORM", "INPUT", "BUTTON", "TEXTAREA", "SELECT", "LINK", "META", "BASE"]);
+// ---- Stored HTML (messages, descriptions, versions, activity notes) is shown through ONE
+// allowlist sanitiser (DOMPurify, PR #25 security fix): only the tags and attributes Odoo's
+// editor and mail templates write; links http(s), mailto, tel or relative; images http(s),
+// relative or data:image/*; no svg, math, forms, frames, scripts, styles or event handlers.
+const ALLOWED_TAGS = [
+  "p", "div", "span", "br", "hr", "b", "strong", "i", "em", "u", "s", "strike", "del", "ins", "sub", "sup", "small", "big",
+  "code", "pre", "blockquote", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "a", "img", "font",
+  "table", "thead", "tbody", "tfoot", "tr", "th", "td", "caption", "colgroup", "col",
+];
+const ALLOWED_ATTR = ["href", "src", "alt", "title", "class", "style", "target", "rel", "width", "height", "colspan", "rowspan", "align", "valign", "color", "size", "face"];
+const FORBID_TAGS = ["svg", "math", "script", "style", "iframe", "frame", "object", "embed", "form", "input", "button", "textarea", "select", "option", "link", "meta", "base", "template", "noscript"];
+const FORBID_ATTR = ["formaction", "action", "xlink:href", "srcset", "background", "ping"];
 
-// A stored body made safe to show: no scripts, handlers or javascript: links; links open in a
-// new tab; Odoo's partner links become mention chips (we have no contact page).
+// A URL's scheme as the browser reads it: entities are already decoded by the parser; control
+// characters and whitespace (tab, newline, NUL…) are dropped, as browsers ignore them there.
+// Anything before a colon that comes ahead of the first "/", "?" or "#" counts as a scheme, even
+// one with odd characters (a NUL becomes U+FFFD in the parser): only known schemes pass.
+const schemeOf = (url: string): string | undefined => {
+  const plain = url.replace(/[\u0000- \u007f-\u009f�]/g, "").toLowerCase();
+  const colon = plain.indexOf(":");
+  if (colon < 0) return undefined;
+  const sep = plain.search(/[/?#]/);
+  if (sep >= 0 && sep < colon) return undefined;
+  return plain.slice(0, colon);
+};
+export const safeHref = (url: string) => {
+  const s = schemeOf(url);
+  return s === undefined || s === "http" || s === "https" || s === "mailto" || s === "tel";
+};
+export const safeSrc = (url: string) => {
+  const s = schemeOf(url);
+  if (s === undefined || s === "http" || s === "https") return true;
+  return s === "data" && /^data:image\/(png|jpe?g|gif|webp|bmp)[;,]/i.test(url.replace(/[\u0000- ]/g, ""));
+};
+
+let hooked = false;
+function purifier() {
+  if (!hooked) {
+    hooked = true;
+    DOMPurify.addHook("uponSanitizeAttribute", (_node, data) => {
+      const name = data.attrName.toLowerCase();
+      if (name === "href" && !safeHref(data.attrValue)) data.keepAttr = false;
+      if (name === "src" && !safeSrc(data.attrValue)) data.keepAttr = false;
+      // Inline styles stay (Odoo's colours, sizes, alignment); none may load or run anything.
+      if (name === "style" && /url\s*\(|expression\s*\(|javascript:|@import|behavior\s*:/i.test(data.attrValue)) data.keepAttr = false;
+    });
+  }
+  return DOMPurify;
+}
+
+// Stored HTML through the allowlist, as a string (also the description editor's read-only view).
+export function purify(html: string): string {
+  return purifier().sanitize(html, {
+    ALLOWED_TAGS,
+    ALLOWED_ATTR,
+    ALLOW_DATA_ATTR: true, // Odoo's data-oe-*, data-o-datetime, data-icon
+    ALLOW_ARIA_ATTR: false,
+    FORBID_TAGS,
+    FORBID_ATTR,
+    ALLOW_UNKNOWN_PROTOCOLS: false,
+    KEEP_CONTENT: true,
+  });
+}
+
+// A stored body made safe to show (the allowlist above), then dressed: links open in a new
+// tab; Odoo's partner links become mention chips (we have no contact page); compact tracking
+// lines are spelled out; an activity's icon font span becomes our icon.
 export function safeBody(html: string): string {
-  const doc = new DOMParser().parseFromString(`<div>${html}</div>`, "text/html");
+  const doc = new DOMParser().parseFromString(`<div>${purify(html)}</div>`, "text/html");
   const root = doc.body.firstElementChild!;
   expandTracking(root);
   const walk = (el: Element) => {
     for (const child of [...el.children]) {
-      if (DROP_TAGS.has(child.tagName)) {
-        child.remove();
-        continue;
-      }
-      for (const a of [...child.attributes]) {
-        const n = a.name.toLowerCase();
-        if (n.startsWith("on") || ((n === "href" || n === "src") && /^\s*(javascript|data|vbscript):/i.test(a.value))) child.removeAttribute(a.name);
-      }
       if (child.tagName === "A") {
         if (child.classList.contains("o_mail_redirect")) {
           const chip = doc.createElement("span");

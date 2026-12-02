@@ -261,6 +261,19 @@ scenarios:
           - '!renovations.description.contains("<script")'
           - '!renovations.description.contains("onerror")'
           - '!renovations.description.contains("alert(1)")'
+      - step: Disguised schemes and svg are stored without them (the PR 25 security fix)
+        do:
+          action: save_project
+          args: { id: 3, description: "<p><a href=\"java&#09;script:alert(1)\">tab</a> <a href=\"&#x6A;avascript:alert(2)\">entity</a> <a href=\"JaVaScRiPt:alert(3)\">case</a> <a href=\"data:text/html,x\">data</a> <a href=\"https://example.com/\">ok</a></p><svg onload=\"alert(4)\"><a xlink:href=\"javascript:alert(5)\">s</a></svg><math><mi>m</mi></math><form><button formaction=\"javascript:alert(6)\">b</button></form><SCRIPT>alert(7)</SCRIPT>" }
+        assert:
+          - '!renovations.description.to_lower().contains("javascript")'
+          - '!renovations.description.contains("&#")'
+          - '!renovations.description.contains("data:text")'
+          - '!renovations.description.contains("<svg")'
+          - '!renovations.description.contains("<math")'
+          - '!renovations.description.contains("formaction")'
+          - '!renovations.description.contains("alert(")'
+          - renovations.description.contains("https://example.com/")
       - step: A save that drops the checklist is refused
         before: |
           set(renovations, #{ description: "<ul class=\"o_checklist\"><li>Paint</li></ul>" });
