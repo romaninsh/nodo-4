@@ -127,7 +127,9 @@ fn tag_changes(tags, current, tag_ids, new_tags, lang) {
 }
 
 // An HTML description as typed (`raw`) over the stored one (`src.description`), for a to-do, a
-// task or (P06) a project: sanitised as Odoo's Html fields are, never dropping Odoo's formatting
+// task or (P06) a project: sanitised as Odoo's Html fields are (html::sanitize is an allowlist:
+// tab/newline/entity-disguised javascript:, data:text/html, svg, math, forms and handlers are
+// dropped; tests/scenarios/project_edit.yaml#description-is-sanitised), never dropping Odoo's formatting
 // (a text that had checklists or inline styles and comes back with none is refused), and with a
 // version in html_field_history when `opts.history` (to-dos and tasks; a project has none).
 // `opts`: #{ history, author, at }. Returns #{ description, html_field_history } with only what
