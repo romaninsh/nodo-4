@@ -55,6 +55,13 @@
 - Changing project and customer in one Save: project first, then the customer rule on the new
   project (Odoo applies the vals together; the explicit customer wins over the project's).
 
+**Company rule as built (security review, 2026-12-02)** (`mv::customer_allowed`): a customer
+without a company is always allowed; one with a company only when it is the task's company
+(task with a company: `_ensure_company_consistency_with_partner`), or, on a task without a
+company, one of my companies (the partner rule decides what the user may pick). Otherwise
+"That customer belongs to another company". The picker's list follows the partner rule on
+the server (table/partner.yaml).
+
 ## How it is checked
 
 Scenarios `customer-change` (250's change: line 78 / order 36 in the fixture), what-ifs

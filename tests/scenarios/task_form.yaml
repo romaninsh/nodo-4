@@ -137,7 +137,7 @@ scenarios:
           - 'table("message").where("res_id", 232).where("message_type", "tracking").first().body == "<div>Joel Willis → <b>Ready Mat</b> <i>(Customer)</i><br>None → <b>S00036 - Customer Care (Prepaid Hours) (Ready Mat)</b> <i>(Sales Order Item)</i>\n</div>"'
           # no follower for the customer (only a template email subscribes them)
           - 'table("follower").where("res_id", 232).where("partner_id", 12).count() == 0'
-        what_if: [customer-cleared, customer-on-non-billable, customer-other-company, move-and-customer]
+        what_if: [customer-cleared, customer-on-non-billable, customer-other-company, customer-same-company, customer-of-mine-on-task-without-company, customer-not-mine-on-task-without-company, move-and-customer]
 
   customer-cleared:
     steps:
@@ -162,6 +162,36 @@ scenarios:
         before: |
           set(t232, #{ company_id: 1 });
           set("partner", 12, #{ company_id: 2 });
+        do: { record: $t232, action: save_task, args: { partner_id: 12 } }
+        fails: "That customer belongs to another company"
+
+  # The company rule's other branches (customer.md, security review): the task's company; on a
+  # task without a company, one of my companies.
+  customer-same-company:
+    steps:
+      - step: A customer of the task's company is accepted
+        before: |
+          set(t232, #{ company_id: 1 });
+          set("partner", 12, #{ company_id: 1 });
+        do: { record: $t232, action: save_task, args: { partner_id: 12 } }
+        assert:
+          - t232.partner_id == 12
+
+  customer-of-mine-on-task-without-company:
+    steps:
+      - step: On a task without a company, a customer of one of my companies is accepted
+        before: |
+          set("partner", 12, #{ company_id: 2 });
+        do: { record: $t232, action: save_task, args: { partner_id: 12 } }
+        assert:
+          - t232.partner_id == 12
+
+  customer-not-mine-on-task-without-company:
+    steps:
+      - step: On a task without a company, a customer of a company I'm not in is refused
+        before: |
+          set("partner", 12, #{ company_id: 2 });
+          set("person", 2, #{ company_ids: [1] });
         do: { record: $t232, action: save_task, args: { partner_id: 12 } }
         fails: "That customer belongs to another company"
 
@@ -373,13 +403,36 @@ scenarios:
       - step: Nor duplicate it
         do: { record: $t233, action: duplicate_task }
         fails: "This task can't be duplicated: you can't change its sub-task"
-      - step: Both are still there
+      - step: Nor move it to another project
+        do: { record: $t233, action: save_task, args: { project_id: 13 } }
+        fails: "This task can't be moved: you can't change its sub-task \"R&D sub-step\""
+      - step: Both are still there, unmoved
         do: |
           #{ ok: true }
         assert:
           - 't233 != ()'
+          - t233.project_id == 1
           - 'table("task").get(906) != ()'
           - 'table("task").get(906).active == true'
+          - 'table("task").get(906).project_id == 2'
+          - 'table("message").where("res_id", 233).where("message_type", "tracking").count() == 0'
+
+  # A duplicate's reverse dependencies only on tasks the author may change (security review):
+  # 29 (Office Design, Marc may change it) waits on the copy too; 908 (R&D, a team-only project
+  # Marc isn't in) doesn't.
+  duplicate-reverse-dependencies:
+    session: { app: nodo, uid: 5, name: "Marc Demo" }
+    clock: 2026-12-02T03:47:00Z
+    steps:
+      - step: Marc duplicates a task two others wait on
+        before: |
+          set("task", 908, #{ name: "R&D waits", project_id: 2, display_in_project: true, stage_id: 1, state: "04_waiting_normal", active: true, project_privacy: "followers", project_member_ids: [2] });
+          set("task_dependency", "29:233", #{ task_id: 29, depends_on_id: 233 });
+          set("task_dependency", "908:233", #{ task_id: 908, depends_on_id: 233 });
+        do: { record: $t233, action: duplicate_task }
+        assert:
+          - 'table("task_dependency").where("task_id", 29).where("depends_on_id", result.id).count() == 1'
+          - 'table("task_dependency").where("task_id", 908).where("depends_on_id", result.id).count() == 0'
 
   delete-refused-files:
     steps:

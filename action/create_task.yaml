@@ -72,7 +72,7 @@ body: |
     if customer == () { fail("That customer doesn't exist"); }
     // Only its refusals count here (billable project, the customer's company): the item comes
     // from task_sale_line below.
-    mv::customer_change(w0, #{ partner_id: (), company_id: company_id, sale_line_id: () }, project, customer, at);
+    mv::customer_change(w0, #{ partner_id: (), company_id: company_id, sale_line_id: () }, project, customer, author, at);
   } else {
     let cid = sl::task_customer(project);
     customer = if cid == () { () } else { table("partner").get(cid) };

@@ -6,6 +6,7 @@
 import "odoo_mail" as m;
 import "task/create" as cr;
 import "task/recurrence" as rc;
+import "task_access" as acc;
 
 // The copy's row: what Odoo copies, the stage kept, state In Progress, active, no deadline
 // (copy=False), stamps now, the numbers Odoo starts from, a new access token on portal
@@ -112,9 +113,14 @@ fn duplicate(w, project, t, author, at) {
             let bid = `${parse_int(`${d.depends_on_id}`)}`;
             w.deps.insert(#{ task_id: new_id, depends_on_id: if map.contains(bid) { map[bid] } else { parse_int(bid) } });
         }
+        // What waited on an original waits on its copy too, but only tasks the author may
+        // change: Odoo's copy runs as the user, so a task they can't write isn't updated
+        // (security review, P02).
         for d in w.deps.where("depends_on_id", parse_int(old)).list() {
             let did = `${parse_int(`${d.task_id}`)}`;
             if map.contains(did) { continue; }
+            let waiting = w.tasks.get(parse_int(did));
+            if !acc::can_change_task(w.assignees, w.followers, waiting, author) { continue; }
             w.deps.insert(#{ task_id: parse_int(did), depends_on_id: new_id });
         }
     }

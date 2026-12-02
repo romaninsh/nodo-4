@@ -67,14 +67,20 @@ body: |
     if pid == 0 { fail("A task always belongs to a project: pick another one"); }
     let picked = table("project").get(pid);
     move = mv::project_change(w, t, picked, author, at);
-    if move != () { project = picked; after = move.task; }
+    if move != () {
+      project = picked;
+      after = move.task;
+      // The sub-tasks the move carries (mv::carry_subtasks walks the same) must each be ones I
+      // may change, before anything is written (security review, P02).
+      acc::require_subtasks_change(table("task_user"), table("follower"), mv::shown_under(table("task"), tid), author, "moved");
+    }
   }
   let owner = ();
   if args.partner_id != () && `${args.partner_id}` != "" {
     let cid = parse_int(`${args.partner_id}`);
     let customer = if cid == 0 { () } else { table("partner").get(cid) };
     if cid != 0 && customer == () { fail("That customer doesn't exist"); }
-    owner = mv::customer_change(w, after, project, customer, at);
+    owner = mv::customer_change(w, after, project, customer, author, at);
     if owner != () {
       after.partner_id = owner.patch.partner_id;
       after.partner_name = if customer == () { () } else { customer.name };

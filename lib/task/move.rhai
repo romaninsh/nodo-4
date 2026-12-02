@@ -13,6 +13,7 @@ import "mail/followers" as fl;
 import "mail/notify" as nt;
 import "task/create" as cr;
 import "task/write" as wr;
+import "task_access" as acc;
 
 // Q-F3 (the user, 2026-12-02): time logged on a task locks its project and customer until the
 // Timesheets area moves the time entries with them. The page shows the same words before Save
@@ -138,18 +139,28 @@ fn project_change(w, t, project, author, at) {
     #{ patch: patch, lines: lines, stage_change: stage_change, old_stage: old_stage, new_stage: new_stage, task: after }
 }
 
+// May task `t` get `customer` (a `partner` row, or () for none), picked by `author`? Odoo
+// (customer.md): `_ensure_company_consistency_with_partner` refuses a customer of another
+// company than the task's, and the field offers only partners the user may read (the partner
+// rule: no company, or one of the user's companies). So: a customer without a company always;
+// one with a company only when it is the task's company (a task with a company), or one of my
+// companies (a task without one). Security review, P02: no longer fails open without a company.
+fn customer_allowed(t, customer, author) {
+    if customer == () || customer.company_id == () { return true; }
+    if t.company_id != () { return same_id(customer.company_id, t.company_id); }
+    author != () && acc::has_id(author.company_ids, customer.company_id)
+}
+
 // Task `t` (moved already when the same save moves it) getting `customer` (a `partner` row, or
 // () to clear it) on `project` (its project row). Returns () when nothing changes, else
 // #{ patch, lines }: customer, phone, sales order item and order (kept when its order is the
 // new customer's, else Odoo's rule).
-fn customer_change(w, t, project, customer, at) {
+fn customer_change(w, t, project, customer, author, at) {
     let new_id = if customer == () { () } else { parse_int(`${customer.id}`) };
     if opt_int(t.partner_id) == new_id { return (); }
     if project == () || project.allow_billable != true { fail("Customers are set on billable projects only"); }
     if t.has_timesheets == true { fail(time_lock()); }
-    if customer != () && customer.company_id != () && t.company_id != () && !same_id(customer.company_id, t.company_id) {
-        fail("That customer belongs to another company");
-    }
+    if !customer_allowed(t, customer, author) { fail("That customer belongs to another company"); }
     let patch = #{ partner_id: new_id, partner_phone: if customer == () { () } else { customer.phone } };
     let lines = [#{ seq: 10, label: "Customer", old: partner_label(w, t.partner_id), "new": if customer == () { "None" } else { customer.name } }];
     let line = ();

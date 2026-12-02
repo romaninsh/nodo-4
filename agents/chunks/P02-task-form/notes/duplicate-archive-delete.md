@@ -90,6 +90,13 @@ Duplicate, Archive or Unarchive, Delete (Confirm), Version history, Copy link. A
 "This task is archived." [Unarchive], fields read-only until unarchived (ours: Odoo leaves them
 editable).
 
+**Security review (built, 2026-12-02).** Delete, duplicate, archive (and its Undo) check every
+sub-task they carry with `acc::require_subtasks_change` and refuse whole ("This task can't be
+deleted: you can't change its sub-task "…""). A duplicate's reverse dependencies (a task that
+waited on the original also waits on the copy) are added only on tasks the author may change
+(`acc::can_change_task`): Odoo's copy runs as the user, so a task they can't write isn't
+updated; the others are skipped silently.
+
 ## How it is checked
 
 Scenarios `duplicate-task` (rows as 251), `archive-and-unarchive`, `delete-task`, what-ifs

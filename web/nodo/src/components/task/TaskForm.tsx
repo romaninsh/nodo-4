@@ -477,7 +477,7 @@ export const TaskForm = observer(({ id, projectId, newColumns, uid, panel }: { i
   );
   const allocated =
     t && t.allow_timesheets ? (
-      <ReadOnlyRow key="alloc" label="Allocated time" value={`${hoursText(t.allocated_hours)} (${Math.round(Number(t.progress ?? 0))}%)`} hint="Changed in Timesheets" phone={phone} />
+      <ReadOnlyRow key="alloc" label="Allocated time" value={`${hoursText(t.allocated_hours)} (${Math.round(Number(t.progress ?? 0) * 100)}%)`} hint="Changed in Timesheets" phone={phone} />
     ) : null;
 
   const subtasks = linesOf(t?.subtask_rows);
