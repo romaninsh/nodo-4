@@ -54,10 +54,11 @@ fn set_members(h, pid, ids) {
 fn change(h, p, from, to, partner_id, author, at) {
     let pid = pj::key(p.id);
     if from == to { return #{}; }
-    let patch = #{ access_token: () };
+    // Odoo writes an empty token, not NULL (checked on a project in Odoo, 2026-12-02).
+    let patch = #{ access_token: "" };
     if to != "portal" {
         for t in h.tasks.where("project_id", pid).list() {
-            h.tasks.patch(t.id, #{ access_token: () });
+            h.tasks.patch(t.id, #{ access_token: "" });
         }
     }
     if for_customers(from) && !for_customers(to) {

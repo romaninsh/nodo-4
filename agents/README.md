@@ -427,9 +427,25 @@ Records added or changed in the Odoo demo while studying features (and by our pr
   no Archived chip, Renovations' page read-only. tests/notify.sql re-run (consent of
   2026-11-28): triggers on project_collaborator, project_allowed_internal_users_rel,
   project_project_project_tags_rel (24 tables), still no tables or columns
+- P06 implementer, PR #25 review checks (2026-12-02 ~16:10-16:14), through Odoo's UI as Mitchell
+  in an isolated tab (closed after): project 21 "ImplP06: customer company check" (New Project
+  dialog, customer Hungry Dog 44 of San Francisco: project and account 39 got company 1, alias
+  50 domain NULL; messages 5469-5470); its visibility set to All internal users (tracking 5471,
+  collaborator removed, project access_token written '' not NULL); then deleted from ⋮: project,
+  account, alias, messages gone
 
 
 ## Decisions
+- **Never rely on a lifted read as an access check (the user, 2026-12-02, PR #25 review):** an
+  action whose rules are lifted (the shared exception list) reads rows the person couldn't read
+  (another company's partner, a project they can't open). Every id an action takes from its
+  args is checked explicitly in the body against Odoo's rule (e.g. `mv::customer_allowed` for a
+  customer, `pj::readable` for a project); "the get returned a row" proves nothing.
+- **Access checks never rely on lifted reads (the user, 2026-12-02, review of PR #25):** an
+  action body must not treat a read of a table whose rule the shared exception list lifts as an
+  access check (e.g. `table("partner").get(pid)` returns any company's contact inside a listed
+  action). Check explicitly (company, readability) with lib helpers such as `customer_allowed`.
+  Stored HTML is always rendered through `safeBody`, wherever it came from.
 - **Child-table exceptions (the user, 2026-12-02, P06 review #3):** tables outside the root set
   list only the actions that actually write them (tighter protection); the shared
   body_checked_actions list stays for the root tables only.

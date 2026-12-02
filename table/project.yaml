@@ -249,9 +249,23 @@ invariants:
       }
       cond += ")";
       table.with_condition(sql::expr(cond, params));
-      // P06: projects are written by the body-checked project actions only.
+    # Body-checked actions read projects past this rule (one shared list for every root read
+    # rule, P02 review #1 Step B). The write guards are the rule below, lifted only for writers.
+    exceptions: !include ../lib/access/body_checked_actions.yaml
+  # P06 (PR #25 review): who writes a project, apart from the read rule. Only the actions that
+  # write project_project lift it; every other body-checked action reads past the rule above but
+  # can't write here. (An inline `deny: insert / delete` would refuse create_project and
+  # delete_project too: these guards do that job for everyone else.)
+  id:
+    script: |
       table.before_insert(|record| throw "Projects are created with New project");
       table.before_update(|record, stored| throw "Projects are changed from the project page only");
       table.before_delete(|id, row| throw "Projects are deleted from the project page only");
-    # Body-checked actions, one shared list for every root rule (P02 review #1 Step B).
-    exceptions: !include ../lib/access/body_checked_actions.yaml
+    exceptions:
+      - { type: action, name: create_project, when: 'session.uid != ()' }
+      - { type: action, name: save_project, when: 'session.uid != ()' }
+      - { type: action, name: archive_project, when: 'session.uid != ()' }
+      - { type: action, name: unarchive_project, when: 'session.uid != ()' }
+      - { type: action, name: delete_project, when: 'session.uid != ()' }
+      # The star stamps the project's write_uid / write_date, as Odoo's is_favorite inverse.
+      - { type: action, name: toggle_favorite, when: 'session.uid != ()' }

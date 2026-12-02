@@ -27,7 +27,7 @@ invariants:
       table.before_update(|record, stored| throw "Projects are changed from the project page only");
       table.before_delete(|id, row| throw "Projects are changed from the project page only");
     exceptions:
-      # P06: each body checks project manager rights itself (lib/project.rhai).
+      # P06: the actions that write collaborators (create, save); delete_project only reads them
+      # (a project with collaborators can't be deleted). Each body checks project manager rights.
       - { type: action, name: create_project, when: 'session.uid != ()' }
       - { type: action, name: save_project, when: 'session.uid != ()' }
-      - { type: action, name: delete_project, when: 'session.uid != ()' }

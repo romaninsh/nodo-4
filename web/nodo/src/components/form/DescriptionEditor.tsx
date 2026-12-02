@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { safeBody } from "@/lib/chatter";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import Placeholder from "@tiptap/extension-placeholder";
 import { Bold, Heading2, Italic, Link as LinkIcon, List, ListChecks, ListOrdered, Strikethrough, Underline } from "lucide-react";
@@ -112,7 +113,7 @@ export function DescriptionEditor({ value, onChange, phone, autoFocus, readOnly 
     return (
       <div className="px-4 py-2">
         {value ? (
-          <div aria-label="Description" className="prose-todo px-3 py-2" dangerouslySetInnerHTML={{ __html: value }} />
+          <div aria-label="Description" className="prose-todo px-3 py-2" dangerouslySetInnerHTML={{ __html: safeBody(value) }} />
         ) : (
           <p className="px-3 py-2 text-sm text-muted-foreground">No description</p>
         )}
@@ -125,8 +126,8 @@ export function DescriptionEditor({ value, onChange, phone, autoFocus, readOnly 
         <p role="note" className="mb-2 rounded-md bg-accent/50 px-3 py-2 text-sm text-muted-foreground">
           This description has formatting that can't be edited here yet; other fields still save.
         </p>
-        {/* Stored HTML, sanitised on every write (html::sanitize in the todo table's hook). */}
-        <div className="prose-todo px-3 py-2" dangerouslySetInnerHTML={{ __html: value }} />
+        {/* Stored HTML: sanitised on write (html::sanitize) and again here (safeBody), as Odoo may have written it. */}
+        <div className="prose-todo px-3 py-2" dangerouslySetInnerHTML={{ __html: safeBody(value) }} />
       </div>
     );
   }

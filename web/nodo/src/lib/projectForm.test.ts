@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { projectPerms } from "./chatter";
+import { projectPerms, safeBody } from "./chatter";
 import {
   archiveText,
   createArgs,
@@ -69,6 +69,15 @@ describe("project form (P06)", () => {
   it("words archive, unarchive and delete", () => {
     expect(archiveText("Renovations", 4).body).toBe("Its 4 tasks are archived too. Unarchive brings them all back.");
     expect(unarchiveText("Renovations", 5, 1).body).toBe("Renovations and all its tasks come back, including 1 archived before.");
+  });
+
+  it("shows a stored description safely (the description editor and version history use safeBody)", () => {
+    const out = safeBody('<ul class="o_checklist"><li>Paint</li></ul><p style="color: red">Hi <a href="javascript:alert(1)">x</a> <a href="  JavaScript:alert(2)">y</a><img src="x" onerror="alert(3)"></p><script>alert(4)</script>');
+    expect(out).toContain('class="o_checklist"');
+    expect(out).toContain('style="color: red"');
+    expect(out).not.toMatch(/javascript:/i);
+    expect(out).not.toContain("onerror");
+    expect(out).not.toContain("<script");
   });
 
   it("builds a project's chatter from the server's verdicts", () => {

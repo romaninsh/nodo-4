@@ -39,7 +39,7 @@ scenarios:
   # customer as collaborator (portal + customer), "Analytic Account created" and "Project
   # created" notes, Mitchell following both as creator / manager.
   manager-creates-a-project:
-    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
     clock: 2026-12-02T14:28:38Z
     steps:
       - step: Mitchell creates "Kitchen refit" for Acme Corporation, Dec 7 to Dec 31
@@ -86,7 +86,7 @@ scenarios:
 
   # Project 18 (14:35): no customer: not billable, no collaborator; still an account and alias.
   create-without-a-customer:
-    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
     clock: 2026-12-02T14:35:00Z
     steps:
       - step: Mitchell creates "Office move" with no customer and no dates
@@ -108,7 +108,7 @@ scenarios:
         fails: "The end date can't be before the start date"
 
   project-user-cannot-create:
-    session: { app: nodo, uid: 5, name: "Marc Demo" }
+    session: { app: nodo, uid: 5, name: "Marc Demo", is_project_manager: false }
     clock: 2026-12-02T14:00:00Z
     steps:
       - step: Marc tries to create a project
@@ -121,7 +121,7 @@ scenarios:
   # the analytic account renamed with its own tracking note; Marc follows and becomes the only
   # team member; the customer's collaborator is removed.
   manager-edits-a-project:
-    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
     clock: 2026-12-02T14:29:47Z
     steps:
       - step: Mitchell renames Renovations, hands it to Marc, makes it team-only, tags and describes it
@@ -154,7 +154,7 @@ scenarios:
   # tracking lines Email, Phone, Expiration Date, Customer with "None" for the empty side;
   # Billable on; a collaborator for Ready Mat. Here on Renovations (employees: no collaborator).
   customer-on-an-internal-project:
-    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
     clock: 2026-12-02T14:39:54Z
     steps:
       - step: Mitchell gives Renovations the customer Ready Mat
@@ -167,7 +167,7 @@ scenarios:
           - 'table("message").where("model", "project.project").where("res_id", 3).where("message_type", "tracking").first().body.starts_with("<div>None → <b>")'
 
   sharing-with-customers-invites-the-customer:
-    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
     clock: 2026-12-02T15:00:00Z
     steps:
       - step: Mitchell gives Renovations a customer and shares it with customers
@@ -179,7 +179,7 @@ scenarios:
   # Project 16 (portal → followers): collaborators deleted, access tokens cleared on the project
   # and every task; the manager becomes a team member.
   going-private-revokes-customer-access:
-    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
     clock: 2026-12-02T15:00:00Z
     steps:
       - step: Mitchell makes Office Design visible to its team only
@@ -189,11 +189,11 @@ scenarios:
         assert:
           - office.privacy_visibility == "followers"
           - 'table("collaborator").where("project_id", 1).count() == 0'
-          - 'table("task").get(250).access_token == () || table("task").get(250).access_token == ""'
+          - 'table("task").get(250).access_token == ""'
           - 'table("project_member").where("project_project_id", 1).where("res_users_id", 5).count() == 1'
 
   planned-dates-both-or-neither:
-    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
     clock: 2026-12-02T15:00:00Z
     steps:
       - step: Clearing the end date clears both
@@ -207,7 +207,7 @@ scenarios:
         fails: "The end date can't be before the start date"
 
   project-user-cannot-edit:
-    session: { app: nodo, uid: 5, name: "Marc Demo" }
+    session: { app: nodo, uid: 5, name: "Marc Demo", is_project_manager: false }
     clock: 2026-12-02T15:00:00Z
     steps:
       - step: Marc tries to rename Renovations
@@ -227,7 +227,7 @@ scenarios:
 
   # A manager, but not of the project's company: every project action refuses (pj::require_manage).
   manager-outside-the-company:
-    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
     clock: 2026-12-02T15:00:00Z
     steps:
       - step: Mitchell tries to change a project of a company he doesn't work for
@@ -249,7 +249,7 @@ scenarios:
   # Architecture review #1: the description is sanitised as a task's (rf::description) and
   # never loses Odoo's checklists or styles.
   description-is-sanitised:
-    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
     clock: 2026-12-02T15:00:00Z
     steps:
       - step: A description with a script and an onerror handler is stored without them
@@ -270,7 +270,7 @@ scenarios:
   # Project 16 at 14:31:59: archive writes active false on the project and on EVERY task
   # (archived ones too), no message. Unarchive: Q-P6-7 decides task 66.
   archive-and-unarchive:
-    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
     clock: 2026-12-02T14:31:59Z
     steps:
       - step: Mitchell archives Renovations
@@ -297,7 +297,7 @@ scenarios:
   # Project 17 (a fresh one) at 14:32: the project, its tasks, its chatter, alias and empty
   # account go; nothing else.
   delete-a-new-project:
-    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
     clock: 2026-12-02T14:32:00Z
     steps:
       - step: Mitchell creates "Throwaway"
@@ -320,7 +320,7 @@ scenarios:
   # (_get_all_subtasks): a project with a task, its sub-task in Renovations and that one's
   # sub-task back in the project; all three go, leaves first.
   delete-takes-every-sub-task:
-    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
     clock: 2026-12-02T14:32:00Z
     steps:
       - step: Mitchell creates "Tree"
@@ -344,7 +344,7 @@ scenarios:
   # Security review: a sub-task outside the project (here one with no project, which nobody may
   # change as a project task) refuses the whole delete; nothing goes.
   delete-refused-for-a-sub-task-i-cant-change:
-    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
     clock: 2026-12-02T14:32:00Z
     steps:
       - step: Mitchell creates "Loose"
@@ -370,11 +370,44 @@ scenarios:
           - 'table("task").get(9201) != ()'
           - 'table("task").get(9202) != ()'
 
+  # PR #25 review: the partner rule is lifted in the project actions, so a customer's company is
+  # checked explicitly (mv::customer_allowed). Mitchell works for San Francisco only here; Ready
+  # Mat belongs to My US Company.
+  customer-of-another-company:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
+    clock: 2026-12-02T15:00:00Z
+    steps:
+      - step: Mitchell creates a project for a contact of another company
+        before: |
+          set("person", 2, #{ company_ids: [1] });
+          set("partner", 12, #{ company_id: 2 });
+        do: { action: create_project, args: { name: "Not my customer", partner_id: 12 } }
+        fails: "That customer belongs to another company"
+      - step: Nor puts that contact on Renovations
+        before: |
+          set("person", 2, #{ company_ids: [1] });
+          set("partner", 12, #{ company_id: 2 });
+        do: { action: save_project, args: { id: 3, partner_id: 12 } }
+        fails: "That customer belongs to another company"
+      - step: A customer of his own company gives the new project that company, as Odoo
+        before: |
+          set("person", 2, #{ company_ids: [1] });
+          set("partner", 12, #{ company_id: 1 });
+        do: { action: create_project, args: { name: "Ready Mat refit", partner_id: 12 } }
+        assert:
+          - 'table("project").get(result.id).company_id == 1'
+          - 'table("analytic_account").where("partner_id", 12).first().company_id == 1'
+      - step: Picking such a customer on a project without a company moves it there
+        do: { action: save_project, args: { id: 3, partner_id: 12 } }
+        assert:
+          - renovations.company_id == 1
+          - 'table("task").get(62).company_id == 1'
+
   # The refusals come in delete_project's order: timesheets, customers, updates, rates. In the
   # live database Office Design also has timesheets (so its page names those first); the fixture
   # leaves them out to reach the customers' refusal.
   delete-refused-while-shared:
-    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
     clock: 2026-12-02T15:00:00Z
     steps:
       - step: Mitchell tries to delete Office Design, shared with Joel Willis
@@ -382,7 +415,7 @@ scenarios:
         fails: "Can't delete: it is shared with customers. Archive it instead."
 
   delete-refused-with-updates:
-    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
     clock: 2026-12-02T15:00:00Z
     steps:
       - step: Mitchell tries to delete Renovations, which has status updates
@@ -392,7 +425,7 @@ scenarios:
   # settings.md: dependencies off puts Office Design's waiting tasks back to In Progress, each
   # with its own state tracking (subtype In Progress 31). The company-wide switch: Q-P6-2.
   dependencies-off-frees-waiting-tasks:
-    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
     clock: 2026-12-02T15:00:00Z
     steps:
       - step: Mitchell switches task dependencies off on Office Design
@@ -403,7 +436,7 @@ scenarios:
           - 'table("message").where("model", "project.task").where("res_id", 242).where("subtype_id", 31).count() == 1'
 
   recurring-off-stops-repeating:
-    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
     clock: 2026-12-02T15:00:00Z
     steps:
       - step: Mitchell switches recurring tasks off on Office Design
@@ -414,7 +447,7 @@ scenarios:
 
   # hr_timesheet write: Timesheets on for a project without an account creates one first.
   timesheets-on-creates-the-account:
-    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
     clock: 2026-12-02T15:00:00Z
     steps:
       - step: Mitchell switches timesheets on for Renovations, which has no account here
@@ -431,7 +464,7 @@ scenarios:
   # and loses the assignees who don't work there (Monica works for San Francisco only); the
   # account follows; not tracked. A customer of another company refuses the change.
   company-change-moves-the-tasks:
-    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
     clock: 2026-12-02T15:00:00Z
     steps:
       - step: Mitchell moves Renovations to My US Company
@@ -463,7 +496,7 @@ scenarios:
 
   # Q-P6-5's and the dialog's other refusals, and the manager rule (project-form.md step 1).
   manager-must-work-for-the-company:
-    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
     clock: 2026-12-02T15:00:00Z
     steps:
       - step: Mitchell hands a My US Company project to Monica, who works in San Francisco only
@@ -478,7 +511,7 @@ scenarios:
   # Tags by id and typed (created as the task form creates them), the team of an
   # invited-customers project (invited_users, new in Odoo 20) with the manager kept in it.
   tags-and-team:
-    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
     clock: 2026-12-02T15:00:00Z
     steps:
       - step: Mitchell tags Renovations and shares it with its team and invited customers

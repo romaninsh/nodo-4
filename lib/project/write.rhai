@@ -11,6 +11,7 @@ import "mail/followers" as fl;
 import "mail/notify" as nt;
 import "tags" as tg;
 import "record_fields" as rf;
+import "task/move" as mv;
 import "task_access" as acc;
 import "project/account" as acct;
 import "project/visibility" as vis;
@@ -115,6 +116,18 @@ fn save(h, p, args, author, lang, at) {
     if partner_id != () && partner == () { fail("Pick a customer from the list"); }
     if partner != () && company != () && partner.company_id != () && parse_int(`${partner.company_id}`) != company {
         fail(`This customer belongs to ${company_name(h, parse_int(`${partner.company_id}`))}: pick that company or another customer`);
+    }
+    // The partner rule is lifted in this action, so the read above proves nothing: a customer of
+    // a company I don't work for is refused explicitly (mv::customer_allowed, the task form's rule;
+    // Decisions "never rely on a lifted read").
+    if (partner_id != old_partner_id || company != old_company) && !mv::customer_allowed(#{ company_id: company }, partner, author) {
+        fail("That customer belongs to another company");
+    }
+
+    // Odoo's project company follows a new customer's when the project has none (the same stored
+    // compute that sets it on create, checked in Odoo 2026-12-02).
+    if partner_id != old_partner_id && !given(args.company_id) && company == () && partner != () && partner.company_id != () {
+        company = parse_int(`${partner.company_id}`);
     }
 
     let old_manager = picked(p.user_id);
