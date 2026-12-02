@@ -350,6 +350,11 @@ Records added or changed in the Odoo demo while studying features (and by our pr
   (21 tables), still no tables or columns
 
 ## Decisions
+- **Rating tokens in chatter (security review of P03, 2026-12-02):** the rating request message
+  stores the customer's /rate/<token> link in its body, exactly as Odoo writes it and shows to the
+  same internal readers; kept as is for complement fidelity. The API never serves the token from
+  the rating table. To do with the Customer portal: redact /rate/<token> links in nodo's chatter
+  display (no change to stored rows).
 - **No scheduled jobs (the user, 2026-12-02, P03 Q-E1):** nothing runs on a schedule (Vantage on
   Cloud Run can't run jobs yet; no hidden background sending). The mailout is an explicit desktop
   admin action, "Send pending emails" on the Pending events page: delivers what is waiting, shows
