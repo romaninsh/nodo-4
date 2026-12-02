@@ -32,6 +32,8 @@ body: |
   import "odoo_mail" as m;
   import "html_history" as h;
   import "tags" as tg;
+  import "mail/notify" as nt;
+  import "task/assignees" as asg;
 
   let me = session.uid;
   if me == () { fail("Sign in first"); }
@@ -187,23 +189,12 @@ body: |
     if remove.contains(r.user_id) { table("todo_user").delete(r.id); }
   }
   for u in add {
-    let first = b::first_stage(table("personal_stage").where("user_id", u.uid).list());
-    if first == () {
-      for s in m::default_stages(u.uid, at) {
-        let sid = table("personal_stage").insert(s);
-        if first == () { first = sid; }
-      }
-    }
-    table("todo_user").insert(#{ task_id: tid, user_id: u.uid, stage_id: first });
-    if table("follower").where("res_model", "project.task").where("res_id", tid).where("partner_id", u.partner_id).count() == 0 {
-      let fid = table("follower").insert(#{ res_model: "project.task", res_id: tid, partner_id: u.partner_id });
-      table("follower_subtype").insert(#{ mail_followers_id: fid, mail_message_subtype_id: 1 });
-    }
+    asg::add_assignee(table("todo_user"), table("personal_stage"), table("follower"), table("follower_subtype"), "project.task", tid, u, at);
   }
 
   // 5. Tags: new ones created now (Q-F3), then the links matched.
   for n in create_tags {
-    link_add.push(tg::create(table("tag"), n.name, session.lang, if n.color == () { random_int(1, 11) } else { n.color }));
+    link_add.push(tg::create(table("tag"), n.name, session.lang, n.color));
   }
   if link_remove.len() > 0 {
     for l in table("todo_tag").where("project_task_id", tid).list() {
@@ -220,9 +211,7 @@ body: |
   let title = if patch.name != () { patch.name } else { t.name };
   for u in add {
     if u.uid == me { continue; }
-    let mid = table("message").insert(m::assigned(tid, title, u, author, at));
-    table("message_partner").insert(#{ mail_message_id: mid, res_partner_id: u.partner_id });
-    table("notification").insert(m::inbox_notification(mid, u, author));
+    nt::notify_inbox(table("message"), table("message_partner"), table("notification"), m::assigned(tid, title, u, author, at), [u], author);
   }
   if lines.len() > 0 {
     let parent = if new_state != () {

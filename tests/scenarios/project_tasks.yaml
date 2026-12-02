@@ -174,3 +174,49 @@ scenarios:
         assert:
           - 'table("todo_user").get(120).stage_id == 7'
           - pt.write_uid == 1
+
+  # Chunk 09 (was convert.yaml): a to-do converted in Odoo after the board loaded. Every to-do
+  # action refuses it and its rows stay as Odoo left them. nodo-4's own conversion
+  # (convert_to_task) is in convert_nodo.yaml, on fixture `convert`.
+  # Spec: agents/chunks/09-convert/notes/convert.md, after-conversion.md.
+  converted-in-odoo:
+    session: { app: todo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-11-29T05:00:00Z
+    steps:
+      - step: Mitchell converts Call the plumber into a task of Research & Development in Odoo
+        # The rows Odoo's conversion wrote on to-do 226 (notes/convert.md): project, its first
+        # stage, the stage-entry stamps; company stays empty (the project has none).
+        before: |
+          set(plumber, #{ project_id: 2, stage_id: 1, date_last_stage_update: "2026-11-29T05:00:00Z", write_uid: 2 });
+        assert:
+          - plumber.project_id == 2
+          - 'table("todo_user").get(106).stage_id == 6'
+
+      - step: A client still sends toggle_done for it
+        do: { record: $plumber, action: toggle_done }
+        fails: "Only to-dos can be changed here, not project tasks"
+
+      - step: Or moves it to another column
+        do: { record: $plumber, action: move_card, args: { stage_id: 7 } }
+        fails: "Only to-dos can be changed here, not project tasks"
+
+      - step: Or renames it
+        do: { record: $plumber, action: rename, args: { name: "Call the plumber today" } }
+        fails: "Only to-dos can be changed here, not project tasks"
+
+      - step: Or saves the form it had open before the conversion
+        do: { record: $plumber, action: save_todo, args: { priority: "2" } }
+        fails: "Only to-dos can be changed here, not project tasks"
+
+      - step: Or deletes it
+        do: |
+          actions.delete_todo(plumber)
+        fails: "Only to-dos can be changed here, not project tasks"
+
+      - step: The task and Mitchell's row are as Odoo left them
+        assert:
+          - plumber != ()
+          - plumber.project_id == 2
+          - plumber.priority == "0"
+          - plumber.write_uid == 2
+          - 'table("todo_user").get(106).stage_id == 6'

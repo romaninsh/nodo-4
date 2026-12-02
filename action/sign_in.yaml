@@ -10,7 +10,7 @@ params:
   password: { type: string }
 log_events: false
 body: |
-  import "odoo_mail" as m;
+  import "task/assignees" as asg;
   let id = session.check_password(#{ login: args.login, active: true }, args.password, "password");
   if id == () { fail("Wrong login or password"); }
   let person = session.identity(id);
@@ -25,12 +25,5 @@ body: |
 
   // ensure_my_columns for the verified person (this run is still signed out, so the
   // action can't be called; the datasource rule excepts sign_in for this one write).
-  if table("personal_stage").where("user_id", uid).where("active", true).count() == 0 {
-    let at = now();
-    for s in m::default_stages(uid, at) {
-      s.create_uid = uid;
-      s.write_uid = uid;
-      table("personal_stage").insert(s);
-    }
-  }
+  asg::ensure_columns(table("personal_stage"), uid, now(), #{ create_uid: uid, write_uid: uid });
   #{ token: token, uid: uid, login: person.login }

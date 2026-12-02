@@ -206,7 +206,7 @@ Names are binding for the implementer.
 
 ## Scenario
 
-`tests/scenarios/convert.yaml`: `converted-in-odoo` (green); what-ifs `nodo-converts-*` named
+`tests/scenarios/project_tasks.yaml`: `converted-in-odoo` (green; was convert.yaml); what-ifs `nodo-converts-*` named
 and unwritten until the tables and the `convert` fixture exist. Their steps are drafted in
 `agents/chunks/09-convert/scenarios-draft.yaml` (Office Design with a customer = 224's rows;
 AGR billable and done = 225; R&D adding Marc = 226; Home Construction (fallback sales line);

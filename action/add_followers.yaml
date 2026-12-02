@@ -17,6 +17,8 @@ params:
   message: { type: string, required: false }
 body: |
   import "odoo_mail" as m;
+  import "mail/followers" as fl;
+  import "mail/notify" as nt;
   let me = session.uid;
   if me == () { fail("Sign in first"); }
   let tid = parse_int(`${row.id}`);
@@ -46,21 +48,15 @@ body: |
   let added = [];
   for p in people {
     let pid = parse_int(`${p.partner_id}`);
-    if table("follower").where("res_model", "project.task").where("res_id", tid).where("partner_id", pid).count() > 0 { continue; }
-    let fid = table("follower").insert(m::follower_row(tid, pid));
-    for s in m::default_subtypes(subtypes, p.share != true) {
-      table("follower_subtype").insert(#{ mail_followers_id: fid, mail_message_subtype_id: s });
-    }
-    added.push(pid);
+    added += fl::subscribe(table("follower"), table("follower_subtype"), "project.task", tid, [pid],
+      fl::default_subtypes(subtypes, "project.task", p.share != true));
   }
 
   let notice = ();
   if args.notify == true && added.len() > 0 {
     let text = if args.message == () { "" } else { `${args.message}` };
-    notice = table("message").insert(m::invite(tid, t.name, text, author, at));
-    for pid in added {
-      table("message_partner").insert(#{ mail_message_id: notice, res_partner_id: pid });
-      table("notification").insert(m::inbox_notification(notice, #{ partner_id: pid }, author));
-    }
+    let to = [];
+    for pid in added { to.push(#{ partner_id: pid }); }
+    notice = nt::notify_inbox(table("message"), table("message_partner"), table("notification"), m::invite(tid, t.name, text, author, at), to, author);
   }
   #{ added: added.len(), message_id: notice }

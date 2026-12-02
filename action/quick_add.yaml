@@ -20,6 +20,9 @@ body: |
   import "odoo_mail" as m;
   import "board" as b;
   import "tags" as tg;
+  import "mail/followers" as fl;
+  import "mail/notify" as nt;
+  import "task/assignees" as asg;
 
   let me = session.uid;
   if me == () { fail("Sign in first"); }
@@ -82,20 +85,7 @@ body: |
   // 5. Assignee rows: mine in the clicked column, then each co-assignee in their first column.
   table("todo_user").insert(#{ task_id: id, user_id: me, stage_id: args.stage_id });
   for u in users {
-    let first = ();
-    for s in table("personal_stage").where("user_id", u.uid).where("active", true).list() {
-      if first == () || s.sequence < first.sequence || (s.sequence == first.sequence && parse_int(`${s.id}`) < parse_int(`${first.id}`)) { first = s; }
-    }
-    let first_id = ();
-    if first == () {
-      for s in m::default_stages(u.uid, at) {
-        let sid = table("personal_stage").insert(s);
-        if first_id == () { first_id = sid; }
-      }
-    } else {
-      first_id = parse_int(`${first.id}`);
-    }
-    table("todo_user").insert(#{ task_id: id, user_id: u.uid, stage_id: first_id });
+    table("todo_user").insert(#{ task_id: id, user_id: u.uid, stage_id: asg::first_column(table("personal_stage"), u.uid, at) });
   }
 
   // 6. Tags: matched by exact case-insensitive name, else created (one per spelling group),
@@ -103,7 +93,7 @@ body: |
   let all_tags = table("tag").list();
   for n in tg::clean_names(p.tag_words) {
     let tag_id = tg::find(all_tags, n.name, session.lang, ());
-    if tag_id == () { tag_id = tg::create(table("tag"), n.name, session.lang, random_int(1, 11)); }
+    if tag_id == () { tag_id = tg::create(table("tag"), n.name, session.lang, ()); }
     table("todo_tag").insert(#{ project_task_id: id, project_tags_id: tag_id });
   }
 
@@ -111,18 +101,11 @@ body: |
   let partners = [];
   for u in users { partners.push(u.partner_id); }
   partners.push(author.partner_id);
-  for pid in partners {
-    if table("follower").where("res_model", "project.task").where("res_id", id).where("partner_id", pid).count() == 0 {
-      let fid = table("follower").insert(#{ res_model: "project.task", res_id: id, partner_id: pid });
-      table("follower_subtype").insert(#{ mail_followers_id: fid, mail_message_subtype_id: 1 });
-    }
-  }
+  fl::subscribe(table("follower"), table("follower_subtype"), "project.task", id, partners, [1]);
 
   // 8. "Task Created", then one assignment notice per co-assignee (Odoo's inbox only, Q1/Q2).
   table("message").insert(m::created(id, author, at));
   for u in users {
-    let mid = table("message").insert(m::assigned(id, title, u, author, at));
-    table("message_partner").insert(#{ mail_message_id: mid, res_partner_id: u.partner_id });
-    table("notification").insert(m::inbox_notification(mid, u, author));
+    nt::notify_inbox(table("message"), table("message_partner"), table("notification"), m::assigned(id, title, u, author, at), [u], author);
   }
   #{ id: id }

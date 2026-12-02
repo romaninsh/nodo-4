@@ -444,6 +444,55 @@ Server only (no web file changed). Refusal texts unchanged, word for word; 37 fi
   refusal no scenario reached: `require_assignment`); access tests green (187); `vantage-server
   test --strict` exit 0.
 
+### PR C: done (2026-12-02, branch `arch-03-writers`)
+
+Server only. No table rule SQL touched (that is D). The rows written are identical, in the same
+order: `vantage-server test -v` before and after gives the same 788 write lines, line for line.
+29 files.
+- **`lib/mail/followers.rhai`** (#4), every writer taking `model`: `subscribe(followers,
+  follower_subtypes, model, res_id, partner_ids, subtype_ids)` (Odoo's message_subscribe,
+  skip-existing; returns the partners added), `add_follower(..., extra)` (unchecked; `extra` for
+  the backfill's audit stamp), `subscribe_adding` (adds the subtypes an existing follower lacks:
+  the project's followers on a converted task), `follower_of`, `is_following`,
+  `subtype_recipients(followers, follower_subtypes, people, model, res_id, subtype, except)`
+  (active internal followers of a subtype, for inbox notifications), and `default_subtypes(
+  subtypes, model, internal_user)`, moved from `lib/odoo_mail.rhai` (which hard-coded
+  `project.task`). `m::follower_row` deleted.
+- **`lib/mail/notify.rhai`**: `notify_inbox(messages, message_partners, notifications, msg,
+  users, author)` (the message, then per recipient its message_partner and inbox notification;
+  returns the id) and `inbox(notifications, mid, partner_ids, author)`.
+- **`lib/task/assignees.rhai`**: `ensure_columns(stages, uid, at, extra)` → `#{ first, created }`,
+  `first_column(stages, uid, at)` and `add_assignee(assignees, stages, followers,
+  follower_subtypes, model, res_id, person, at)` (column, assignee row, follower with Messages).
+  The assignee table is a parameter (`todo_user` or `task_user`).
+- **Random tag colour** (#5): `tags::create` draws `random_int(1, 11)` when `color` is `()`;
+  the 6 copies in the actions are gone (same draw order, so the same colours in the tests).
+- **Copies removed**: subscribe 15 (create_todo, quick_add, save_todo, save_task, multi_edit,
+  duplicate, create_todo_from_anywhere, backfill_created, follow, add_followers,
+  schedule_activity, edit_activity, convert_to_task ×3); first column / default columns 10
+  (create_todo, save_todo, save_task, quick_add, multi_edit with its per-run cache, duplicate,
+  create_todo_from_anywhere, convert_to_task, ensure_my_columns, sign_in); notices 9 (create_todo,
+  quick_add, save_todo, save_task, multi_edit, convert_to_task, schedule_activity,
+  edit_activity, add_followers' invite); follower-subtype recipient loops 3 (post_message,
+  schedule_activity's Mark Done, mark_activity_done); random colour 6.
+- Moved file: `tests/scenarios/convert.yaml` deleted; its `converted-in-odoo` (to-do actions
+  refused on a task converted in Odoo) is now in `project_tasks.yaml`, all seven steps kept (its
+  move_card and delete_todo act on a converted to-do, not on fixture task 200, so they aren't
+  repeats). The `nodo-converts` skip stub is gone (convert_nodo.yaml is the real thing).
+  09-convert's features.md and notes point at the new place.
+- New: `board.yaml#backfill-created` (2 steps): the one changed writer no scenario ran.
+- Small differences, none reached by data: `ensure_my_columns` and `sign_in` now ask
+  `b::first_stage` (a column counts unless `active` is false) instead of `active = true`, as the
+  other callers already did; a stage row with NULL `active` would now count. Every narrowed read
+  in the lib files is a function of its own, so a `where` never narrows the caller's handle.
+- Left: the activity "assigned to you" builders (`m::assigned`, `m::activity_assigned`) still
+  write `model: "project.task"` inside `lib/odoo_mail.rhai`; they move with #11 / #8 when
+  Project needs another model. convert_to_task's email notifications to non-users stay inline
+  (one place).
+- Tests: scenarios green, 360 steps in 16 files (358, convert.yaml's 7 moved, plus the 2
+  backfill steps); writes 791 = the 788 unchanged + 3 of the new backfill step; access tests
+  green (187); `vantage-server test --strict` exit 0.
+
 A and D are independent of the others. B comes before C, because C edits some of the same
 actions. E can go last. The API rename (#13) is a decision for the user, not a batch.
 

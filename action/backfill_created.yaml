@@ -12,6 +12,7 @@ params:
   ids: { type: string }   # comma-separated to-do ids, e.g. "135,136"
 body: |
   import "odoo_mail" as m;
+  import "mail/followers" as fl;
   if !session.is_desktop() { fail("Only the desktop runs this data fix"); }
   let done = [];
   let skipped = [];
@@ -28,11 +29,8 @@ body: |
     let at = date(t.create_date);
     let stamp = #{ create_uid: t.create_uid, write_uid: t.create_uid, create_date: at, write_date: at };
     let followed = false;
-    if table("follower").where("res_model", "project.task").where("res_id", tid).where("partner_id", author.partner_id).count() == 0 {
-      let f = #{ res_model: "project.task", res_id: tid, partner_id: author.partner_id };
-      f.mixin(stamp);
-      let fid = table("follower").insert(f);
-      table("follower_subtype").insert(#{ mail_followers_id: fid, mail_message_subtype_id: 1 });
+    if !fl::is_following(table("follower"), "project.task", tid, author.partner_id) {
+      fl::add_follower(table("follower"), table("follower_subtype"), "project.task", tid, author.partner_id, [1], stamp);
       followed = true;
     }
     let msg = m::created(tid, author, at);

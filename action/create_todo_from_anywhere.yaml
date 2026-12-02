@@ -16,6 +16,8 @@ params:
 body: |
   import "board" as b;
   import "odoo_mail" as m;
+  import "mail/followers" as fl;
+  import "task/assignees" as asg;
   let me = session.uid;
   if me == () { fail("Sign in first"); }
   let summary = if args.summary == () { "" } else { `${args.summary}` };
@@ -52,19 +54,11 @@ body: |
   if note != () { table("todo_text").patch(id, #{ description: note }); }
 
   // My assignee row in my first column (my default columns first when I have none).
-  let first = b::first_stage(table("personal_stage").where("user_id", me).list());
-  if first == () {
-    for s in m::default_stages(me, at) {
-      let sid = table("personal_stage").insert(s);
-      if first == () { first = sid; }
-    }
-  }
-  table("todo_user").insert(#{ task_id: id, user_id: me, stage_id: first });
+  table("todo_user").insert(#{ task_id: id, user_id: me, stage_id: asg::first_column(table("personal_stage"), me, at) });
 
   // Me as follower (Messages), "Task Created".
   let pid = parse_int(`${author.partner_id}`);
-  let fid = table("follower").insert(m::follower_row(id, pid));
-  table("follower_subtype").insert(#{ mail_followers_id: fid, mail_message_subtype_id: 1 });
+  fl::add_follower(table("follower"), table("follower_subtype"), "project.task", id, pid, [1], #{});
   table("message").insert(m::created(id, author, at));
 
   // The To-Do activity (created directly by the wizard: automated and note left empty).

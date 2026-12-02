@@ -27,6 +27,8 @@ body: |
   import "board" as b;
   import "odoo_mail" as m;
   import "tags" as tg;
+  import "mail/notify" as nt;
+  import "task/assignees" as asg;
   let me = session.uid;
   if me == () { fail("Sign in first"); }
   if !["priority", "date_deadline", "name", "user_ids", "tag_ids"].contains(args.field) { fail(`${args.field} can't be edited here`); }
@@ -122,7 +124,6 @@ body: |
   // 2a. Assignees: per row exactly what save_todo writes. Default columns are created once per
   // person per run; the run's now() is one stamp for every row.
   if users_edit {
-    let first_of = #{};
     for c in changes {
       let u = c.users;
       if u.line == () { table("todo").patch(c.tid, #{ write_uid: me }); continue; }
@@ -130,29 +131,13 @@ body: |
       for r in c.rels { if u.remove.contains(r.user_id) { table("todo_user").delete(r.id); } }
       for id in u.add {
         let p = people[`${id}`];
-        let k = `${id}`;
-        if !first_of.contains(k) {
-          let first = b::first_stage(table("personal_stage").where("user_id", id).list());
-          if first == () {
-            for s in m::default_stages(id, at) {
-              let sid = table("personal_stage").insert(s);
-              if first == () { first = sid; }
-            }
-          }
-          first_of[k] = first;
-        }
-        table("todo_user").insert(#{ task_id: c.tid, user_id: id, stage_id: first_of[k] });
-        if table("follower").where("res_model", "project.task").where("res_id", c.tid).where("partner_id", p.partner_id).count() == 0 {
-          let fid = table("follower").insert(#{ res_model: "project.task", res_id: c.tid, partner_id: p.partner_id });
-          table("follower_subtype").insert(#{ mail_followers_id: fid, mail_message_subtype_id: 1 });
-        }
+        asg::add_assignee(table("todo_user"), table("personal_stage"), table("follower"), table("follower_subtype"), "project.task", c.tid,
+          #{ uid: id, partner_id: p.partner_id }, at);
       }
       for id in u.add {
         if id == me { continue; }
         let p = people[`${id}`];
-        let mid = table("message").insert(m::assigned(c.tid, c.name, p, author, at));
-        table("message_partner").insert(#{ mail_message_id: mid, res_partner_id: p.partner_id });
-        table("notification").insert(m::inbox_notification(mid, p, author));
+        nt::notify_inbox(table("message"), table("message_partner"), table("notification"), m::assigned(c.tid, c.name, p, author, at), [p], author);
       }
       table("message").insert(m::tracking(c.tid, author, [u.line], (), (), at));
     }
@@ -163,7 +148,7 @@ body: |
   // deleted. Every ticked row is written (write_uid / write_date), as Odoo's one write over
   // them all; tags aren't tracked, so no message.
   if tags_edit {
-    for n in create_tags { add_tags.push(tg::create(table("tag"), n.name, session.lang, if n.color == () { random_int(1, 11) } else { n.color })); }
+    for n in create_tags { add_tags.push(tg::create(table("tag"), n.name, session.lang, n.color)); }
     for c in changes {
       let have = [];
       for l in table("todo_tag").where("project_task_id", c.tid).list() {
