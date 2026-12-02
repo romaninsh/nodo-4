@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>P06 wireframe: New project</title>
+<style>
+  body { font: 14px system-ui, sans-serif; margin: 0; color: #222; background: #fafafa; }
+  .frame { border: 2px dashed #999; margin: 16px; background: #fff; position: relative; }
+  .cap { font-weight: 600; margin: 24px 16px 4px; }
+  header { display: flex; gap: 12px; align-items: center; padding: 8px 12px; background: #714b67; color: #fff; }
+  header .areas { opacity: .8 } .grow { flex: 1 }
+  .bar { display: flex; gap: 10px; align-items: center; padding: 8px 12px; border-bottom: 1px solid #ddd; }
+  button { font: inherit; padding: 4px 10px; border: 1px solid #bbb; background: #f4f4f4; border-radius: 4px; }
+  button.primary { background: #714b67; color: #fff; border-color: #714b67; }
+  button[disabled] { opacity: .45; }
+  .chip { display: inline-block; padding: 2px 8px; border: 1px solid #ccc; border-radius: 12px; font-size: 12px; }
+  .row { display: grid; grid-template-columns: 28px 2fr 1fr 1fr 1fr; gap: 8px; padding: 8px 12px; border-bottom: 1px solid #eee; color: #666; }
+  .dialog { width: 520px; border: 1px solid #aaa; background: #fff; box-shadow: 0 6px 24px #0004; padding: 16px 20px; }
+  .over { position: absolute; left: 50%; top: 70px; transform: translateX(-50%); }
+  .dialog h3 { margin: 0 0 12px; }
+  .field { margin: 10px 0; }
+  .field label { display: block; color: #555; font-size: 12px; margin-bottom: 3px; }
+  .input { border: 1px solid #bbb; border-radius: 4px; padding: 6px 8px; min-height: 18px; }
+  .input.big { font-size: 20px; }
+  .input.err { border-color: #c0392b; }
+  .err-text { color: #c0392b; font-size: 12px; margin-top: 3px; }
+  .hint { color: #555; background: #f6f2f5; padding: 6px 8px; border-radius: 4px; font-size: 12px; margin-top: 4px; }
+  .dates { display: flex; gap: 8px; align-items: center; }
+  .dates .input { flex: 1; }
+  .foot { display: flex; gap: 8px; margin-top: 16px; }
+  .note { color: #666; font-size: 12px; }
+  .menu { border: 1px solid #ccc; box-shadow: 0 2px 8px #0002; background: #fff; width: 280px; }
+  .menu div { padding: 6px 10px; } .menu .sel { background: #f0e8ee; }
+  .phone { width: 390px; }
+</style>
+</head>
+<body>
+
+<p class="cap">1. Projects overview, as a project manager (Mitchell): "New project" in the toolbar (N)</p>
+<div class="frame">
+  <header><b>nodo</b><span class="areas">To-do · <u>Project</u></span><span>Projects · My Tasks · All Tasks</span><span class="grow"></span><span>Mitchell Admin ▾</span></header>
+  <div class="bar">
+    <b>Projects</b>
+    <button class="primary">+ New project</button>
+    <span class="grow"></span>
+    <span class="chip">My projects</span><span class="chip">Favourites</span><span class="chip">Followed</span><span class="chip">Late</span><span class="chip">Archived</span>
+    <span>🔍 Search</span>
+  </div>
+  <div class="row"><span>★</span><span>Office Design<br><small>Joel Willis</small></span><span>On Track</span><span>12 of 35 done</span><span>Marc Demo</span></div>
+  <div class="row"><span>☆</span><span>Renovations</span><span>Done</span><span>1 of 3 done</span><span>Mitchell Admin</span></div>
+  <p class="note" style="padding:0 12px">Marc (project user) and Monica see no "New project" and no "Archived" chip.</p>
+</div>
+
+<p class="cap">2. The New project dialog (empty)</p>
+<div class="dialog">
+  <h3>New project</h3>
+  <div class="field"><label>Name</label><div class="input big" style="color:#aaa">e.g. Office party</div></div>
+  <div class="field"><label>Customer</label><div class="input" style="color:#aaa">Who is it for? (optional)</div></div>
+  <div class="field"><label>Planned dates</label>
+    <div class="dates"><div class="input" style="color:#aaa">Start</div>→<div class="input" style="color:#aaa">End</div></div>
+  </div>
+  <div class="foot"><button class="primary" disabled>Create project</button><button>Cancel</button><span class="grow"></span><span class="note">Ctrl+Enter</span></div>
+</div>
+
+<p class="cap">3. Filled in, customer picked (the picker as on the task form: companies and their contacts)</p>
+<div class="dialog">
+  <h3>New project</h3>
+  <div class="field"><label>Name</label><div class="input big">Kitchen refit for Ready Mat</div></div>
+  <div class="field"><label>Customer</label><div class="input">Ready Mat ✕</div>
+    <div class="hint">Ready Mat is invited to see this project's shared tasks, and the project is marked billable.</div>
+  </div>
+  <div class="field"><label>Planned dates</label>
+    <div class="dates"><div class="input">Dec 7, 2026</div>→<div class="input">Dec 31, 2026</div></div>
+  </div>
+  <div class="foot"><button class="primary">Create project</button><button>Cancel</button></div>
+</div>
+<div class="menu" style="margin:0 16px">
+  <div class="sel">Ready Mat</div><div>Ready Mat, Edwin Hansen</div><div>Ready Mat, Billy Fox</div><div class="note">Type to search customers</div>
+</div>
+
+<p class="cap">4. Errors (shown on Create, under the field)</p>
+<div class="dialog">
+  <h3>New project</h3>
+  <div class="field"><label>Name</label><div class="input big err"></div><div class="err-text">Give the project a name</div></div>
+  <div class="field"><label>Planned dates</label>
+    <div class="dates"><div class="input err">Dec 31, 2026</div>→<div class="input err">Dec 7, 2026</div></div>
+    <div class="err-text">The end date can't be before the start date</div>
+  </div>
+  <p class="note">Only one date given: "Pick both dates, or neither". A refusal from the server (rights changed in
+  another tab): the dialog stays open, the sentence above the buttons.</p>
+  <div class="foot"><button class="primary">Create project</button><button>Cancel</button></div>
+</div>
+
+<p class="cap">5. After Create (Q-P6-1, recommendation b): the new project's board with its four columns</p>
+<div class="frame">
+  <div class="bar"><span><a href="#">Projects</a> / <b>Kitchen refit for Ready Mat</b> ☆</span><span class="grow"></span><button>About</button><button>✓ Following</button></div>
+  <div style="display:flex;gap:12px;padding:12px">
+    <div style="width:220px;border:1px solid #ddd;padding:8px"><b>New</b> 0<br><span class="note">+ Add a task</span></div>
+    <div style="width:220px;border:1px solid #ddd;padding:8px"><b>In Progress</b> 0</div>
+    <div style="width:220px;border:1px solid #ddd;padding:8px"><b>Done</b> 0</div>
+    <div style="width:60px;border:1px solid #ddd;padding:8px;writing-mode:vertical-rl"><b>Cancelled</b></div>
+  </div>
+  <p class="note" style="padding:0 12px 8px">Toast: "Kitchen refit for Ready Mat created". With answer (a) the landing is the project's
+  page instead, and its board says "No columns yet".</p>
+</div>
+
+<p class="cap">6. Phone (390 wide): the dialog is a full-screen sheet</p>
+<div class="frame phone">
+  <div class="bar"><span>✕</span><b>New project</b><span class="grow"></span><button class="primary">Create</button></div>
+  <div style="padding:12px">
+    <div class="field"><label>Name</label><div class="input big">Kitchen refit</div></div>
+    <div class="field"><label>Customer</label><div class="input" style="color:#aaa">Who is it for? (optional)</div></div>
+    <div class="field"><label>Planned dates</label><div class="input" style="color:#aaa">Start → End</div></div>
+  </div>
+</div>
+
+<p class="cap">7. Convert a to-do (Q-P6-5, recommendation a): the project picker offers a new project to managers</p>
+<div class="menu" style="margin:0 16px 24px">
+  <div>Office Design</div><div>Renovations</div><div class="sel">+ New project "Kitchen refit"…</div>
+</div>
+<p class="note" style="margin:0 16px 24px">It opens the dialog of section 2 with the name filled in; after Create the conversion dialog
+comes back with the new project picked.</p>
+</body>
+</html>

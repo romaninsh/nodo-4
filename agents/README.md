@@ -394,6 +394,22 @@ Records added or changed in the Odoo demo while studying features (and by our pr
   Task 256 "ImplP03: rating check" star Medium and back from Office Design's board (work_card
   row action): tracking messages 5446, 5447, priority back to 0. As Marc: Renovations' page
   (posting greyed out), R&D's page refused. Screenshots in shots/nodo-*.png (git-ignored)
+- P06 analyst (2026-12-02 14:26-14:40), through Odoo's UI as Mitchell in an isolated tab
+  (closed after; viewport 1440×900): project 16 "AnalystP06: quick create" (New Project dialog,
+  customer Acme, alias name "AnalystP06 Quick": account 35, alias 45, collaborator 7, messages
+  5448-5449, followers 796-797); edited (renamed "AnalystP06: edited", manager Marc, tag
+  Internal, description, Team members only: messages 5450-5452, follower 798, member rel
+  (16, 5), notification 376 / mail_mail 329, collaborator 7 removed; res_partner 10's write
+  stamps bumped by the form at 14:29:47); Milestones / Dependencies / Recurring on; Billable off
+  (customer cleared, 5453); Timesheets off; a column "AnalystP06 Col" (project_task_type 43) and
+  task 264 (5454, followers 799-800); archived and unarchived (project and 264); duplicated as
+  17 (alias 46, task 265, 5455-5456, followers 801-804) and 17 deleted, then 16 deleted: all
+  their rows gone (account 35, aliases, messages, followers, tasks, notification, mail row)
+  EXCEPT stage 43, left with no project. KEPT for the questions: project 18 "AnalystP06: new
+  project, no columns" (New Project dialog, no customer: account 36, alias 47, messages
+  5457-5458, followers 805-806; then Billable on, customer Ready Mat, Dec 7 → Dec 31: message
+  5459, collaborator 8; res_partner 12's write stamps bumped at 14:39:54). Screenshots in
+  agents/chunks/P06-project-edit/shots/ (git-ignored)
 
 
 ## Decisions

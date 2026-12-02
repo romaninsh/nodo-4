@@ -1,0 +1,259 @@
+{
+ "project": [
+  {
+   "id": 1,
+   "name": {
+    "en_US": "Office Design"
+   },
+   "label": "Office Design",
+   "company_id": null,
+   "partner_id": 8,
+   "allow_billable": true,
+   "sale_line_id": null,
+   "privacy_visibility": "portal",
+   "sequence": 10,
+   "active": true,
+   "is_template": false,
+   "is_internal": false,
+   "user_id": 5,
+   "date_start": "2026-09-26",
+   "date": "2026-12-11",
+   "label_tasks": {
+    "en_US": "Tasks"
+   },
+   "color": 3,
+   "allow_milestones": true,
+   "allow_timesheets": true,
+   "allow_task_dependencies": true,
+   "allow_recurring_tasks": true,
+   "last_update_status": "on_track",
+   "allocated_hours": null,
+   "write_uid": 1,
+   "write_date": "2026-11-28T00:45:09.898029",
+   "member_ids": []
+  },
+  {
+   "id": 3,
+   "name": {
+    "en_US": "Renovations"
+   },
+   "label": "Renovations",
+   "company_id": null,
+   "partner_id": null,
+   "allow_billable": null,
+   "sale_line_id": null,
+   "privacy_visibility": "employees",
+   "sequence": 10,
+   "active": true,
+   "is_template": false,
+   "is_internal": false,
+   "user_id": 2,
+   "date_start": "2026-09-28",
+   "date": "2026-11-23",
+   "label_tasks": {
+    "en_US": "Tasks"
+   },
+   "color": 4,
+   "allow_milestones": true,
+   "allow_timesheets": true,
+   "allow_task_dependencies": null,
+   "allow_recurring_tasks": null,
+   "last_update_status": "done",
+   "allocated_hours": null,
+   "write_uid": 1,
+   "write_date": "2026-11-28T00:44:34.858079",
+   "member_ids": []
+  }
+ ],
+ "task": [
+  {
+   "id": 62,
+   "name": "Entry Hall",
+   "priority": "0",
+   "state": "01_in_progress",
+   "active": true,
+   "project_id": 3,
+   "parent_id": null,
+   "is_template": false,
+   "company_id": null,
+   "project_privacy": "employees",
+   "project_member_ids": [],
+   "project_name": "Renovations",
+   "write_uid": 2,
+   "write_date": "2026-11-28T00:44:21Z",
+   "create_uid": 2,
+   "create_date": "2026-11-28T00:44:21Z",
+   "description": null,
+   "date_deadline": null
+  },
+  {
+   "id": 63,
+   "name": "Check Lift",
+   "priority": "0",
+   "state": "01_in_progress",
+   "active": true,
+   "project_id": 3,
+   "parent_id": null,
+   "is_template": false,
+   "company_id": null,
+   "project_privacy": "employees",
+   "project_member_ids": [],
+   "project_name": "Renovations",
+   "write_uid": 2,
+   "write_date": "2026-11-28T00:44:21Z",
+   "create_uid": 2,
+   "create_date": "2026-11-28T00:44:21Z",
+   "description": null,
+   "date_deadline": null
+  },
+  {
+   "id": 64,
+   "name": "Room 1: Paint",
+   "priority": "0",
+   "state": "1_done",
+   "active": true,
+   "project_id": 3,
+   "parent_id": null,
+   "is_template": false,
+   "company_id": null,
+   "project_privacy": "employees",
+   "project_member_ids": [],
+   "project_name": "Renovations",
+   "write_uid": 2,
+   "write_date": "2026-11-28T00:44:21Z",
+   "create_uid": 2,
+   "create_date": "2026-11-28T00:44:21Z",
+   "description": null,
+   "date_deadline": null
+  },
+  {
+   "id": 65,
+   "name": "Bathroom",
+   "priority": "0",
+   "state": "01_in_progress",
+   "active": true,
+   "project_id": 3,
+   "parent_id": null,
+   "is_template": false,
+   "company_id": null,
+   "project_privacy": "employees",
+   "project_member_ids": [],
+   "project_name": "Renovations",
+   "write_uid": 2,
+   "write_date": "2026-11-28T00:44:21Z",
+   "create_uid": 2,
+   "create_date": "2026-11-28T00:44:21Z",
+   "description": null,
+   "date_deadline": null
+  },
+  {
+   "id": 66,
+   "name": "Room 2: Paint",
+   "priority": "0",
+   "state": "01_in_progress",
+   "active": false,
+   "project_id": 3,
+   "parent_id": null,
+   "is_template": false,
+   "company_id": null,
+   "project_privacy": "employees",
+   "project_member_ids": [],
+   "project_name": "Renovations",
+   "write_uid": 2,
+   "write_date": "2026-11-28T00:44:21Z",
+   "create_uid": 2,
+   "create_date": "2026-11-28T00:44:21Z",
+   "description": null,
+   "date_deadline": null
+  },
+  {
+   "id": 250,
+   "name": "AnalystP02: new from form",
+   "priority": "0",
+   "state": "01_in_progress",
+   "active": true,
+   "project_id": 1,
+   "parent_id": null,
+   "is_template": false,
+   "company_id": null,
+   "project_privacy": "portal",
+   "project_member_ids": [],
+   "project_name": "Office Design",
+   "write_uid": 2,
+   "write_date": "2026-11-28T00:44:21Z",
+   "create_uid": 2,
+   "create_date": "2026-11-28T00:44:21Z",
+   "description": null,
+   "date_deadline": null
+  }
+ ],
+ "follower": [
+  {
+   "id": 61,
+   "res_model": "project.project",
+   "res_id": 1,
+   "partner_id": 6,
+   "partner.name": "Marc Demo",
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-11-28T00:44:21Z",
+   "write_date": "2026-11-28T00:44:21Z"
+  },
+  {
+   "id": 62,
+   "res_model": "project.project",
+   "res_id": 1,
+   "partner_id": 3,
+   "partner.name": "Mitchell Admin",
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-11-28T00:44:21Z",
+   "write_date": "2026-11-28T00:44:21Z"
+  },
+  {
+   "id": 786,
+   "res_model": "project.project",
+   "res_id": 3,
+   "partner_id": 3,
+   "partner.name": "Mitchell Admin",
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-11-28T00:44:21Z",
+   "write_date": "2026-11-28T00:44:21Z"
+  }
+ ],
+ "odoo_model": [
+  {
+   "id": 2146,
+   "model": "project.task"
+  },
+  {
+   "id": 2149,
+   "model": "project.project"
+  }
+ ],
+ "odoo_setting": [
+  {
+   "id": 4,
+   "key": "web.base.url",
+   "value": "http://localhost:8070"
+  },
+  {
+   "id": 14,
+   "key": "analytic.project_plan",
+   "value": "1"
+  }
+ ],
+ "follower_subtype": [
+  {
+   "id": "61:1",
+   "mail_followers_id": 61,
+   "mail_message_subtype_id": 1
+  },
+  {
+   "id": "786:1",
+   "mail_followers_id": 786,
+   "mail_message_subtype_id": 1
+  }
+ ]
+}
