@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { CircleHelp, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -28,7 +28,15 @@ export function TaskQuickAdd({
   onAdded,
   onEdit,
   onArrowDown,
+  picker,
+  label = "Task Title",
+  assignees: withAssignees = true,
 }: {
+  // P04, My Tasks: the "To-do / project" picker beside the title; the field's label; no
+  // Assignees box (I am the assignee; @words still add others).
+  picker?: ReactNode;
+  label?: string;
+  assignees?: boolean;
   column: string;
   people: Person[];
   tagNames: string[];
@@ -90,24 +98,28 @@ export function TaskQuickAdd({
   return (
     <Card className={cn("z-30 p-2 max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:rounded-b-none max-md:shadow-lg")} aria-label={`Add a task in ${column}`}>
       <label className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
-        Task Title
+        {label}
         <span title={HELP}>
           <CircleHelp className="size-3.5" />
         </span>
       </label>
-      <Input
-        ref={input}
-        autoFocus
-        className={invalid ? "mt-1 h-11 border-destructive" : "mt-1 h-11"}
-        placeholder="Task title… (#tag @person !)"
-        value={title}
-        aria-busy={pending.length > 0}
-        onChange={(e) => {
-          setTitle(e.target.value);
-          setInvalid(false);
-        }}
-        onKeyDown={onKey}
-      />
+      <div className="mt-1 flex flex-wrap items-center gap-1">
+        <Input
+          ref={input}
+          autoFocus
+          aria-label={label}
+          className={invalid ? "h-11 min-w-48 flex-1 border-destructive" : "h-11 min-w-48 flex-1"}
+          placeholder="Task title… (#tag @person !)"
+          value={title}
+          aria-busy={pending.length > 0}
+          onChange={(e) => {
+            setTitle(e.target.value);
+            setInvalid(false);
+          }}
+          onKeyDown={onKey}
+        />
+        {picker}
+      </div>
       {p.keywords && (
         <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground" aria-live="polite">
           <span>“{name}”</span>
@@ -116,7 +128,7 @@ export function TaskQuickAdd({
           <PriorityStars value={p.priority} starClassName="size-3" />
         </p>
       )}
-      <div className="mt-2 flex flex-wrap items-center gap-1 text-xs">
+      {withAssignees && <div className="mt-2 flex flex-wrap items-center gap-1 text-xs">
         <span className="font-medium text-muted-foreground">Assignees:</span>
         {assignees.map((id) => (
           <span key={id} className="flex items-center gap-0.5 rounded-full bg-muted px-2 py-0.5">
@@ -153,7 +165,7 @@ export function TaskQuickAdd({
             + add
           </button>
         )}
-      </div>
+      </div>}
       <div className="mt-2 flex items-center gap-2">
         <Button size="sm" className="max-md:h-11 max-md:px-5" onClick={() => void add()}>
           Add

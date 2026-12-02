@@ -5,7 +5,7 @@ import { useToast } from "@/components/Toast";
 import { TagColorPopover } from "@/components/tags/TagColorPopover";
 import { useTagsApi } from "@/components/tags/TagsContext";
 import { cn } from "@/lib/utils";
-import { initials } from "@/lib/format";
+import { Avatar as Circle } from "@/components/Avatar";
 import { tagClass } from "@/lib/palette";
 import { noColleague } from "@/lib/chatter";
 import { canChange, lockReason, pickerOrder, restoreColor, type NewTag, type TagOption } from "@/lib/tags";
@@ -149,7 +149,7 @@ function Chip({ children, onRemove, removeLabel, className, struck }: { children
 }
 
 export function Avatar({ name }: { name: string }) {
-  return <span className="flex size-6 items-center justify-center rounded-full bg-primary/15 text-[10px] font-semibold text-primary">{initials(name)}</span>;
+  return <Circle name={name} decorative />;
 }
 
 function FieldRow({ label, children, phone }: { label: string; children: ReactNode; phone: boolean }) {

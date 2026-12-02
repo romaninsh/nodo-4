@@ -1,7 +1,7 @@
 import { Calendar, Check, Clock, Mail, Phone, TriangleAlert, Upload, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { STATE_BADGE, STATE_BAR, type ActState } from "@/lib/activities";
-import { initials } from "@/lib/format";
+import { Avatar } from "@/components/Avatar";
 
 // Odoo's activity type icons → the nearest Lucide icon.
 export const TYPE_ICONS: Record<string, LucideIcon> = {
@@ -23,7 +23,7 @@ export function TypeIcon({ icon, className }: { icon: string | null | undefined;
 export function ActAvatar({ name, icon, state }: { name: string; icon: string | null; state: ActState }) {
   return (
     <span className="relative inline-flex size-8 shrink-0" aria-hidden>
-      <span className="flex size-8 items-center justify-center rounded-full bg-primary/15 text-xs font-semibold text-primary">{initials(name)}</span>
+      <Avatar name={name} size="md" decorative />
       <span className={cn("absolute -right-1 -bottom-1 flex size-4 items-center justify-center rounded-full ring-2 ring-card", STATE_BADGE[state])}>
         <TypeIcon icon={icon} className="size-2.5" />
       </span>
@@ -57,11 +57,7 @@ export function StateBar({ counts, active, onPick, className }: { counts: Record
 }
 
 export function Initials({ name }: { name: string }) {
-  return (
-    <span title={name} className="-ml-1 flex size-6 items-center justify-center rounded-full border-2 border-card bg-primary/15 text-[10px] font-semibold text-primary first:ml-0">
-      {initials(name)}
-    </span>
-  );
+  return <Avatar name={name} ring className="-ml-1 first:ml-0" />;
 }
 
 export function Skeleton({ lines = 2 }: { lines?: number }) {

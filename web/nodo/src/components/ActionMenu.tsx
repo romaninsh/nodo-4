@@ -1,13 +1,13 @@
-import { useState } from "react";
+import { useState, type KeyboardEvent } from "react";
 import { EllipsisVertical, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Sheet, SheetItem } from "@/components/Sheet";
 import { cn } from "@/lib/utils";
 
-// A form's ⋮ menu (P02 review #7): a dropdown on a computer, a bottom sheet on a phone. The
-// to-do's TodoMenu and the task's TaskMenu only build their entries; P04's card menus can
-// render through it too.
+// A ⋮ menu (P02 review #7): a dropdown on a computer, a bottom sheet on a phone. The to-do's
+// TodoMenu and the task's TaskMenu only build their entries; the card menus (CardMenu) draw
+// theirs with the same MenuItems / SheetItems (P04 review #4).
 export type MenuEntry = {
   key: string;
   label: string;
@@ -19,6 +19,40 @@ export type MenuEntry = {
   divider?: boolean; // a line above it
   run?: () => void;
 };
+
+// The entries inside an open dropdown. `onLastArrowDown`: ↓ from the last entry (a card menu
+// moves into its colours).
+export function MenuItems({ entries, onLastArrowDown }: { entries: MenuEntry[]; onLastArrowDown?: (e: KeyboardEvent<HTMLDivElement>) => void }) {
+  return (
+    <>
+      {entries.map((e, i) => (
+        <DropdownMenuItem
+          key={e.key}
+          disabled={e.disabled}
+          title={e.title}
+          className={cn(e.danger && "text-destructive", e.divider && "mt-1 rounded-none border-t pt-2")}
+          onSelect={() => e.run?.()}
+          onKeyDown={i === entries.length - 1 && onLastArrowDown ? (ev) => ev.key === "ArrowDown" && onLastArrowDown(ev) : undefined}
+        >
+          <e.icon className="size-4" /> {e.label} {e.note && <i className="text-xs text-muted-foreground">({e.note})</i>}
+        </DropdownMenuItem>
+      ))}
+    </>
+  );
+}
+
+// The entries inside a phone sheet; `onPick` closes it before the entry runs.
+export function SheetItems({ entries, onPick }: { entries: MenuEntry[]; onPick: () => void }) {
+  return (
+    <>
+      {entries.map((e) => (
+        <SheetItem key={e.key} danger={e.danger} disabled={e.disabled} className={cn(e.divider && "border-t-2")} onClick={() => (onPick(), e.run?.())}>
+          <e.icon className="size-4" /> {e.label} {e.note && <i className="text-sm text-muted-foreground">({e.note})</i>}
+        </SheetItem>
+      ))}
+    </>
+  );
+}
 
 export function ActionMenu({
   label,
@@ -44,27 +78,10 @@ export function ActionMenu({
         <Button variant="ghost" size="icon" className="size-11" aria-label={label} onClick={() => setSheet(true)}>
           <EllipsisVertical className="size-5" />
         </Button>
-        <Dialog open={sheet} onOpenChange={setSheet}>
-          <DialogContent className="top-auto bottom-0 left-0 w-full max-w-none translate-x-0 translate-y-0 rounded-b-none p-0">
-            <DialogTitle className="sr-only">{label}</DialogTitle>
-            {entries.map((e) => (
-              <button
-                key={e.key}
-                disabled={e.disabled}
-                onClick={() => {
-                  setSheet(false);
-                  e.run?.();
-                }}
-                className={cn("flex min-h-12 w-full items-center gap-3 border-b px-4 text-left disabled:opacity-50", e.danger && "text-destructive", e.divider && "border-t-2")}
-              >
-                <e.icon className="size-4" /> {e.label} {e.note && <i className="text-sm text-muted-foreground">({e.note})</i>}
-              </button>
-            ))}
-            <button className="min-h-12 w-full px-4 text-left" onClick={() => setSheet(false)}>
-              Cancel
-            </button>
-          </DialogContent>
-        </Dialog>
+        <Sheet open={sheet} onClose={() => setSheet(false)} title={label}>
+          <SheetItems entries={entries} onPick={() => setSheet(false)} />
+          <SheetItem onClick={() => setSheet(false)}>Cancel</SheetItem>
+        </Sheet>
       </>
     );
   }
@@ -76,11 +93,7 @@ export function ActionMenu({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align={align} className={cn("z-[60]", width)}>
-        {entries.map((e) => (
-          <DropdownMenuItem key={e.key} disabled={e.disabled} title={e.title} className={cn(e.danger && "text-destructive", e.divider && "mt-1 rounded-none border-t pt-2")} onSelect={() => e.run?.()}>
-            <e.icon className="size-4" /> {e.label} {e.note && <i className="text-xs text-muted-foreground">({e.note})</i>}
-          </DropdownMenuItem>
-        ))}
+        <MenuItems entries={entries} />
       </DropdownMenuContent>
     </DropdownMenu>
   );

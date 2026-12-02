@@ -15,6 +15,7 @@ import { CalendarGallery } from "./CalendarGallery";
 import { ColourGallery } from "./ColourGallery";
 import { ProjectGallery } from "./ProjectGallery";
 import { TaskFormGallery } from "./TaskFormGallery";
+import { MyTasksGallery } from "./MyTasksGallery";
 import { AssigneeCell } from "@/components/AssigneeCell";
 import { SharedMark } from "@/components/TodoCard";
 
@@ -243,6 +244,7 @@ export function Gallery() {
       <ColourGallery />
       <ProjectGallery />
       <TaskFormGallery />
+      <MyTasksGallery />
     </div>
   );
 }

@@ -108,6 +108,24 @@ entities:
       # The card's one-click actions run on the card itself (P01 review #4).
       row_actions: [move_task, set_task_state, set_task_priority, set_task_color]
     api: { sortable: [board_rank, priority, date_deadline, sequence, name] }
+  # P04: My Tasks and All Tasks (my-tasks-board.md, all-tasks.md "Data"): cards of both kinds,
+  # my to-dos and the project tasks I may read, ordered the project way (my_rank). The card's
+  # clicks run on the kind's own entity (todos.*, board_tasks.*); the move between my columns
+  # is this entity's row action (one window: NOTES.md, P04 performance).
+  - name: work_cards
+    observe: work_card
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [name, priority, state, active, sequence, color, kind, project_id, project_name, parent_id, parent_name,
+        stage_id, stage_name, my_stage_id, partner_id, partner_name, milestone_name, milestone_deadline, milestone_late,
+        allow_milestones, date_deadline, subtask_count, closed_subtask_count, remaining_hours, allocated_hours,
+        allow_timesheets, tag_ids, assignee_ids, display_in_project, is_mine, can_edit, rating_avg,
+        rating_active, activity_state, next_activity, my_rank]
+      filter: [kind, is_mine, my_stage_id, state, active, name, priority, date_deadline, project_id, display_in_project,
+        is_favorite_project, closed, unassigned, is_followed, tag_names, project_name, search_text]
+      default_sort: my_rank
+      row_actions: [move_my_card]
+    api: { sortable: [my_rank, name, project_name, date_deadline, priority, stage_name, state] }
   # P01: a project board's columns (its stages, Odoo's order, the email / rating cues).
   - name: project_columns
     observe: project_column
@@ -132,7 +150,9 @@ entities:
       columns: [name_local, label, sequence, fold]
       default_sort: sequence
       row_actions: [save_column, move_column, delete_column]
-    api: { load: instant, sortable: [sequence, label] }
+    # Not `instant` (P04 performance pass): every screen opens it sorted; the instant copy was
+    # a second, unsorted pipeline and query for the same 7 rows on every connection.
+    api: { sortable: [sequence, label] }
   - name: activities
     observe: todo_activity
     params:
@@ -146,7 +166,8 @@ entities:
       columns: [label, summary_label, sequence, active, delay_count, delay_unit, delay_from, icon, category, res_model, suggested_next_type_id, default_user_id, default_note_label, decoration_type]
       filter: [active, res_model, category]
       default_sort: sequence
-    api: { load: instant, sortable: [sequence] }
+    # Not `instant` (P04): the activity hub opens it sorted; the instant copy doubled it.
+    api: { sortable: [sequence] }
   - name: todo_activities
     observe: activity
     deny: { actions: [insert, update, delete] }
@@ -257,7 +278,9 @@ entities:
     params:
       columns: [label, description, res_model, internal, default, hidden, sequence]
       default_sort: sequence
-    api: { load: instant }
+    # Not `instant` (P04): only the chatter reads it (sorted, when a chatter opens); instant sent
+    # 88 rows (15 KB) to every board on connect.
+    api: { sortable: [sequence] }
   - name: followers
     observe: follower
     deny: { actions: [insert, update, delete] }

@@ -11,6 +11,12 @@ export function openCardColours(id: string) {
   window.dispatchEvent(new CustomEvent(COLOUR_EVENT, { detail: id }));
 }
 
+// Key D on a to-do card or list row: the same as clicking its round done check (DoneCheck's
+// label), so the card stays, dimmed, and D again undoes it.
+export function clickDone(id: string) {
+  document.querySelector<HTMLButtonElement>(`[data-card-id="${id}"] button[aria-label^="Mark as"], [data-row-id="${id}"] button[aria-label^="Mark as"]`)?.click();
+}
+
 // A card's tag chips (card-tags.md): colour-0 tags ("Hide on cards") left off; more than 8
 // show 7 and "+N", which shows them all on this card (until the board reloads). A chip click
 // opens the card, as the rest of the card; "+N" doesn't.

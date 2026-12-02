@@ -37,6 +37,8 @@ invariants:
       - { type: action, name: unarchive_task, when: 'session.uid != ()' }
       - { type: action, name: delete_task, when: 'session.uid != ()' }
       - { type: action, name: task_description_version, when: 'session.uid != ()' }
+      # P04, My Tasks: my own row's personal column only (the body checks it is mine).
+      - { type: action, name: move_my_card, when: 'session.uid != ()' }
 hook:
   normalise: |
     // Odoo inserts the pair, then writes the stage: create_* stay NULL, write_* are stamped.

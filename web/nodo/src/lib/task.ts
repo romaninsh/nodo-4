@@ -74,6 +74,17 @@ export const STATE_STYLE: Record<string, { ring: string; mark: string; bar: stri
 // The column's progress bar order (Odoo's project progressbar).
 export const BAR_STATES: TaskState[] = ["1_done", "03_approved", "02_changes_requested", "04_waiting_normal", "1_canceled", "01_in_progress"];
 
+// A project column's progress bar by state (P01's bar; P04 review #3: one place for the
+// project board, My Tasks, All Tasks and the galleries).
+export function stateSegments<C extends { state: string | null }>(cards: readonly C[]) {
+  const n = new Map<string, number>();
+  cards.forEach((t) => n.set(t.state ?? "01_in_progress", (n.get(t.state ?? "01_in_progress") ?? 0) + 1));
+  return {
+    all: BAR_STATES.map((s) => ({ key: s, label: stateLabel(s), colour: STATE_STYLE[s]!.bar, count: n.get(s) ?? 0 })),
+    of: (t: C) => t.state ?? "01_in_progress",
+  };
+}
+
 // The priority groups of a board grouped by priority (To-do and project boards).
 export const PRIORITY_GROUPS: readonly { value: string; label: string }[] = [
   { value: "3", label: "Urgent" },

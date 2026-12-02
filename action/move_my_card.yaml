@@ -1,0 +1,85 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# My Tasks (P04): drag a card of either kind to another of MY columns (drag, Shift+←/→, "Move
+# to"), or within one. As Odoo's personal-stage write: only my own assignee row's stage changes
+# (with its write stamps) and the task row gets write stamps; never the project stage, its
+# date, the state, anyone else's row; no message, notice or event.
+# The order inside a column (the user's Q-M1): to-dos are renumbered freely (To-do's
+# resequence, over the column's to-dos in the project order My Tasks shows); a project task
+# keeps its `sequence` (it shares one with its project's board) and lands, or snaps back, where
+# the project order puts it. So a personal ordering never changes a team's board.
+# A row action of `work_card`. My link row goes through the kind's own key (`todo_user` for a
+# to-do, `task_user` for a project task: each key carries its kind's guard, shared-pieces.md #5).
+# Spec: agents/chunks/P04-my-tasks/notes/move-in-my-columns.md.
+# atomic: my column and the column's new sequences land together or not at all.
+# Returns #{ stage_id, sequence }.
+kind: script
+label: Move to column
+table: work_card
+atomic: true
+params:
+  stage_id: { type: int }
+  # The card it was dropped below (() = the top of the column, or a drop with no place).
+  after_id: { type: int, required: false }
+  # The board shows closed cards too (the Closed filter): they count in the resequence.
+  include_closed: { type: bool, required: false }
+body: |
+  import "task_access" as acc;
+  import "board" as b;
+  import "board/order" as ord; // task_cmp for a drop below a project task
+
+  let me = session.uid;
+  if me == () { fail("Sign in first"); }
+  // The row rules are lifted in this action: ownership and Odoo's task rules checked here.
+  if args.stage_id == () { fail("Pick a column"); }
+  let target = acc::require_my_column(table("personal_stage"), args.stage_id, me);
+  let sid = parse_int(`${target.id}`);
+  let tid = parse_int(`${row.id}`);
+  // The kind from the row itself (a to-do has no project and no parent).
+  let is_todo = row.project_id == () && row.parent_id == ();
+  let links = if is_todo { table("todo_user") } else { table("task_user") };
+  let mine = links.where("task_id", tid).where("user_id", me).first();
+  if mine == () { fail("This task isn't in your columns"); }
+  if !is_todo {
+    acc::require_task_write(table("task_user"), table("follower"), table("task").get(tid), table("person").get(me));
+  }
+  let same = mine.stage_id != () && parse_int(`${mine.stage_id}`) == sid;
+  if same && args.after_id == () { return #{ stage_id: sid, sequence: row.sequence }; }
+
+  // The target column's to-dos as My Tasks shows them, before the drop (one query): a project
+  // task never takes part in the resequence (Q-M1).
+  let with_closed = args.include_closed == true;
+  let before = [];
+  if is_todo && (target.fold != true || args.after_id != ()) {
+    before = b::my_column_todos(table("todo_user"), table("todo"), table("todo"), me, sid, with_closed, "task");
+  }
+
+  if !same {
+    links.patch(mine.id, #{ stage_id: sid });
+    // Odoo writes the task too (only its audit columns change).
+    if is_todo { table("todo").patch(tid, #{ write_uid: me }); } else { table("task").patch(tid, #{ write_uid: me }); }
+  }
+
+  let seq = row.sequence;
+  if is_todo && (target.fold != true || args.after_id != ()) {
+    // Dropped below a project task: the to-do goes below the nearest to-do above it (the
+    // project task's place belongs to its project's order).
+    let after = ();
+    if args.after_id != () {
+      let a = parse_int(`${args.after_id}`);
+      let found = false;
+      for c in before { if c.nid == a { found = true; } }
+      if found { after = a; } else {
+        let drop = table("work_card").get(a);
+        if drop != () {
+          let d = #{ nid: a, priority: drop.priority, sequence: drop.sequence, state: drop.state, date_deadline: drop.date_deadline };
+          for c in before { if c.nid != tid && ord::task_cmp(c, d) < 0 { after = c.nid; } }
+        }
+      }
+    }
+    let moved = #{ nid: tid, state: row.state, priority: row.priority, date_deadline: row.date_deadline, sequence: row.sequence };
+    for p in b::resequence(before, moved, after) {
+      table("todo").patch(p.id, #{ sequence: p.sequence });
+      if p.id == tid { seq = p.sequence; }
+    }
+  }
+  #{ stage_id: sid, sequence: seq }

@@ -391,6 +391,13 @@ scenarios:
       - step: Mitchell tries to move his card into Marc's This Week column
         do: { record: $plumber, action: move_card, args: { stage_id: 14 } }
         fails: "That column is not one of yours"
+      # P04 architecture review #2: one check (acc::require_my_column) refuses an archived
+      # column too, as quick_add always did (delete_column archives a column before it goes).
+      - step: Mitchell drops his card on one of his columns that is being deleted (archived)
+        before: |
+          set("personal_stage", 10, #{ active: false });
+        do: { record: $plumber, action: move_card, args: { stage_id: 10 } }
+        fails: "That column is not one of yours"
 
   move-not-mine:
     steps:

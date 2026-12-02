@@ -13,6 +13,7 @@ params:
 body: |
   import "task_access" as acc;
   import "mail/records" as rec;
+  import "task/links" as lnk;
   import "mail/notify" as nt;
   let me = session.uid;
   let tid = parse_int(if is_def_var("row") { `${row.id}` } else { `${args.id}` });
@@ -23,7 +24,6 @@ body: |
   }
   let mail = nt::handles(table("message"), table("message_partner"), table("notification"), table("follower"), table("follower_subtype"), table("person"), table("outbox"), "delete_todo");
   rec::delete_mail(mail, table("activity"), "project.task", tid);
-  for l in table("todo_tag").where("project_task_id", tid).list() { table("todo_tag").delete(l.id); }
-  for r in table("todo_user").where("task_id", tid).list() { table("todo_user").delete(r.id); }
+  lnk::delete_links(table("todo_tag"), table("todo_user"), tid);
   table("todo").delete(tid);
   #{ deleted: tid }

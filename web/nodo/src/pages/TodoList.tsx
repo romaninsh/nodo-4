@@ -21,6 +21,8 @@ import { DeadlinePicker } from "@/components/form/DeadlineField";
 import { useBoardData, type Column } from "@/lib/useBoardData";
 import { useColorPick, type Lookups } from "@/components/TodoCard";
 import { ColorLine } from "@/components/board/CardShell";
+import { clickDone } from "@/components/board/cardParts";
+import { DoneCheck } from "@/components/DoneCheck";
 import { PriorityStars } from "@/components/PriorityStars";
 import { isClosed } from "@/lib/task";
 import { deleteText, useConfirm } from "@/components/Confirm";
@@ -292,7 +294,7 @@ export const TodoList = observer(({ uid, filters, searchRef, onError, onHelp, ne
     } else if (e.key === "Enter" && todo) onOpen(todo.id);
     else if ((e.key === "d" || e.key === "D") && todo) {
       // Same as clicking the row's check: it stays (dimmed), so D again undoes it.
-      document.querySelector<HTMLButtonElement>(`[data-row-id="${todo.id}"] button[aria-label^="Mark as"]`)?.click();
+      clickDone(todo.id);
     }
     else if (["0", "1", "2", "3"].includes(e.key) && todo)
       void edit(todo, "priority", e.key, PRIORITY_LABELS[Number(e.key)]!, () => todo.set_priority({ priority: e.key, exact: true }));
@@ -507,7 +509,7 @@ const Row = observer(({ todo, ...p }: GroupProps & { todo: Todos }) => {
   const priority = Number(todo.priority ?? "0");
   const deadline = todo.date_deadline ? relativeDeadline(todo.date_deadline) : undefined;
   const activity = p.lookups.activityById.get(todo.id);
-  const { color, pick } = useColorPick(todo, p.lookups.onError);
+  const { color, pick } = useColorPick(todo, (c) => todo.set_color({ color: c }), p.lookups.onError);
   const [colourMenu, setColourMenu] = useState(false);
 
   function startEdit(kind: "name") {
@@ -545,18 +547,7 @@ const Row = observer(({ todo, ...p }: GroupProps & { todo: Todos }) => {
         <input type="checkbox" aria-label={`Select ${todo.name}`} className="size-4" checked={p.selected.has(todo.id)} onChange={() => p.toggleSel(todo.id)} />
       </td>
       <td>
-        <button
-          aria-label={done ? "Mark as to-do" : "Mark as done"}
-          aria-pressed={done}
-          title={done ? "Mark as to-do" : "Mark as done"}
-          onClick={() => void toggleDone()}
-          className={cn(
-            "flex size-6 items-center justify-center rounded-full border-2",
-            done ? "border-green-600 bg-green-600 text-white" : "border-muted-foreground/40 text-transparent hover:text-green-600",
-          )}
-        >
-          <Check className="size-3.5" />
-        </button>
+        <DoneCheck done={done} onToggle={() => void toggleDone()} className="size-6 md:size-6" />
       </td>
       <td className={cn("px-2 py-1.5", dim && "opacity-50")} onClick={() => !editing && startEdit("name")}>
         {editing === "name" ? (

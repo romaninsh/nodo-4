@@ -22,6 +22,8 @@
   (repeating tasks, architecture fixes, screen text, To-do notices by preference); not committed.
 - Project P03 (branch project-03-emails): built 2026-12-02 by the implementer (Send pending
   emails, stage templates, ratings); not committed; architecture and UX reviews not run.
+- Project P04 (branch project-04-my-tasks): built 2026-12-02 by the implementer (My Tasks, All
+  Tasks, the shared pieces); not committed; architecture and UX reviews not run.
 - Next areas after To-do: Project, then CRM (Decisions, "Scope: all of Odoo").
 - Known tool glitch (2026-11-29): `run_data_script` answers "no project is open yet" since 03:04
   while ui_tree and test_run work; read the DB with psql instead.
@@ -358,6 +360,18 @@ Records added or changed in the Odoo demo while studying features (and by our pr
   This Week: rel 255 stage 6 → 7, and Odoo's resequence of This Week rewrote `sequence` and
   write stamps of 259=0, to-do 139=1, task 53 (R&D)=2, task 103 (AGR)=3, to-do 68=4 (11:26:51;
   were 10, 10, 10, 13). All left in place. Screenshots in agents/chunks/P04-my-tasks/shots/
+- P04 implementer (2026-12-02 12:09-12:14), by nodo's web My Tasks in its own isolated tab as
+  Mitchell (closed after): to-do 260 "ImplP04: my private quick add" (Today quick add: rel in
+  Today 6, follower, Task Created; date_assign NULL — before the fix, see 262), then dragged to
+  This Week below 139 (rel stage 7; to-dos of This Week renumbered: 260=4, 68 4→5; no project
+  task touched), star Medium (priority 1, tracking message); project.task 261 "ImplP04: quick add in Today into
+  R&D" (Today quick add with project R&D: stage New 1, rel in Today 6, follower me, Task
+  Created, outbox stage_template event (Reception waits for Send pending emails, as P03)),
+  dragged to This Week (rel 6 → 7, task write stamps only; stage, sequence 10, state kept; no
+  message), star Medium (tracking message); to-do 262 "ImplP04: second private quick add"
+  (Inbox, date_assign set as Odoo's 257). Task 103 dragged within This Week: snapped back,
+  nothing written. All three left open
+
 
 ## Decisions
 - **Step C spike failed (2026-12-02):** the task rule as relations gave the same ids but refused

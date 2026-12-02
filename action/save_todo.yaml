@@ -94,8 +94,7 @@ body: |
   // My column (no resequence; not when I am leaving the to-do).
   let stage_change = ();
   if args.stage_id != () && !leaving {
-    let stage = table("personal_stage").get(args.stage_id);
-    if stage == () || stage.user_id != me || stage.active == false { fail("That column is not one of yours"); }
+    let stage = acc::require_my_column(table("personal_stage"), args.stage_id, me);
     if mine.stage_id != parse_int(`${stage.id}`) { stage_change = parse_int(`${stage.id}`); }
   }
 

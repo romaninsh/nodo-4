@@ -366,3 +366,36 @@
   api-client retries on its own, so each later send took exactly 16 s and the button ran 81 s
   for 6 emails, with nothing in the log about the waits.
 - **Wanted**: a log line per retried 429 (and its wait), so an admin sees why a run is slow.
+
+## A row action runs only on its action's own table: a mixed list pays one get per card (P04)
+- **Happened**: My Tasks and All Tasks list both kinds of card from one table key
+  (`work_card`, its own rule: my to-dos OR the project tasks I may read), but the card's clicks
+  are actions whose `table:` is `todo` (toggle_done, set_priority, …) or `board_task`
+  (set_task_state, …). An entity lists only actions of its own table, so the web reads the
+  card's row from the kind's own entity by id at the first click (`db.todos.ref(id).load()`):
+  one `get` per card clicked. The other way, a thin copy of each action with `table:
+  work_card`, copies bodies (against the reuse rule).
+- **Wanted**: an entity row action that names another table's action and passes the row's key
+  (`row_actions: [todo.toggle_done]`), or an action that accepts several tables.
+
+## An `instant` entity read with a sort opens a second pipeline for the same rows (P04)
+- **Happened**: `stages`, `activity_types` (`api: { load: instant }`) are sent whole at connect,
+  and every screen also opens them `.sort("sequence", "asc")`: the server ran two queries and
+  kept two pipelines per connection for the same 7 / 14 rows (seen in the WebSocket trace: 12
+  `open_table` on My Tasks where 8 tables are used; the tags entry in api/nodo.yaml noted the
+  same in chunk 06). `subtypes` (instant, 88 rows, 15 KB) went to every board though only the
+  chatter reads it.
+- **Workaround**: `load: instant` removed from the three; first card on My Tasks 197–230 ms →
+  191–219 ms, 4 fewer queries per connection.
+- **Wanted**: a sorted collection over an `instant` entity served from the instant rows (sorted
+  on the client, or the instant load taking the entity's `default_sort`), or a warning in
+  `api:<name>` when both pipelines are open.
+
+## The OR of two relation closures: only task vs todo_detail is left (P04)
+- **Happened**: `work_card` (My Tasks / All Tasks) first copied the raw SQL a third time. It now
+  reaches `todo_detail`'s rule through a relation (`t.ref("detail").exists()`, plus
+  `has_template_ancestor is_not true` and an `on_board` expr column for "a task, or a to-do I
+  am assigned to"): same ids, count and md5, for Mitchell (176), Marc (146) and Monica (113);
+  0.17 → 0.30 ms for Marc's whole list. What is left of the entry above is `task`'s own copy
+  of the project-task half (a rule can't reach its own table through a relation).
+- **Wanted**: `table.where(|t| t.ref("a").exists() || t.ref("b").exists())` in a rule.

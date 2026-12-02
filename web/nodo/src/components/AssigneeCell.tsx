@@ -3,7 +3,7 @@ import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
-import { initials } from "@/lib/format";
+import { Avatar } from "@/components/Avatar";
 import { AssigneeField, type PersonOption } from "@/components/form/ChipFields";
 
 // What the list's Assignees cell needs to save (TodoList wires it to the API).
@@ -141,11 +141,7 @@ export function AssigneeAvatars({ ids, name }: { ids: string[]; name: (id: strin
 }
 
 function Dot({ name, className }: { name: string; className?: string }) {
-  return (
-    <span title={name} className={cn("flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-card bg-primary/15 text-[10px] font-semibold text-primary", className)}>
-      {initials(name)}
-    </span>
-  );
+  return <Avatar name={name} ring className={className} />;
 }
 
 // The multi-edit's Add / Remove lines: what changes on the edited row, applied to every ticked row.

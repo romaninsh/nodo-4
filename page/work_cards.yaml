@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Admin (P04): My Tasks' and All Tasks' cards, both kinds, read only, with the move between my
+# personal columns as a row action.
+title: Work cards
+body:
+  - kind: binder
+    name: work_cards
+    observe: work_card
+    params:
+      allow_add: false
+      allow_edit: false
+      allow_delete: false
+      columns:
+        name: { label: Title }
+        kind: { label: Kind, labels: { todo: To-do, task: Project task }, color: { muted: [todo] } }
+        project_name: { label: Project }
+        stage_name: { label: Stage }
+        my_stage_id: { label: My column, link: personal_stage }
+        state:
+          label: State
+          labels: { 01_in_progress: In Progress, 02_changes_requested: Changes Requested, 03_approved: Approved, 04_waiting_normal: Waiting, 1_done: Done, 1_canceled: Cancelled }
+          color: { warning: [02_changes_requested], success: [03_approved, 1_done], muted: [04_waiting_normal], danger: [1_canceled] }
+        priority: { label: Priority, labels: { "0": Low, "1": Medium, "2": High, "3": Urgent } }
+        date_deadline: { label: Deadline, date_precision: day }
+      default_sort: { column: my_rank, direction: asc }
+      filter: [kind, my_stage_id, project_id, state]
+      row_actions: [move_my_card]

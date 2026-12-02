@@ -107,7 +107,8 @@ columns:
     type: bool
     expr: >-
       sql::expr("coalesce((SELECT st.rating_active AND st.rating_status = 'stage' AND st.rating_template_id IS NOT NULL FROM project_task_type st WHERE st.id = project_task.stage_id), false)")
-  # The same order as lib/task/stage.rhai `task_cmp` (the resequence): change both together.
+  # The same order as lib/board/order.rhai `task_cmp` (the resequence) and work_card.yaml
+  # `my_rank`: change them together.
   # Odoo's project card order (priority desc, sequence, state, deadline asc nulls last, id
   # desc) as one sortable key: the API sorts by a single column.
   - name: board_rank

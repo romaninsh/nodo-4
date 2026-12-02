@@ -4,6 +4,7 @@
 // list-view.md; agents/chunks/02-form/notes/open-and-save.md, assignees-and-tags.md,
 // description.md.
 import "odoo_mail" as m;
+import "board/order" as ord;
 
 // Per-field edits. Each returns () when the value doesn't change, #{ refuse: reason } when
 // the value is refused, else #{ patch, line }: the todo patch and its tracking line
@@ -288,36 +289,10 @@ fn activity_defaults(t, previous_deadline, today) {
     }
 }
 
-// Odoo's card order: state, priority desc, deadline asc (none last), sequence, id desc.
-// Each row carries `nid` (its id as an int).
-fn cmp(a, b) {
-    if a.state != b.state { return if a.state < b.state { -1 } else { 1 }; }
-    let pa = if a.priority == () { "0" } else { a.priority };
-    let pb = if b.priority == () { "0" } else { b.priority };
-    if pa != pb { return if pa > pb { -1 } else { 1 }; }
-    if a.date_deadline != b.date_deadline {
-        if a.date_deadline == () { return 1; }
-        if b.date_deadline == () { return -1; }
-        return if a.date_deadline < b.date_deadline { -1 } else { 1 };
-    }
-    let sa = if a.sequence == () { 0 } else { a.sequence };
-    let sb = if b.sequence == () { 0 } else { b.sequence };
-    if sa != sb { return if sa < sb { -1 } else { 1 }; }
-    if a.nid == b.nid { 0 } else if a.nid > b.nid { -1 } else { 1 }
-}
+// To-do's card order (state, priority desc, deadline, sequence, id desc): lib/board/order.rhai.
+fn odoo_order(rows) { ord::sorted(rows, "todo") }
 
-// Insertion sort with cmp (columns hold a handful of cards).
-fn odoo_order(rows) {
-    let out = [];
-    for r in rows {
-        let i = 0;
-        while i < out.len() && cmp(out[i], r) <= 0 { i += 1; }
-        out.insert(i, r);
-    }
-    out
-}
-
-fn seq(r) { if r.sequence == () { 0 } else { r.sequence } }
+fn seq(r) { ord::seq(r) }
 
 // The to-dos with these ids, each with `nid`, in one query. The scenario tests' in-memory
 // store matches nothing on `where("id", …)` (FEEDBACK.md), so when the query comes back short
@@ -339,6 +314,22 @@ fn todos_by_id(todo, todo_by_id, ids) {
         out.push(t);
     }
     out
+}
+
+// The to-dos in my column `sid` as a board shows them before a drop (move_card, move_my_card;
+// P04 architecture review #2): one `in` read of my links, to-dos only (project tasks have
+// personal stages too, and the row rules are lifted in the moves), active, open unless
+// `with_closed`, sorted by `order` ("todo": the To-do board's, "task": My Tasks' project order).
+// `links` is table("todo_user"); `todo` and `todo_by_id` two handles on table("todo")
+// (todos_by_id narrows the first).
+fn my_column_todos(links, todo, todo_by_id, me, sid, with_closed, order) {
+    let ids = links.where("user_id", me).where("stage_id", sid).list().map(|r| r.task_id);
+    let cards = [];
+    for t in todos_by_id(todo, todo_by_id, ids) {
+        if t.project_id == () && t.parent_id == () && t.active != false
+           && (with_closed || (t.state != "1_done" && t.state != "1_canceled")) { cards.push(t); }
+    }
+    ord::sorted(cards, order)
 }
 
 // Odoo's web_resequence: `before` is the column as shown before the drop (Odoo order; the

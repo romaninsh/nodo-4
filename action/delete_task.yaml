@@ -15,6 +15,7 @@ atomic: true
 body: |
   import "task_access" as acc;
   import "mail/records" as rec;
+  import "task/links" as lnk;
   import "mail/notify" as nt;
   let c = acc::task_to_change(table("task"), table("task_user"), table("follower"), table("person"), row.id, session.uid);
   let t = c.t;
@@ -41,8 +42,7 @@ body: |
     let x = all[n];
     let xid = parse_int(`${x.id}`);
     rec::delete_mail(mail, table("activity"), "project.task", xid);
-    for l in table("task_tag").where("project_task_id", xid).list() { table("task_tag").delete(l.id); }
-    for r in table("task_user").where("task_id", xid).list() { table("task_user").delete(r.id); }
+    lnk::delete_links(table("task_tag"), table("task_user"), xid);
     for d in table("task_dependency").where("task_id", xid).list() { table("task_dependency").delete(d.id); }
     for d in table("task_dependency").where("depends_on_id", xid).list() { table("task_dependency").delete(d.id); }
     if x.recurrence_id != () { recurrences.push(parse_int(`${x.recurrence_id}`)); }

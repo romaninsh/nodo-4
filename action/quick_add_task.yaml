@@ -6,6 +6,9 @@
 # personal column); "Task Created"; one assignment notice per assignee but me (by their
 # preference, and an event); the column's email template as an event for the processor (P03).
 # Keywords as To-do's quick add: #tag, @user, ! priority. Nobody is assigned by default (Odoo).
+# P04, My Tasks' quick add with a project: no stage_id (the project's first stage) and
+# personal_stage_id (the column added from): I am assigned, in that column, as Odoo's task 259.
+# Spec: agents/chunks/P04-my-tasks/notes/quick-add-my-tasks.md.
 # Spec: agents/chunks/P01-boards/notes/quick-add-task.md, events.md.
 # atomic: the task, its assignee rows (and any new default columns), tags, followers, messages,
 # notifications and events land together, or Odoo shows a task without its chatter.
@@ -15,7 +18,10 @@ label: Add task
 atomic: true
 params:
   project_id: { type: int }
-  stage_id: { type: int }
+  # The project's stage; P04 (My Tasks): () = the project's first stage.
+  stage_id: { type: int, required: false }
+  # P04, My Tasks: the personal column it was added from. I am then an assignee, in that column.
+  personal_stage_id: { type: int, required: false }
   name: { type: string }
   # The Assignees box: user ids (colleagues only).
   user_ids: { type: array, required: false }
@@ -40,7 +46,15 @@ body: |
   let project = table("project").get(parse_int(`${args.project_id}`));
   // The project rule is lifted in this action: Odoo's list of projects I may use, checked here.
   prj::require_usable(project, author);
-  let stage = st::project_stage(table("project_column"), table("task_stage"), project.id, args.stage_id);
+  // My Tasks (P04): one of my active columns, or refused.
+  let column = if args.personal_stage_id == () { () } else { acc::require_my_column(table("personal_stage"), args.personal_stage_id, me) };
+  // No stage given (My Tasks): the project's first stage, as Odoo picks it outside the board.
+  let stage_id = args.stage_id;
+  if stage_id == () {
+    stage_id = project.first_stage_id;
+    if stage_id == () { fail("This project has no stages yet"); }
+  }
+  let stage = st::project_stage(table("project_column"), table("task_stage"), project.id, stage_id);
   let sid = parse_int(`${stage.id}`);
   let text = if args.name == () { "" } else { `${args.name}` };
   let check = text;
@@ -66,6 +80,19 @@ body: |
       if u == () || !m::colleague(u) { fail(`${b::person_name(u)} can't be assigned`); }
       u.uid = uid;
       users.push(u);
+    }
+  }
+  // My Tasks: I am an assignee, in the column I added from (others get their first column).
+  if column != () {
+    let found_me = false;
+    for i in 0..users.len() {
+      if parse_int(`${users[i].uid}`) == me { users[i].column_id = parse_int(`${column.id}`); found_me = true; }
+    }
+    if !found_me {
+      let u = author;
+      u.uid = me;
+      u.column_id = parse_int(`${column.id}`);
+      users.insert(0, u);
     }
   }
   let title = q::name(p, found.resolved);

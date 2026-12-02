@@ -15,22 +15,14 @@ body: |
   import "task_access" as acc;
   import "board" as b;
   let me = session.uid;
-  // The row rules are lifted in this action: check ownership here.
-  let target = table("personal_stage").get(args.stage_id);
-  if target == () || target.user_id != me { fail("That column is not one of yours"); }
+  // The row rules are lifted in this action: check ownership here (an archived column too).
+  let target = acc::require_my_column(table("personal_stage"), args.stage_id, me);
   let tid = parse_int(`${row.id}`);
   let mine = acc::require_assignment(table("todo_user"), tid, me);
   let with_closed = args.include_closed == true;
 
   // The target column as the board shows it, before the drop: one query for its to-dos.
-  let ids = table("todo_user").where("user_id", me).where("stage_id", args.stage_id).list().map(|r| r.task_id);
-  let cards = [];
-  for t in b::todos_by_id(table("todo"), table("todo"), ids) {
-    // To-dos only: project tasks have personal stages too, and the row rules are lifted here.
-    if t.project_id == () && t.parent_id == () && t.active != false
-       && (with_closed || (t.state != "1_done" && t.state != "1_canceled")) { cards.push(t); }
-  }
-  let before = b::odoo_order(cards);
+  let before = b::my_column_todos(table("todo_user"), table("todo"), table("todo"), me, args.stage_id, with_closed, "todo");
 
   if mine.stage_id != args.stage_id {
     table("todo_user").patch(mine.id, #{ stage_id: args.stage_id });

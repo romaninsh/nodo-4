@@ -3,16 +3,13 @@ import type { LoadState } from "@vantage-ui/client";
 import { useCollection } from "@vantage-ui/client/react";
 import type { Stages, Todos } from "../vantage.gen";
 import { useDb } from "../db";
-import type { Activity, Lookups } from "@/components/TodoCard";
+import type { Lookups } from "@/components/TodoCard";
 import { deadlineGroup, toWhere, type Filters } from "@/lib/filters";
 import { idList } from "@/lib/format";
 import { matchesActFilter } from "@/lib/activities";
-import { useSeen } from "@/lib/seen";
-import type { TagOption } from "@/lib/tags";
-import { toTagOption } from "@/components/tags/useTagOptions";
 import { stageName } from "@/lib/columns";
 import { PRIORITY_GROUPS } from "@/lib/task";
-import { colleaguePeople } from "./people";
+import { useCardLookups } from "./useCardLookups";
 
 export type Column = {
   key: string;
@@ -47,39 +44,12 @@ export function useBoardData(
   // id); the list's column headers sort by one column instead.
   const todos = useCollection(db.todos.where(toWhere(filters)).sort(sort[0], sort[1]));
   const mine = useCollection(db.my_assignments.where({ user_id: uid }));
-  const tags = useCollection(db.tags.sort("name_local", "asc"));
-  const people = useCollection(db.people.sort("login", "asc"));
-  const activities = useCollection(db.activities.sort("next_title", "asc"));
+  const { tagById, nameById, activityById, sharedBy, people: internal, tags: tagOptions, tagNames } = useCardLookups();
 
   const stageOf = new Map<string, string>();
   mine.items.forEach((a) => {
     if (a.task_id != null && a.stage_id != null) stageOf.set(String(a.task_id), String(a.stage_id));
   });
-  const tagById = new Map<string, TagOption>();
-  tags.items.forEach((t) => tagById.set(t.id, toTagOption(t)));
-  const nameById = new Map<string, string | null>();
-  people.items.forEach((p) => nameById.set(p.id, p["partner.name"]));
-  // The quick add's @user matches the server's list.
-  const internal = colleaguePeople(people.items);
-  // "New · shared by <name>" (chunk 05, Q-S2 A): my unread assignment notices, minus the
-  // to-dos opened here since.
-  const notices = useCollection(db.shared_notices.where({ unread: true }));
-  // P01: people who read their notices by email have no inbox row; nodo's events say the same
-  // (email_notices: mine, not opened yet).
-  const emailNotices = useCollection(db.email_notices.where({ unread: true }));
-  const seen = useSeen();
-  const sharedBy = new Map<string, string>();
-  notices.items.forEach((n) => {
-    const id = n.task_id != null ? String(n.task_id) : undefined;
-    if (id && !seen.has(id) && !sharedBy.has(id)) sharedBy.set(id, n.shared_by ?? "someone");
-  });
-  emailNotices.items.forEach((n) => {
-    const id = n.res_id != null ? String(n.res_id) : undefined;
-    const by = n.shared_by_uid != null ? nameById.get(String(n.shared_by_uid)) : undefined;
-    if (id && !seen.has(id) && !sharedBy.has(id)) sharedBy.set(id, by ?? "someone");
-  });
-  const activityById = new Map<string, Activity>();
-  activities.items.forEach((a) => activityById.set(a.id, { state: a.activity_state, icon: a.next_icon, title: a.next_title }));
 
   // Chunk 04's "My activities" filter, from the header menu: my to-dos by the state of my most
   // urgent activity (my_activities; the same collection the header's badge reads).
@@ -175,5 +145,5 @@ export function useBoardData(
   // A fresh collection starts `idle` with no rows: "empty" means something only once loaded.
   const loading = !loadError && !(loaded(stages.loadState) && loaded(todos.loadState) && loaded(mine.loadState));
 
-  return { stages, todos, columns, lookups, people: internal, tags: [...tagById.values()], tagNames: tags.items.map((t) => t.name_local ?? t.label ?? ""), loading, loadError, stageOf, addFresh };
+  return { stages, todos, columns, lookups, people: internal, tags: tagOptions, tagNames, loading, loadError, stageOf, addFresh };
 }

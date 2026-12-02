@@ -7,7 +7,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from "reac
 const TodoPanel = lazy(() => import("@/components/TodoPanel").then((m) => ({ default: m.TodoPanel })));
 import type { PanelFrom, View } from "../App";
 import { observer, useCollection } from "@vantage-ui/client/react";
-import { CalendarDays, Clock, Keyboard, Kanban, List, LogOut, Plus } from "lucide-react";
+import { CalendarDays, Clock, Keyboard, Kanban, List } from "lucide-react";
 import { ActivityHub } from "@/components/activities/ActivityHub";
 import { LiveActivitiesMenu } from "@/components/activities/live";
 import { useMedia } from "@/lib/useMedia";
@@ -23,9 +23,8 @@ import { cn } from "@/lib/utils";
 import { fromQuery, toQuery, type Filters } from "@/lib/filters";
 import { CAL_KEYS, withoutCal } from "@/lib/calendar";
 import { useDb } from "../db";
-import { auth } from "../auth";
 import { TodoBoard } from "./TodoBoard";
-import { AreaSwitcher } from "@/components/AreaSwitcher";
+import { AppHeader } from "@/components/AppHeader";
 import { TagsProvider } from "@/components/tags/TagsProvider";
 import { TodoList } from "./TodoList";
 import { todoPath, viewPath } from "@/lib/routes";
@@ -120,30 +119,22 @@ const ShellCore = observer(({ uid, view, onSignedOut, panel }: { uid: number; vi
   // The person's name, as Odoo's header shows it (the partner name, not the login).
   const people = useCollection(db.people.sort("login", "asc"));
   const me = people.items.find((p) => p.id === String(uid));
-  const myName = me?.["partner.name"] ?? auth.login();
-
-  async function signOut() {
-    await db.run.sign_out.start({}).done;
-    auth.clear();
-    await db.reconnect();
-    onSignedOut();
-  }
   const page: PageProps = { uid, filters, searchRef, onError: setError, onHelp: () => setHelp(true), newSignal, onOpen, onOrder };
 
   return (
     <DuplicatedContext.Provider value={onDuplicated}>
     <TagsProvider uid={uid}>
     <div className="flex h-dvh flex-col">
-      <header className="flex flex-wrap items-center gap-2 border-b bg-card px-3 py-2">
-        {/* P01: To-do | Project, for Project users only. */}
-        <AreaSwitcher current="todo" show={me?.is_project_user === true} phone={phone} />
-        {/* "New", top left as in Odoo: the quick add in the first column (N / Alt+C). */}
-        <Button size="sm" className="max-md:h-11" onClick={() => setNewSignal((n) => n + 1)}>
-          <Plus className="size-4" /> New
-        </Button>
-        {/* On a phone the area dropdown already says "To-do": the title gives its room to search. */}
-        <h1 className={cn("text-lg font-semibold", phone && me?.is_project_user === true && "sr-only")}>To-dos</h1>
-        <SearchBar ref={searchRef} filters={filters} onChange={setFilters} />
+      <AppHeader
+        uid={uid}
+        area="todo"
+        // "New", top left as in Odoo: the quick add in the first column (N / Alt+C).
+        onNew={() => setNewSignal((n) => n + 1)}
+        // On a phone the area dropdown already says "To-do": the title gives its room to search.
+        title={<h1 className={cn("text-lg font-semibold", phone && me?.is_project_user === true && "sr-only")}>To-dos</h1>}
+        search={<SearchBar ref={searchRef} filters={filters} onChange={setFilters} />}
+        onSignedOut={onSignedOut}
+        extras={<>
         {phone ? (
           // On a phone the four views fold into one menu (chunk 08, phone.md).
           <DropdownMenu>
@@ -176,11 +167,8 @@ const ShellCore = observer(({ uid, view, onSignedOut, panel }: { uid: number; vi
         <Button variant="ghost" size="icon" className="hidden md:inline-flex" onClick={() => setHelp(true)} aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">
           <Keyboard className="size-4" />
         </Button>
-        <span className="hidden text-sm text-muted-foreground lg:inline">{myName}</span>
-        <Button variant="ghost" size="icon" onClick={signOut} aria-label="Sign out" title="Sign out">
-          <LogOut className="size-4" />
-        </Button>
-      </header>
+        </>}
+      />
       {error && (
         <div role="alert" className="flex items-center gap-2 bg-destructive/10 px-3 py-2 text-sm text-destructive">
           {error}

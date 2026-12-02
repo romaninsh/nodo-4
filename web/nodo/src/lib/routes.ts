@@ -20,12 +20,27 @@ export const projectPath = (id: string | number) => `${PROJECT_HOME}/${id}`;
 export const newTaskPath = (projectId: string | number) => `${PROJECT_HOME}/${projectId}/task/new`;
 export const projectTaskPanelPath =(projectId: string | number, taskId: string | number) => `${PROJECT_HOME}/${projectId}/task/${taskId}`;
 
+// P04: My Tasks (board, list) and All Tasks (list, board), each with a card's panel over it:
+// a project task in the task side panel, a to-do in the to-do panel.
+export const MY_TASKS = `${PROJECT_HOME}/my-tasks`;
+export const ALL_TASKS = `${PROJECT_HOME}/tasks`;
+export type WorkView = "board" | "list";
+export type WorkPage = "my" | "all";
+const workHome = (page: WorkPage) => (page === "my" ? MY_TASKS : ALL_TASKS);
+// My Tasks' home is its board, All Tasks' its list.
+export const workPath = (page: WorkPage, view: WorkView) =>
+  (page === "my" ? view === "board" : view === "list") ? workHome(page) : `${workHome(page)}/${view}`;
+export const workPanelPath = (page: WorkPage, kind: "task" | "todo", id: string | number) => `${workHome(page)}/${kind}/${id}`;
+
 // The last area used ("/" goes there; project-area.md).
 const AREA_KEY = "nodo:last-area";
-export type Area = "todo" | "project";
+// The areas (components/AreaSwitcher.tsx AREAS holds each one's label, home, nav and access).
+export const AREA_KEYS = ["todo", "project"] as const;
+export type Area = (typeof AREA_KEYS)[number];
 export function lastArea(): Area {
   try {
-    return localStorage.getItem(AREA_KEY) === "project" ? "project" : "todo";
+    const a = localStorage.getItem(AREA_KEY);
+    return (AREA_KEYS as readonly string[]).includes(a ?? "") ? (a as Area) : "todo";
   } catch {
     return "todo";
   }

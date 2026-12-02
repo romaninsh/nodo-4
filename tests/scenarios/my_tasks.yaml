@@ -4,23 +4,28 @@
 # Week. Every expected row below is one Odoo wrote, except the `outbox` rows (nodo's events).
 # Spec: agents/chunks/P04-my-tasks/notes/move-in-my-columns.md, quick-add-my-tasks.md.
 #
-# Not built yet: every root carries `skip:` until the implementer builds `move_my_card` and
-# `quick_add_task`'s `personal_stage_id`. Then remove the `skip:` lines and swap the `record:`
-# of the move steps for the new `work_card` rows (the action's `table:`), as P01 did with
-# `board_task`. The reorder inside a column waits for Q-M1 and is not named here.
+# Built in P04: the move steps run on the `work_card` rows (the action's `table:`), as P01 did
+# with `board_task`. The reorder inside a column follows the user's Q-M1: to-dos renumber
+# freely, a project task keeps its project's order (snaps back, nothing written).
 #
 # Fixture `my_tasks` (read-only SELECTs, 2026-12-02 11:26 UTC, before the drag): Mitchell's This
 # Week column (personal stage 7): project tasks 53 (R&D, Approved, High), 103 (AGR, In
 # Progress), 127 (AGR, Done: hidden by the Open filter) and to-dos 68, 139; Marc's row 22 on 53
-# (his This Week, 14).
+# (his This Week, 14). `work_card` holds the same five cards as the board reads them.
 fixtures: [base, project_board, my_tasks]
 vars:
   t53: { record: task, id: 53 }
   t103: { record: task, id: 103 }
   td68: { record: todo, id: 68 }
+  td139: { record: todo, id: 139 }
   r53: { record: task_user, id: 21 }
   r53marc: { record: task_user, id: 22 }
+  r103: { record: task_user, id: 82 }
   r68: { record: todo_user, id: 38 }
+  c53: { record: work_card, id: 53 }
+  c103: { record: work_card, id: 103 }
+  c68: { record: work_card, id: 68 }
+  c139: { record: work_card, id: 139 }
 
 scenarios:
 
@@ -29,12 +34,11 @@ scenarios:
   # changed (stage_id, write stamps), the task got write stamps, no message, the project stage
   # stayed. Here the same move on 53 (This Week → Today), dropped with no place given.
   move-task-to-my-column:
-    skip: "until built (P04 move_my_card)"
     session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-12-02T11:26:50Z
     steps:
       - step: Mitchell drags Planning and budget from This Week to Today on My Tasks
-        do: { record: $t53, action: move_my_card, args: { stage_id: 6 } }
+        do: { record: $c53, action: move_my_card, args: { stage_id: 6 } }
         assert:
           # my personal column only
           - r53.stage_id == 6
@@ -51,28 +55,54 @@ scenarios:
           # no chatter message, no notice, no event
           - 'table("message").where("res_id", 53).count() == 0'
           - 'table("outbox").count() == 0'
-        what_if: [move-todo-to-my-column, move-my-card-refusals]
+        what_if: [move-todo-to-my-column, reorder-in-my-column, move-my-card-refusals]
 
   # The same drag on a to-do card: To-do's rule (move_card), now from the mixed board.
   move-todo-to-my-column:
     steps:
       - step: Mitchell drags the to-do Change left screen cable to Today on My Tasks
-        do: { record: $td68, action: move_my_card, args: { stage_id: 6 } }
+        do: { record: $c68, action: move_my_card, args: { stage_id: 6 } }
         assert:
           - r68.stage_id == 6
           - td68.write_uid == 2
           - 'table("message").where("res_id", 68).count() == 0'
           - 'table("outbox").count() == 0'
 
+  # Q-M1 (the user, 2026-12-02): inside one column a project task keeps its project's order (it
+  # snaps back; nothing is written), while to-dos renumber among themselves.
+  reorder-in-my-column:
+    steps:
+      - step: Mitchell drags the AGR task below the to-do Change left screen cable in This Week
+        do: { record: $c103, action: move_my_card, args: { stage_id: 7, after_id: 68 } }
+        assert:
+          - r103.stage_id == 7
+          - t103.sequence == 10
+          - t103.write_uid == 1
+          - td68.sequence == 13
+          - td139.sequence == 10
+      - step: With both to-dos at the same priority, he drags the grammar check below the cable
+        before: |
+          set("todo", 139, #{ priority: "0" });
+        do: { record: $c139, action: move_my_card, args: { stage_id: 7, after_id: 68 } }
+        assert:
+          # the column's to-dos renumbered from their smallest sequence, in the new order
+          - td68.sequence == 10
+          - td139.sequence == 11
+          # the project tasks in the column keep their numbers (their boards don't change)
+          - t103.sequence == 10
+          - t103.write_uid == 1
+          - 'table("message").where("res_id", 139).count() == 0'
+          - 'table("outbox").count() == 0'
+
   move-my-card-refusals:
     steps:
       - step: A column of someone else (Marc's Today)
-        do: { record: $t53, action: move_my_card, args: { stage_id: 13 } }
+        do: { record: $c53, action: move_my_card, args: { stage_id: 13 } }
         fails: "That column is not one of yours"
       - step: A task I am not assigned to
         before: |
           set("task_user", 21, #{ user_id: 6 });
-        do: { record: $t53, action: move_my_card, args: { stage_id: 6 } }
+        do: { record: $c53, action: move_my_card, args: { stage_id: 6 } }
         fails: "This task isn't in your columns"
 
   # ---- Quick add on My Tasks (quick-add-my-tasks.md) -------------------------------------------
@@ -81,7 +111,6 @@ scenarios:
   # follower Mitchell, Task Created "…created in the "Research &amp; Development" project.",
   # then New's Reception (template 28) to the customer (an event here, P03).
   quick-add-task-in-my-column:
-    skip: "until built (P04 quick_add_task personal_stage_id)"
     session: { app: nodo, uid: 2, name: "Mitchell Admin" }
     clock: 2026-12-02T11:26:33Z
     steps:

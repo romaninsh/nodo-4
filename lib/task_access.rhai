@@ -133,6 +133,17 @@ fn require_chatter(ctx, need) {
     ctx
 }
 
+// One of MY personal columns (P04 architecture review #2): `personal_stages` is
+// table("personal_stage"), `id` the column asked for. Refused when it is missing, someone
+// else's or archived (a column being deleted). Returns the column row. Every action that puts
+// a card in a column asks this: quick_add, create_todo, save_todo, move_card, move_my_card,
+// quick_add_task.
+fn require_my_column(personal_stages, id, me) {
+    let c = if id == () { () } else { personal_stages.get(parse_int(`${id}`)) };
+    if c == () || parse_int(`${c.user_id}`) != parse_int(`${me}`) || c.active == false { fail("That column is not one of yours"); }
+    c
+}
+
 // ---- P01, the project board's actions (agents/chunks/P01-boards/notes/move-task.md).
 
 // A Project user or manager (Odoo's project.group_project_user), else refused.
