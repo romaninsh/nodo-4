@@ -28,13 +28,8 @@ invariants:
       table.before_insert(|record| throw "To-dos are changed through the board's actions only");
       table.before_update(|record| throw "To-dos are changed through the board's actions only");
       table.before_delete(|id| throw "To-dos are changed through the board's actions only");
-    exceptions:
-      - { type: action, name: save_todo, when: 'session.uid != ()' }
-      - { type: action, name: create_todo, when: 'session.uid != ()' }
-      - { type: action, name: description_version, when: 'session.uid != ()' }
-      - { type: action, name: duplicate, when: 'session.uid != ()' }
-      # Chunk 04, activities: bodies check "I am an assignee" and that the activity is this to-do's.
-      - { type: action, name: create_todo_from_anywhere, when: 'session.uid != ()' }
+    # Body-checked actions, one shared list for every root rule (P02 review #1 Step B).
+    exceptions: !include ../lib/access/body_checked_actions.yaml
 postgres:
   listen: [project_task]
 hook:

@@ -11,6 +11,22 @@ fn task_customer(project) {
 
 fn same(a, b) { a != () && b != () && parse_int(`${a}`) == parse_int(`${b}`) }
 
+// The customer's commercial entity (Odoo's commercial_partner_id): from the `partner` row, else
+// the project's when it is the project's customer, else the customer itself.
+fn commercial_of(customer, project) {
+    if customer.commercial_partner_id != () { return customer.commercial_partner_id; }
+    if project != () && same(customer.id, project.partner_id) && project.partner_commercial_id != () { return project.partner_commercial_id; }
+    customer.id
+}
+
+// The item `line_id` (a sale_line id) kept for `customer`: when its order is the customer's
+// (order, invoice or delivery address), as Odoo's _inverse_partner_id keeps it.
+fn keeps_line(lines, line_id, customer, project) {
+    if line_id == () || customer == () { return false; }
+    let l = lines.get(parse_int(`${line_id}`));
+    l != () && order_matches(l, commercial_of(customer, project))
+}
+
 // The line's name as Odoo shows it: "<order> - <first line of its text, else the product>
 // (<customer>)". `line` is a `sale_line` row.
 fn sale_line_label(line) {
@@ -52,10 +68,12 @@ fn before(a, b) {
 //     it needs the project's item with the same customer, which step 2 already took.
 fn task_sale_line(project, customer, company_id, lines) {
     if project == () || project.allow_billable != true || customer == () { return (); }
-    // The customer is the project's (task_customer): its commercial entity is on the project row.
-    let commercial = if project.partner_commercial_id == () { customer.id } else { project.partner_commercial_id };
+    let commercial = commercial_of(customer, project);
     let line = ();
-    if project.sale_line_id != () {
+    // The project's own item, only when the project's customer is the task's (commercial
+    // entity), as Odoo's condition (P02, customer.md).
+    let project_commercial = if project.partner_commercial_id == () { project.partner_id } else { project.partner_commercial_id };
+    if project.sale_line_id != () && same(project_commercial, commercial) {
         let own = lines.get(parse_int(`${project.sale_line_id}`));
         if own != () && same(own.order_commercial_partner_id, commercial) { line = own; }
     }

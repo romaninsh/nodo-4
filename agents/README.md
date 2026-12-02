@@ -311,8 +311,43 @@ Records added or changed in the Odoo demo while studying features (and by our pr
   To-do 249 "ImplP01: shared with Marc" (nodo quick add as Mitchell with @Marc: followers 756-757, message
   5397, Marc's email notification 363 `ready`, event 7); opened by Marc in nodo → notice_seen row 1 (nodo's
   SQLite). 248 and 249 left open.
+- P02 analyst (2026-12-02 03:42-03:46), through Odoo's form as Mitchell in an isolated tab
+  (closed after): project.task 250 "AnalystP02: new from form" (form New in Office Design;
+  followers 758 me, 759 Marc, 760 Joel; messages 5398 Task Created, 5399 Reception to Joel with
+  notification 364 / mail_mail 323 failed); moved Office Design → R&D (5400) → Home Construction
+  (5401: Acme, line 86) → In Progress + Approved (5402) → Marc assigned (5403 notice, 5404,
+  rel row in his Inbox 12, mail_mail 324) → Internal 9 (5405, company 1, stage 19) → Office
+  Design (5406, Reception 5407 to Joel, mail_mail 325) → customer Ready Mat (5408, line 78);
+  tag Design, deadline Dec 18 10:00, allocated 5h, description line (5409, html_field_history).
+  Mitchell's follower 758 gained Discussions from following R&D. Left in Office Design's New.
+  Its copy 251 (Duplicate: followers 761-763, messages 5410-5411, notification 367, mail_mail
+  326) archived, unarchived and deleted in Odoo: all its rows gone. Screenshots in
+  agents/chunks/P02-task-form/shots/
+- P02 implementer (2026-12-02 04:27-04:31), by nodo's web in its own isolated tab as Mitchell
+  (closed after): project.task 252 "ImplP02: throwaway form task" created from the blank page in
+  Office Design (Task Created 5412, outbox stage_template event), moved to R&D (5413), to AGR
+  (5414: Acme, line 71), customer Ready Mat (5415: line 78 / order 36); its copy 253 (Duplicate,
+  "Task Created" note) archived, Undo, deleted from the page; a card-menu copy 255 deleted from
+  the panel; then 252 deleted. Rows of 252-255 (task, messages, followers, assignee rows) all
+  gone ✓. To-do 254 "ImplP02 panel check" created, renamed (Ctrl+S / Alt+S, message 5418) and
+  deleted from the to-do panel (to-do panel behaviour check), gone ✓. nodo's SQLite outbox got
+  the stage_template events of 252's create (pending, nothing sent)
 
 ## Decisions
+- **Rule exceptions (the user, 2026-12-02, P02 review #1):** keep the write-only table rules
+  (no Step A). The raw-SQL root rules (task, todo, todo_detail, todo_text, project, activity,
+  mail_mail, partner, datasource/odoo.yaml) share one list,
+  `lib/access/body_checked_actions.yaml`, via `exceptions: !include`: a new body-checked action
+  is one line there (the loader accepts the file under `lib/`).
+- **Write-only rules stay (the user, 2026-12-02, P02 architecture review):** keep the "written by
+  nodo's actions only" table rules as defence in depth (not Step A). Stop the exception growth with
+  ONE shared list of body-checked actions included where needed (Step B). The task-rule redesign as
+  relations (Step C) is a spike in its own PR before P04.
+- **Autonomous run (the user, 2026-12-02 night, after merging P01 #20):** carry on with P02 and the
+  rest of Project, then CRM, one part and one PR at a time, as planned; questions still get
+  answered. Reuse rule stays; architect at the vantage-rebuild 7b milestones. If commit signing
+  fails because 1Password is locked: commit unsigned (`git -c commit.gpgsign=false commit`), push,
+  open the PR and move on; the user re-signs later.
 - **Local email provider (the user, 2026-12-02): Mailtrap Email Testing (sandbox)** replaces
   Mailpit for local work. SECRET_MAILER_TOKEN (set by the user through the secure card) and
   MAILTRAP_INBOX_ID (config) are in the local profile. Wiring the provider (URL

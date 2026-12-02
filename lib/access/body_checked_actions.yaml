@@ -1,0 +1,76 @@
+# Actions that check Odoo's rules in their own body (lib/task_access.rhai, lib/project.rhai,
+# the chatter's acc::require_chatter...), so the raw-SQL row rules of the "root" tables are
+# lifted while they run (scenario tests can't run those rules' SQL). One shared list, included
+# as the `exceptions:` of every root: table/task.yaml, todo.yaml, todo_detail.yaml,
+# todo_text.yaml, project.yaml, activity.yaml, mail_mail.yaml and datasource/odoo.yaml
+# (P02 architecture review #1 Step B; the user kept the write-only table rules, so tables whose
+# rule only throws keep their own action lists).
+# A new body-checked action is ONE line here. Every listed action lifts every root, not only
+# the ones it touches: each body reads and writes only what it has checked.
+# The node takes this one file (no merge keys), so sign_in is here too: it runs signed out and
+# writes only the default columns of the person whose password it has just checked (Q12).
+
+# To-do: the board, the form, the panel (chunks 01, 02, 07, 10)
+- { type: action, name: quick_add, when: 'session.uid != ()' }
+- { type: action, name: create_todo, when: 'session.uid != ()' }
+- { type: action, name: save_todo, when: 'session.uid != ()' }
+- { type: action, name: description_version, when: 'session.uid != ()' }
+- { type: action, name: toggle_done, when: 'session.uid != ()' }
+- { type: action, name: set_priority, when: 'session.uid != ()' }
+- { type: action, name: set_color, when: 'session.uid != ()' }
+- { type: action, name: set_deadline, when: 'session.uid != ()' }
+- { type: action, name: rename, when: 'session.uid != ()' }
+- { type: action, name: move_card, when: 'session.uid != ()' }
+- { type: action, name: multi_edit, when: 'session.uid != ()' }
+- { type: action, name: archive, when: 'session.uid != ()' }
+- { type: action, name: unarchive, when: 'session.uid != ()' }
+- { type: action, name: duplicate, when: 'session.uid != ()' }
+- { type: action, name: delete_todo, when: 'session.uid != ()' }
+- { type: action, name: delete_tag, when: 'session.uid != ()' }
+- { type: action, name: delete_column, when: 'session.uid != ()' }
+
+# The chatter and followers (chunks 03, 05, 09)
+- { type: action, name: post_message, when: 'session.uid != ()' }
+- { type: action, name: edit_message, when: 'session.uid != ()' }
+- { type: action, name: delete_message, when: 'session.uid != ()' }
+- { type: action, name: pin_message, when: 'session.uid != ()' }
+- { type: action, name: unpin_message, when: 'session.uid != ()' }
+- { type: action, name: react, when: 'session.uid != ()' }
+- { type: action, name: toggle_bookmark, when: 'session.uid != ()' }
+- { type: action, name: mark_read, when: 'session.uid != ()' }
+- { type: action, name: mark_unread, when: 'session.uid != ()' }
+- { type: action, name: send_again, when: 'session.uid != ()' }
+- { type: action, name: send_email, when: 'session.uid != ()' }
+- { type: action, name: follow, when: 'session.uid != ()' }
+- { type: action, name: unfollow, when: 'session.uid != ()' }
+- { type: action, name: add_followers, when: 'session.uid != ()' }
+- { type: action, name: remove_follower, when: 'session.uid != ()' }
+- { type: action, name: set_follower_subtypes, when: 'session.uid != ()' }
+- { type: action, name: delete_attachment, when: 'session.uid != ()' }
+
+# Activities (chunk 04)
+- { type: action, name: schedule_activity, when: 'session.uid != ()' }
+- { type: action, name: edit_activity, when: 'session.uid != ()' }
+- { type: action, name: cancel_activity, when: 'session.uid != ()' }
+- { type: action, name: restore_activity, when: 'session.uid != ()' }
+- { type: action, name: mark_activity_done, when: 'session.uid != ()' }
+- { type: action, name: create_todo_from_anywhere, when: 'session.uid != ()' }
+
+# Project: conversion, boards, the task form (chunk 09, P01, P02)
+- { type: action, name: convert_to_task, when: 'session.uid != ()' }
+- { type: action, name: toggle_favorite, when: 'session.uid != ()' }
+- { type: action, name: quick_add_task, when: 'session.uid != ()' }
+- { type: action, name: move_task, when: 'session.uid != ()' }
+- { type: action, name: set_task_state, when: 'session.uid != ()' }
+- { type: action, name: set_task_priority, when: 'session.uid != ()' }
+- { type: action, name: set_task_color, when: 'session.uid != ()' }
+- { type: action, name: save_task, when: 'session.uid != ()' }
+- { type: action, name: create_task, when: 'session.uid != ()' }
+- { type: action, name: duplicate_task, when: 'session.uid != ()' }
+- { type: action, name: archive_task, when: 'session.uid != ()' }
+- { type: action, name: unarchive_task, when: 'session.uid != ()' }
+- { type: action, name: delete_task, when: 'session.uid != ()' }
+- { type: action, name: task_description_version, when: 'session.uid != ()' }
+
+# Signed out (see the header)
+- { type: action, name: sign_in }

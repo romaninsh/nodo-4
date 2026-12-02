@@ -253,3 +253,33 @@
   nine timestamps a few ms apart (they can straddle a second).
 - **Workaround**: none; harmless for Odoo. Wanted: a run-level `now()` (the action's clock) in
   hooks.
+
+## A closure can't carry `table()` into a lib helper (P02)
+- **Wanted**: pass a closure that renders a deadline label through a query table
+  (`|d| table("deadline_label", #{ ts, tz }).first().label`) to `wr::fields(...)` in
+  `lib/task/write.rhai`, so the field appliers own the whole Deadline line.
+- **Happened**: calling the closure inside the lib fails with "table() isn't available in lib/
+  helpers; pass table("task") in as an argument" (checked with `run_data_script`). A handle
+  can't carry a query table's args either.
+- **Workaround**: `wr::deadline_input` returns the old and new values; the action renders the two
+  labels and passes them in. Wanted: closures that keep their defining script's `table()`, or a
+  handle form of `table(name, args)`.
+
+## `deny: { actions: [delete] }` also refuses the action that should delete (P02)
+- **Wanted**: no direct deletes of a task from any client, but `delete_task` (and only it)
+  deleting tasks, dependencies and repeat settings.
+- **Happened**: an inline `deny` refuses the delete inside the action too, so the tables could
+  not keep `deny: delete`.
+- **Workaround**: `delete` taken out of `deny`; each rule's `before_delete` throws, with an
+  exception for `delete_task` (task, task_dependency, and task_recurrence now with a rule of its
+  own). Access tests prove direct deletes are still refused. Wanted: `deny` that names the
+  actions it doesn't apply to, or exceptions on `deny` as on rules.
+
+## Every new action still needs its rule exceptions in each table it touches (P02)
+- **Happened**: P02's six actions added 47 exception lines across 16 files (P01 review #11; the
+  relation-based rule spike is still pending).
+- **Workaround (P02 review #1 Step B)**: the raw-SQL roots share one list through
+  `exceptions: !include ../lib/access/body_checked_actions.yaml` (307 → 226 lines; a new
+  body-checked action is one line there). Tables whose rule only throws keep their own lists
+  (the user kept those rules). Wanted still: exceptions that follow a relation, or rules that
+  run in scenario tests without raw SQL (an OR of relation closures).

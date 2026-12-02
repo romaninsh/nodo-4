@@ -72,3 +72,6 @@ invariants:
       - { type: action, name: save_task, when: 'session.uid != ()' }
       # A repeating task's next occurrence lands in the project's first column (recurrence.rhai).
       - { type: action, name: set_task_state, when: 'session.uid != ()' }
+      # P02, the full task form: each body checks Odoo's task rules itself (lib/task_access.rhai).
+      - { type: action, name: create_task, when: 'session.uid != ()' }
+      - { type: action, name: duplicate_task, when: 'session.uid != ()' }

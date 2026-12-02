@@ -61,3 +61,7 @@ invariants:
       # Chunk 09, email: send_email checks that I wrote the message and patches only its
       # email notifications (sent, or exception with the reason).
       - { type: action, name: send_email, when: 'session.uid != ()' }
+      # P02, the full task form: each body checks Odoo's task rules itself (lib/task_access.rhai).
+      - { type: action, name: create_task, when: 'session.uid != ()' }
+      - { type: action, name: duplicate_task, when: 'session.uid != ()' }
+      - { type: action, name: delete_task, when: 'session.uid != ()' }

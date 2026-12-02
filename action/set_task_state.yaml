@@ -37,6 +37,6 @@ body: |
   let change = st::combine(t, (), st::state_change(t, `${args.state}`, blocked, at));
   if change == () { return #{ state: t.state, dependants: 0, next: () }; }
   let mail = nt::handles(table("message"), table("message_partner"), table("notification"), table("follower"), table("follower_subtype"), table("person"), table("outbox"), "set_task_state");
-  let w = wr::handles(mail, table("task"), table("task_stage"), table("project_column"), table("task_dependency"), table("project"), table("task_recurrence"), table("task_user"), table("personal_stage"), table("task_tag"));
+  let w = wr::handles(mail, table("task"), table("task_stage"), table("project_column"), table("task_dependency"), table("project"), table("task_recurrence"), table("task_user"), table("personal_stage"), table("task_tag"), table("tag"));
   let out = wr::write(w, t, change, (), (), author, at);
   #{ state: change.state, dependants: out.dependants, next: out.next }

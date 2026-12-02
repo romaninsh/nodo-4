@@ -42,7 +42,7 @@ body: |
   let at = now();
   let same = t.stage_id != () && parse_int(`${t.stage_id}`) == sid;
   let mail = nt::handles(table("message"), table("message_partner"), table("notification"), table("follower"), table("follower_subtype"), table("person"), table("outbox"), "move_task");
-  let w = wr::handles(mail, table("task"), table("task_stage"), table("project_column"), table("task_dependency"), table("project"), table("task_recurrence"), table("task_user"), table("personal_stage"), table("task_tag"));
+  let w = wr::handles(mail, table("task"), table("task_stage"), table("project_column"), table("task_dependency"), table("project"), table("task_recurrence"), table("task_user"), table("personal_stage"), table("task_tag"), table("tag"));
 
   // The target column as MY board shows it, before the drop (one query): Odoo resequences the
   // cards the user sees, so a task I can't read keeps its sequence and write stamps.

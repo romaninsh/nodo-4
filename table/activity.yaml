@@ -45,15 +45,8 @@ invariants:
       table.before_insert(|record| throw "Activities are changed by the board's actions only");
       table.before_update(|record| throw "Activities are changed by the board's actions only");
       table.before_delete(|id| throw "Activities are changed by the board's actions only");
-    exceptions:
-      # Chunk 04: bodies check "I am an assignee" and that the activity is this to-do's.
-      - { type: action, name: schedule_activity, when: 'session.uid != ()' }
-      - { type: action, name: edit_activity, when: 'session.uid != ()' }
-      - { type: action, name: cancel_activity, when: 'session.uid != ()' }
-      - { type: action, name: mark_activity_done, when: 'session.uid != ()' }
-      - { type: action, name: create_todo_from_anywhere, when: 'session.uid != ()' }
-      - { type: action, name: delete_todo, when: 'session.uid != ()' }
-      - { type: action, name: restore_activity, when: 'session.uid != ()' }
+    # Body-checked actions, one shared list for every root rule (P02 review #1 Step B).
+    exceptions: !include ../lib/access/body_checked_actions.yaml
 hook:
   # Every caller: only on a to-do (never a project task), and only for one of its assignees
   # (Q-A1). The assignee is checked when it is set or changed, so an older activity Odoo gave

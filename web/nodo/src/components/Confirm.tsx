@@ -2,7 +2,8 @@ import { createContext, useCallback, useContext, useState, type ReactNode } from
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
-type Ask = { title: string; body: ReactNode; confirm: string; cancel?: string; danger?: boolean };
+// `alone`: one button only (a refusal to read, P02).
+type Ask = { title: string; body: ReactNode; confirm: string; cancel?: string; danger?: boolean; alone?: boolean };
 const Ctx = createContext<(a: Ask) => Promise<boolean>>(async () => false);
 
 // One confirmation dialog for the app: `const ok = await confirm({...})`.
@@ -23,9 +24,11 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             <div className="mt-2 text-sm text-muted-foreground">{ask?.body}</div>
           </DialogDescription>
           <div className="mt-5 flex justify-end gap-2">
-            <Button variant="ghost" onClick={() => close(false)}>
-              {ask?.cancel ?? "Cancel"}
-            </Button>
+            {!ask?.alone && (
+              <Button variant="ghost" onClick={() => close(false)}>
+                {ask?.cancel ?? "Cancel"}
+              </Button>
+            )}
             <Button
               autoFocus
               className={ask?.danger ? "bg-destructive text-white hover:bg-destructive/90" : undefined}

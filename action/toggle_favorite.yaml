@@ -11,14 +11,14 @@ label: Star / unstar
 table: project
 atomic: true
 body: |
-  import "convert" as cv;
+  import "project" as prj;
   let me = session.uid;
   if me == () { fail("Sign in first"); }
   let pid = parse_int(`${row.id}`);
   let project = table("project").get(pid);
   let person = table("person").get(me);
   // The project rule is lifted in this action: Odoo's readable projects, checked here.
-  if person == () || person.share == true || !cv::pickable(project, person) { fail("You can't open this project"); }
+  if person == () || person.share == true || !prj::usable(project, person) { fail("You can't open this project"); }
   let mine = table("project_favorite").where("project_id", pid).where("user_id", me).first();
   let favorite = mine == ();
   if favorite {

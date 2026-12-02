@@ -98,37 +98,71 @@
       "id": 3,
       "name": "Mitchell Admin",
       "email": "admin@example.com",
-      "active": true
+      "active": true,
+      "phone": null,
+      "commercial_partner_id": 3,
+      "company_id": null,
+      "is_company": false
     },
     {
       "id": 6,
       "name": "Marc Demo",
       "email": "mark.brown23@example.com",
-      "active": true
+      "active": true,
+      "phone": null,
+      "commercial_partner_id": 6,
+      "company_id": null,
+      "is_company": false
     },
     {
       "id": 7,
       "name": "Monica Light",
       "email": "light@example.com",
-      "active": true
+      "active": true,
+      "phone": null,
+      "commercial_partner_id": 7,
+      "company_id": null,
+      "is_company": false
     },
     {
       "id": 8,
       "name": "Joel Willis",
       "email": "joel.willis63@example.com",
-      "active": true
+      "active": true,
+      "phone": "(683)-556-5104",
+      "commercial_partner_id": 8,
+      "company_id": null,
+      "is_company": false
     },
     {
       "id": 9,
       "name": "Sam Newman",
       "email": "sam@example.com",
-      "active": true
+      "active": true,
+      "phone": null,
+      "commercial_partner_id": 9,
+      "company_id": null,
+      "is_company": false
     },
     {
       "id": 10,
       "name": "Acme Corporation",
       "email": "info@agrolait.com",
-      "active": true
+      "active": true,
+      "phone": "(603)-996-3829",
+      "commercial_partner_id": 10,
+      "company_id": null,
+      "is_company": true
+    },
+    {
+      "id": 12,
+      "name": "Ready Mat",
+      "email": "info@deltapc.example.com",
+      "active": true,
+      "phone": "(803)-873-6126",
+      "commercial_partner_id": 12,
+      "company_id": null,
+      "is_company": true
     }
   ],
   "company": [

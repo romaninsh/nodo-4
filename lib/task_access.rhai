@@ -156,6 +156,50 @@ fn require_task_write(assignees, followers, t, person) {
     if level != "write" { fail("Only project users can change tasks"); }
 }
 
+// The preamble of a task action (P02 review #6): signed in, the task `row_id` (a `task` row
+// through `tasks`), the author (`people` is table("person")), refused unless the author may
+// change it. Returns #{ tid, t, author }.
+fn task_to_change(tasks, assignees, followers, people, row_id, uid) {
+    if uid == () { fail("Sign in first"); }
+    let tid = parse_int(`${row_id}`);
+    let t = tasks.get(tid);
+    let author = people.get(uid);
+    require_task_write(assignees, followers, t, author);
+    #{ tid: tid, t: t, author: author }
+}
+
+// As task_to_change, for an action that only reads (version history).
+fn task_to_read(tasks, assignees, followers, people, row_id, uid) {
+    if uid == () { fail("Sign in first"); }
+    let tid = parse_int(`${row_id}`);
+    let t = tasks.get(tid);
+    let author = people.get(uid);
+    if t == () || t.project_id == () || !can_read_task(assignees, followers, t, author) { fail("You can't open this task"); }
+    #{ tid: tid, t: t, author: author }
+}
+
+// May `person` change task `t`? As require_task_write, without refusing.
+fn can_change_task(assignees, followers, t, person) {
+    if person == () || !(person.is_project_user == true || person.is_project_manager == true) { return false; }
+    if t == () || t.project_id == () { return false; }
+    let tid = parse_int(`${t.id}`);
+    if task_level(t, person, false, false) == "write" { return true; }
+    let assignee = is_assignee(assignees, tid, parse_int(`${person.id}`));
+    let follower = !assignee && fl::is_following(followers, "project.task", tid, person.partner_id);
+    task_level(t, person, assignee, follower) == "write"
+}
+
+// The sub-tasks an action on a parent carries along (delete, duplicate, archive) must each be
+// ones `person` may change too (security review, P02): refused whole otherwise, naming the
+// first one. `what` is the action's words ("deleted", "duplicated", "archived").
+fn require_subtasks_change(assignees, followers, subtasks, person, what) {
+    for s in subtasks {
+        if !can_change_task(assignees, followers, s, person) {
+            fail(`This task can't be ${what}: you can't change its sub-task "${s.name}"`);
+        }
+    }
+}
+
 // Can `person` read project task `t` (a `task` row) under Odoo's task rules? The cheap check
 // first (privacy, membership, manager), then assignee and follower rows only when needed.
 fn can_read_task(assignees, followers, t, person) {

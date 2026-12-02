@@ -44,7 +44,9 @@ entities:
         task_count, open_task_count, closed_task_count, late_task_count, my_open_task_count,
         milestone_count, milestone_reached_count, milestone_late, next_milestone_name, next_milestone_deadline,
         rating_avg, rating_count, remaining_hours, team_ids, is_favorite, project_tag_ids, privacy_visibility,
-        is_followed, is_late]
+        is_followed, is_late,
+        # P02: the task form's Project picker says what a move does before Save.
+        first_stage_id, first_stage_name, allow_task_dependencies]
       filter: [label, partner_name, user_id, is_favorite, is_followed, is_late, search_text]
       default_sort: rank
       row_actions: [toggle_favorite]
@@ -56,9 +58,26 @@ entities:
     deny: { actions: [insert, update, delete] }
     params:
       columns: [name, priority, state, active, color, project_id, project_name, stage_id, stage_name, stage_bar, partner_id, partner_name, sale_line_id, sale_line_label, date_deadline, duration_tracking, description, tag_ids, tag_names, assignee_ids, can_edit, write_date,
-        milestone_name, milestone_deadline, milestone_late, subtask_count, closed_subtask_count, is_blocked, recurring_task]
-      row_actions: [save_task]
+        milestone_name, milestone_deadline, milestone_late, subtask_count, closed_subtask_count, is_blocked, recurring_task,
+        # P02, the full task page (task-page.md "Data"): read-only rows for later parts.
+        parent_id, parent_name, company_id, company_name, partner_phone, sale_order_id, sale_order_name, milestone_id,
+        allow_milestones, allow_timesheets, allow_task_dependencies, allow_billable, dependent_count, blocked_by_count,
+        recurrence_label, recurring_count, has_timesheets, has_files, allocated_hours, remaining_hours, effective_hours,
+        progress, date_assign, create_date, date_last_stage_update, date_end, working_hours_open, working_hours_close,
+        working_days_open, working_days_close, subtask_rows, blocker_rows]
+      # P02: the ⋮ menu (duplicate-archive-delete.md, description-history.md).
+      row_actions: [save_task, duplicate_task, archive_task, unarchive_task, delete_task, task_description_version]
     api: { list: false }
+  # P02: the task form's Customer picker (customer.md): partners, searched by name or email;
+  # the page keeps those of the task's company or none (Odoo's domain).
+  - name: customers
+    observe: partner
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [name, display_name, email, phone, company_id, commercial_partner_id, is_company, parent_name, active]
+      filter: [active, company_id, is_company, name]
+      default_sort: name
+    api: { sortable: [name] }
   # P01: a project's board (project-board.md "Data"): its cards, filtered and ordered by the
   # server (board_rank = Odoo's order), one query per board.
   - name: board_tasks
@@ -261,7 +280,7 @@ entities:
     params:
       columns: [mail_message_id, res_partner_id]
       filter: [mail_message_id]
-actions: [sign_in, sign_out, quick_add, multi_edit, ensure_my_columns, create_todo, create_todo_from_anywhere, add_column, quick_add_task]
+actions: [sign_in, sign_out, quick_add, multi_edit, ensure_my_columns, create_todo, create_todo_from_anywhere, add_column, quick_add_task, create_task]
 auth:
   local:
     session:

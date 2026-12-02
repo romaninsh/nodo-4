@@ -3,12 +3,14 @@
 # forever or until a date. Read only in P01: closing the newest task of a recurrence creates the
 # next occurrence (lib/task/recurrence.rhai); nodo writes no recurrence row (the user's Q-R1).
 # P11 brings its form. Spec: agents/chunks/P01-boards/notes/recurrence-next.md.
+# P02 (Q-F4): a duplicate gets its own copy of the settings (duplicate_task) and deleting the
+# last task of a repeat deletes them (delete_task); nothing else writes here.
 datasource: odoo
 table: project_task_recurrence
 title: Task recurrence
-allow: { actions: [] }
+allow: { actions: [insert, delete] }
 columns:
-  - { name: id, type: int, flags: [id] }
+  - { name: id, type: int, flags: [id, auto] }
   - { name: repeat_interval, type: int, label: Repeat every }
   - { name: repeat_unit, type: string, label: Unit, enum: [day, week, month, year] }
   - { name: repeat_type, type: string, label: Until, enum: [forever, until] }
@@ -17,3 +19,11 @@ columns:
   - { name: write_uid, type: int }
   - { name: create_date, type: timestamp }
   - { name: write_date, type: timestamp }
+invariants:
+  id:
+    script: |
+      table.before_insert(|record| throw "Repeat settings are changed from the task's full page");
+      table.before_delete(|id| throw "Repeat settings are changed from the task's full page");
+    exceptions:
+      - { type: action, name: duplicate_task, when: 'session.uid != ()' }
+      - { type: action, name: delete_task, when: 'session.uid != ()' }

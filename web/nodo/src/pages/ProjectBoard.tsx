@@ -11,7 +11,7 @@ import { colleaguePeople } from "@/lib/people";
 import { PROJECT_DEFAULT, eventsToast, nextOccurrenceText, projectDates, projectWhere, statusOf, type ProjectFilters } from "@/lib/project";
 import { BAR_STATES, PRIORITY_GROUPS, STATE_STYLE, stateLabel as stateWord } from "@/lib/task";
 import { relativeTime } from "@/lib/projectTime";
-import { PROJECT_HOME, projectPath, projectTaskPanelPath } from "@/lib/routes";
+import { PROJECT_HOME, newTaskPath, projectPath, projectTaskPanelPath } from "@/lib/routes";
 import { useToast } from "@/components/Toast";
 import { useFavorite } from "@/lib/useFavorite";
 import { KeysHelp } from "@/components/Overlays";
@@ -145,6 +145,20 @@ const ProjectBoardCore = observer(({ uid, onSignedOut }: { uid: number; onSigned
     if (next) toast(nextOccurrenceText(stateWord(state), next.deadline, stageCols[0]?.label));
   }
 
+  // The card's ⋮ Duplicate (P02): the task form's own action (duplicate_task runs on `tasks`),
+  // then the copy opens in the side panel (land on new entities).
+  async function duplicate(id: string) {
+    const task = await db.tasks.ref(id).load();
+    if (!task) return setError("This task isn't available any more");
+    const run = task.$run.duplicate_task.start({} as never);
+    const out = await run.done;
+    if (!out.ok) return setError(plainError(run.error?.message, "That didn't work"));
+    const copy = String((out.value as { id: number | string }).id);
+    setFresh((f) => new Set(f).add(copy));
+    toast("Copied.");
+    navigate(projectTaskPanelPath(projectId, copy));
+  }
+
   const source: BoardSource<BoardTasks> = {
     columns,
     loading,
@@ -176,6 +190,7 @@ const ProjectBoardCore = observer(({ uid, onSignedOut }: { uid: number; onSigned
         onState={(s) => void setState(t.id, s)}
         onPriority={(star) => void act(t.id, "set_task_priority", { priority: String(star) })}
         onColour={(color) => void act(t.id, "set_task_color", { color })}
+        onDuplicate={() => void duplicate(t.id)}
       />
     ),
     renderQuickAdd: (column, ctx) => {
@@ -248,6 +263,7 @@ const ProjectBoardCore = observer(({ uid, onSignedOut }: { uid: number; onSigned
     <ProjectShell
       uid={uid}
       onNew={() => setNewSignal((n) => n + 1)}
+      onNewPage={() => navigate(newTaskPath(projectId))}
       title={
         <>
           <Link to={PROJECT_HOME} className="text-sm font-normal text-muted-foreground hover:underline">

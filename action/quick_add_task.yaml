@@ -29,7 +29,7 @@ body: |
   import "task/stage" as st;
   import "task/write" as wr;
   import "task_access" as acc;
-  import "convert" as cv;
+  import "project" as prj;
   import "sale_line" as sl;
 
   let me = session.uid;
@@ -39,7 +39,7 @@ body: |
   if args.project_id == () { fail("Choose a project"); }
   let project = table("project").get(parse_int(`${args.project_id}`));
   // The project rule is lifted in this action: Odoo's list of projects I may use, checked here.
-  if !cv::pickable(project, author) { fail("That project can't be picked"); }
+  prj::require_usable(project, author);
   let stage = st::project_stage(table("project_column"), table("task_stage"), project.id, args.stage_id);
   let sid = parse_int(`${stage.id}`);
   let text = if args.name == () { "" } else { `${args.name}` };
@@ -78,5 +78,5 @@ body: |
   let row = cr::new_task_row(project, sid, title, `${p.priority}`, customer, line, at);
   let tag_ids = tg::ids_for_words(table("tag"), p.tag_words, session.lang);
   let mail = nt::handles(table("message"), table("message_partner"), table("notification"), table("follower"), table("follower_subtype"), table("person"), table("outbox"), "quick_add_task");
-  let w = wr::handles(mail, table("task"), table("task_stage"), table("project_column"), table("task_dependency"), table("project"), table("task_recurrence"), table("task_user"), table("personal_stage"), table("task_tag"));
+  let w = wr::handles(mail, table("task"), table("task_stage"), table("project_column"), table("task_dependency"), table("project"), table("task_recurrence"), table("task_user"), table("personal_stage"), table("task_tag"), table("tag"));
   cr::create_task(w, project, row, users, tag_ids, author, at)

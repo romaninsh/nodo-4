@@ -30,6 +30,13 @@ invariants:
       - { type: action, name: set_task_priority, when: 'session.uid != ()' }
       - { type: action, name: set_task_color, when: 'session.uid != ()' }
       - { type: action, name: quick_add_task, when: 'session.uid != ()' }
+      # P02, the full task form: each body checks Odoo's task rules itself (lib/task_access.rhai).
+      - { type: action, name: create_task, when: 'session.uid != ()' }
+      - { type: action, name: duplicate_task, when: 'session.uid != ()' }
+      - { type: action, name: archive_task, when: 'session.uid != ()' }
+      - { type: action, name: unarchive_task, when: 'session.uid != ()' }
+      - { type: action, name: delete_task, when: 'session.uid != ()' }
+      - { type: action, name: task_description_version, when: 'session.uid != ()' }
 hook:
   normalise: |
     // Odoo inserts the pair, then writes the stage: create_* stay NULL, write_* are stamped.

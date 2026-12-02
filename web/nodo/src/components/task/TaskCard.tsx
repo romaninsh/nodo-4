@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { CornerDownRight, EllipsisVertical, Flag, Timer, User } from "lucide-react";
+import { Copy, CornerDownRight, EllipsisVertical, Flag, Timer, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { idList, initials, relativeDeadline } from "@/lib/format";
 import { isClosed } from "@/lib/task";
@@ -64,6 +64,7 @@ export function TaskCard({
   onState,
   onPriority,
   onColour,
+  onDuplicate,
 }: {
   task: TaskCardData;
   lookups: TaskCardLookups;
@@ -74,6 +75,7 @@ export function TaskCard({
   onState: (state: string) => void;
   onPriority: (star: number) => void;
   onColour: (color: number) => void;
+  onDuplicate?: () => void; // P02: the ⋮ menu's Duplicate
 }) {
   const phone = useMedia("(max-width: 767px)");
   const [menuOpen, setMenuOpen] = useState(false);
@@ -142,7 +144,7 @@ export function TaskCard({
           <div className="mt-2 flex items-center gap-1">
             <div className={cn("flex items-center gap-1", dim && "opacity-50")}>
               {subs > 0 && (
-                <span className="flex items-center gap-0.5 text-xs text-muted-foreground" title="Sub-tasks closed / all (P08 opens them)">
+                <span className="flex items-center gap-0.5 text-xs text-muted-foreground" title="Sub-tasks closed / all">
                   <CornerDownRight className="size-3.5" /> {task.closed_subtask_count ?? 0}/{subs}
                 </span>
               )}
@@ -198,7 +200,12 @@ export function TaskCard({
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                  {/* Duplicate (P02) and Share Task (P14) come later; Odoo's colours end the menu. */}
+                  {/* Duplicate (P02); Share Task (P14) comes later; Odoo's colours end the menu. */}
+                  {onDuplicate && (
+                    <DropdownMenuItem onSelect={onDuplicate}>
+                      <Copy className="size-4" /> Duplicate
+                    </DropdownMenuItem>
+                  )}
                   <DropdownMenuLabel>Colour</DropdownMenuLabel>
                   <ColorGrid value={color} onPick={pickColour} autoFocus={focusColours} />
                 </DropdownMenuContent>
@@ -240,6 +247,11 @@ export function TaskCard({
         <Sheet open={sheet} onClose={() => setSheet(false)} title="Task actions">
           <div className="mx-auto mt-2 mb-1 h-1 w-10 rounded-full bg-muted-foreground/30" aria-hidden />
           <p className="border-b px-4 py-3 font-semibold break-words">{task.name}</p>
+          {onDuplicate && (
+            <button type="button" className="flex min-h-12 w-full items-center gap-3 border-b px-4 text-left" onClick={() => (setSheet(false), onDuplicate())}>
+              <Copy className="size-4" /> Duplicate
+            </button>
+          )}
           <p className="px-4 pt-3 text-xs font-medium text-muted-foreground">Colour</p>
           <ColorGrid value={color} onPick={pickColour} variant="sheet" />
         </Sheet>

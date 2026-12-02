@@ -105,10 +105,10 @@ scenarios:
         fails: "Choose a project"
       - step: Into a template project
         do: { record: $plumber_todo, action: convert_to_task, args: { project_id: 7 } }
-        fails: "That project can't be picked"
+        fails: "Pick a project you can see"
       - step: Into a company's internal timesheet project
         do: { record: $plumber_todo, action: convert_to_task, args: { project_id: 9 } }
-        fails: "That project can't be picked"
+        fails: "Pick a project you can see"
       - step: Monica (no Project access) tries, as a co-assignee
         as: { app: nodo, uid: 6, name: "Monica Light" }
         before: |
@@ -120,13 +120,13 @@ scenarios:
         before: |
           set("todo_user", 991, #{ task_id: 137, user_id: 5, stage_id: 12 });
         do: { record: $plumber_todo, action: convert_to_task, args: { project_id: 2 } }
-        fails: "That project can't be picked"
+        fails: "Pick a project you can see"
       - step: Marc tries After-Sales Services, followers-only with no team
         as: { app: nodo, uid: 5, name: "Marc Demo" }
         before: |
           set("todo_user", 991, #{ task_id: 137, user_id: 5, stage_id: 12 });
         do: { record: $plumber_todo, action: convert_to_task, args: { project_id: 12 } }
-        fails: "That project can't be picked"
+        fails: "Pick a project you can see"
       - step: Someone not on the to-do
         as: { app: nodo, uid: 5, name: "Marc Demo" }
         do: { record: $plumber_todo, action: convert_to_task, args: { project_id: 1 } }

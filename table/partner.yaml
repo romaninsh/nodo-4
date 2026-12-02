@@ -3,7 +3,9 @@
 datasource: odoo
 table: res_partner
 title: Partner
-deny: { actions: [delete, delete_all] }
+# Read-only: contacts are changed in the Contacts area (not built); nodo only reads names, time
+# zones, phones and companies (P02's Customer picker).
+allow: { actions: [] }
 columns:
   - { name: id, type: int, flags: [id, auto] }
   - { name: name, type: string, flags: [title, searchable] }
@@ -11,3 +13,37 @@ columns:
   - { name: tz, type: string, label: Time zone }
   - { name: lang, type: string, label: Language }
   - { name: active, type: bool }
+  # P02, the task form's Customer picker (agents/chunks/P02-task-form/notes/customer.md): the
+  # phone a task copies, the company rule, the commercial entity a sales order item bills.
+  - { name: phone, type: string }
+  - { name: company_id, type: int }
+  - { name: commercial_partner_id, type: int }
+  - { name: is_company, type: bool }
+  - { name: parent_id, type: int }
+  - name: parent_name
+    type: string
+    expr: >-
+      sql::expr("(SELECT p.name FROM res_partner p WHERE p.id = res_partner.parent_id)")
+  # Odoo's display name: "Acme Corporation, Willie Burke".
+  - name: display_name
+    type: string
+    expr: >-
+      sql::expr("coalesce((SELECT p.name || ', ' FROM res_partner p WHERE p.id = res_partner.parent_id), '') || coalesce(res_partner.name, '')")
+  - name: is_user
+    type: bool
+    expr: >-
+      sql::expr("EXISTS (SELECT 1 FROM res_users u WHERE u.partner_id = res_partner.id)")
+invariants:
+  company_id:
+    script: |
+      // Odoo's partner rule (res.partner, multi-company): contacts without a company, or of one
+      // of my companies (security review, P02: the `customers` picker listed every company's
+      // contacts). Companies come from the session (sign-in). The cast: write checks re-run it
+      // over untyped parameters (no writes here: the table allows none).
+      let mine = "{";
+      for c in session.company_ids { if mine != "{" { mine += ","; } mine += `${c}`; }
+      mine += "}";
+      table.with_condition(sql::expr("(company_id::integer IS NULL OR company_id::integer = ANY(CAST({} AS integer[])))", [mine]));
+    # Body-checked actions (the shared list): save_task and create_task refuse another company's
+    # customer themselves (lib/task/move.rhai customer_change); sign_in runs signed out.
+    exceptions: !include ../lib/access/body_checked_actions.yaml

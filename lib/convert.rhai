@@ -4,18 +4,6 @@ import "odoo_mail" as m;
 import "task_access" as acc;
 import "task/stage" as st;
 
-// May `person` pick `project` in the dialog? Odoo's list: active, not a template, not a
-// company's internal timesheet project, company empty or one of mine, and readable (managers
-// every project; others "employees"/"portal" projects or those they are a team member of).
-// The `project` table's row rule says the same in SQL for the picker.
-fn pickable(project, person) {
-    if project == () || person == () { return false; }
-    if project.active != true || project.is_template == true || project.is_internal == true { return false; }
-    if project.company_id != () && !acc::has_id(person.company_ids, project.company_id) { return false; }
-    person.is_project_manager == true || project.privacy_visibility == "employees" || project.privacy_visibility == "portal"
-        || acc::has_id(project.member_ids, person.id)
-}
-
 // Odoo's onchange on the project: a to-do that isn't done, cancelled or waiting becomes
 // "In Progress", and the write stamps the stage date; otherwise both stay. (P01: the stage
 // writer's rule, lib/task/stage.rhai.)
@@ -136,22 +124,7 @@ fn template_message(task_id, rendered, author, parent_id, at) {
 // (Odoo's message_notify in project.task write). None follow it in the demo: written from the
 // code, not checked against an Odoo row.
 fn converted_notice(task_id, author, at) {
-    #{
-        model: "project.task",
-        res_id: task_id,
-        message_type: "user_notification",
-        subtype_id: 2,
-        is_internal: true,
-        body: "<p>Task Converted from To-Do</p>",
-        email_layout_xmlid: "mail.mail_notification_layout",
-        author_id: author.partner_id,
-        email_from: m::email_from(author),
-        reply_to: m::email_from(author),
-        record_company_id: author.company_id,
-        email_add_signature: true,
-        message_id: m::notify_message_id(),
-        date: m::seconds(at),
-    }
+    m::user_notice("project.task", task_id, "<p>Task Converted from To-Do</p>", (), author, at)
 }
 
 // The dialog's line: what will happen (approved wireframe, convert.html §2).

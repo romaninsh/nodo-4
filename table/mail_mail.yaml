@@ -26,6 +26,5 @@ invariants:
       table.before_insert(|record| throw "Emails are sent by nodo's own service, not written here");
       table.before_update(|record| throw "Emails waiting to go out are changed by Send again only");
       table.before_delete(|id| throw "Emails waiting to go out are changed by Send again only");
-    exceptions:
-      # send_email checks that I wrote the message; send_again that it is on my to-do.
-      - { type: action, name: send_email, when: 'session.uid != ()' }
+    # Body-checked actions, one shared list for every root rule (P02 review #1 Step B).
+    exceptions: !include ../lib/access/body_checked_actions.yaml

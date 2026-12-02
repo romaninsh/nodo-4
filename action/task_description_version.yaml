@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Version History on a project task (P02): the description as it was before a revision,
+# optionally compared with the current text; without `revision_id` the list of versions and the
+# task's creation. Writes nothing; restoring is an edit the page saves with save_task.
+# Who may read: Odoo's task rules (lib/task_access.rhai task_to_read).
+# Spec: agents/chunks/P02-task-form/notes/description-history.md.
+kind: script
+label: Version history
+table: task
+params:
+  revision_id: { type: int, required: false }
+  compare: { type: bool, required: false }
+body: |
+  import "task_access" as acc;
+  import "html_history" as h;
+  let c = acc::task_to_read(table("task"), table("task_user"), table("follower"), table("person"), row.id, session.uid);
+  let t = c.t;
+  let creator = if args.revision_id != () || t.create_uid == () { () } else { table("person").get(parse_int(`${t.create_uid}`)) };
+  h::version(t, args.revision_id, args.compare, if creator == () { () } else { creator["partner.name"] })

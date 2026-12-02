@@ -28,6 +28,7 @@ body:
       # The desktop reads every project_task row (rules lifted for the admin app), so to-dos
       # (no project) show too; the funnel narrows to one project.
       filter: [project_id, state, "~name"]
-      row_actions: [save_task]
-      # P01: the board's quick add (the card actions are on Board cards).
-      toolbar: [quick_add_task]
+      # P02: the full form's ⋮ menu (duplicate, archive, delete, version history).
+      row_actions: [save_task, duplicate_task, archive_task, unarchive_task, delete_task, task_description_version]
+      # P01: the board's quick add (the card actions are on Board cards); P02: the blank page's create.
+      toolbar: [quick_add_task, create_task]

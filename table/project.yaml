@@ -234,12 +234,5 @@ invariants:
       cond += ")";
       table.with_condition(sql::expr(cond, params));
       table.before_update(|record, stored| throw "Projects can't be changed here yet");
-    exceptions:
-      - { type: action, name: convert_to_task, when: 'session.uid != ()' }
-      # P01: each body checks Odoo's rules itself (lib/convert.rhai pickable for the project,
-      # lib/task_access.rhai for the task). toggle_favorite writes only the project's stamps.
-      - { type: action, name: toggle_favorite, when: 'session.uid != ()' }
-      - { type: action, name: quick_add_task, when: 'session.uid != ()' }
-      - { type: action, name: move_task, when: 'session.uid != ()' }
-      - { type: action, name: set_task_state, when: 'session.uid != ()' }
-      - { type: action, name: save_task, when: 'session.uid != ()' }
+    # Body-checked actions, one shared list for every root rule (P02 review #1 Step B).
+    exceptions: !include ../lib/access/body_checked_actions.yaml

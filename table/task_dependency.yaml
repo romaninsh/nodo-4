@@ -6,7 +6,7 @@
 datasource: odoo
 table: task_dependencies_rel
 title: Task dependency
-deny: { actions: [update, delete, delete_all] }
+deny: { actions: [update, delete_all] }
 columns:
   - { name: id, type: string, flags: [id], expr: 'sql::concat([sql::ident("task_id"), ":", sql::ident("depends_on_id")])' }
   - { name: task_id, type: int, label: Task, references: task }
@@ -15,7 +15,12 @@ invariants:
   task_id:
     script: |
       // Written only when a repeating task's next occurrence copies its dependencies.
-      table.before_insert(|record| throw "Dependencies are changed from the task's full page (coming with P10)");
+      table.before_insert(|record| throw "Dependencies are changed from the task's full page");
+      // P02: deleted only with their task (delete_task).
+      table.before_delete(|id| throw "Dependencies are changed from the task's full page");
     exceptions:
       - { type: action, name: set_task_state, when: 'session.uid != ()' }
       - { type: action, name: save_task, when: 'session.uid != ()' }
+      # P02, the full task form: each body checks Odoo's task rules itself (lib/task_access.rhai).
+      - { type: action, name: duplicate_task, when: 'session.uid != ()' }
+      - { type: action, name: delete_task, when: 'session.uid != ()' }
