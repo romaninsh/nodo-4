@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# My assignment notices that reach me by email ("You have been assigned to …"), from nodo's
+# events, not yet opened in nodo (notice_seen): To-do's "New · shared by" mark for people who
+# read notices by email (P01; the user, 2026-12-02). People who read them in the inbox keep
+# `shared_notice` (Odoo's unread inbox rows). Read only; the board shows the mark on the to-dos
+# it holds.
+datasource: sessions
+table: outbox
+title: Email notice
+allow: { actions: [] }
+columns:
+  - { name: id, type: int, flags: [id] }
+  - { name: res_id, type: int, label: To-do }
+  - { name: message_id, type: int, label: Message }
+  - name: shared_by_uid
+    type: int
+    label: Shared by
+    expr: >-
+      sql::expr("CAST(json_extract(outbox.payload, '$.author_uid') AS INTEGER)")
+  - name: unread
+    type: bool
+    expr: >-
+      sql::expr("1")
+invariants:
+  id:
+    script: |
+      // Mine only: an assignment notice event that names me with the email channel, not seen.
+      let pid = if session.partner_id == () { 0 } else { session.partner_id };
+      table.with_condition(sql::expr(
+        "outbox.kind = 'notify' AND outbox.model = 'project.task' AND json_extract(outbox.payload, '$.subject') LIKE 'You have been assigned to %' AND json_extract(outbox.payload, {}) = 'email' AND EXISTS (SELECT 1 FROM json_each(outbox.partner_ids) j WHERE j.value = {}) AND NOT EXISTS (SELECT 1 FROM notice_seen s WHERE s.partner_id = {} AND s.message_id = outbox.message_id)",
+        [`$.channels."${pid}"`, pid, pid]));

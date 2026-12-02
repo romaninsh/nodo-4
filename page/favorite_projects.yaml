@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Admin (P01): who starred which project. Written only by "Star / unstar" (toggle_favorite),
+# reachable from the Projects page.
+title: Favourite projects
+body:
+  - kind: binder
+    name: favorite_projects
+    observe: project_favorite
+    params:
+      allow_add: false
+      allow_edit: false
+      allow_delete: false
+      columns:
+        project_id: { label: Project, link: project }
+        user_id: { label: User, link: person }

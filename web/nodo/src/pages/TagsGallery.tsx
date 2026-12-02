@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { TagsContext, type TagsApi } from "@/components/tags/TagsContext";
 import { TagColorPopover } from "@/components/tags/TagColorPopover";
 import { MyTagsView, type MyTagsMode } from "@/components/tags/MyTagsView";
-import { CardTagChips } from "@/components/TodoCard";
+import { CardTagChips } from "@/components/board/cardParts";
 import { TagCell } from "@/components/TagCell";
 import { TagField } from "@/components/form/ChipFields";
 import { tagClass } from "@/lib/palette";

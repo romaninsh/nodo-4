@@ -1,9 +1,12 @@
 # yaml-language-server: $schema=./action-schema-1.json
-# "Send again" on a chatter message whose email failed (the user, Q-V6): resends it through
-# nodo-4's email service (send_email) and clears the failure when it works. Offered to the
-# message's author only, as Odoo offers its Retry, on a to-do they can open (assignee or
-# follower). Each run and each attempt is in the audit log (application.yaml log_events).
-# Returns send_email's #{ sent, failed, errors }; a failure again is an answer, not an error.
+# "Send again" on a chatter message whose email failed (the user, Q-V6), now "queue again"
+# (P01, the user's Q-B2: no email is sent inside an action): one `notify` event in nodo's
+# outbox for the recipients whose email failed, for the processor (P03) to deliver. Odoo's rows
+# stay as they are until the processor sends (it marks them sent or failed). Offered to the
+# message's author only, as Odoo offers its Retry, on a record they can open (assignee or
+# follower). Each run is in the audit log (application.yaml log_events).
+# Returns #{ queued, partner_ids }.
+# Spec: agents/chunks/P01-boards/notes/events.md.
 kind: script
 label: Send again
 # On `todo_detail`, the record assignees and followers both read (as post_message).
@@ -12,6 +15,7 @@ params:
   message_id: { type: int }
 body: |
   import "task_access" as acc;
+  import "outbox" as ob;
   let me = session.uid;
   if me == () { fail("Sign in first"); }
   let tid = parse_int(`${row.id}`);
@@ -25,9 +29,18 @@ body: |
   if args.message_id == () { fail("Which message?"); }
   let msg = acc::message_on(table("message"), args.message_id, "project.task", tid);
   if msg.author_id == () || parse_int(`${msg.author_id}`) != mp.partner_id { fail("Only its author can send this email again"); }
-  let failed = table("notification").where("mail_message_id", parse_int(`${msg.id}`)).where("notification_type", "email").where("notification_status", "exception").count();
-  if failed == 0 { fail("This message has no failed email"); }
-  let res = actions.send_email(#{ message_id: parse_int(`${msg.id}`), record_name: t.name });
-  // Each attempt in the audit log, under this run (send_email can't log when called).
-  if res.logged != true { for a in res.attempts { log_event(a); } }
-  res
+  let pids = [];
+  let ch = #{};
+  for n in table("notification").where("mail_message_id", parse_int(`${msg.id}`)).where("notification_type", "email").where("notification_status", "exception").list() {
+    if n.res_partner_id == () { continue; }
+    let pid = parse_int(`${n.res_partner_id}`);
+    if !pids.contains(pid) { pids.push(pid); ch[`${pid}`] = "email"; }
+  }
+  if pids.len() == 0 { fail("This message has no failed email"); }
+  let at = now();
+  // A retry is a new event each time (the dedupe key carries the moment).
+  ob::emit(table("outbox"), "notify", "project.task", tid,
+    #{ message_id: parse_int(`${msg.id}`), partner_ids: pids, dedupe: `again@${at.format("%Y-%m-%dT%H:%M:%S%.3f")}`,
+       payload: #{ channels: ch, again: true, author_uid: me, author_partner_id: mp.partner_id, record_name: t.name } },
+    "send_again", me, at);
+  #{ queued: pids.len(), partner_ids: pids }

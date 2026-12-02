@@ -24,6 +24,12 @@ invariants:
       table.before_delete(|id| throw "Tasks are changed through the task screen only");
     exceptions:
       - { type: action, name: save_task, when: 'session.uid != ()' }
+      # P01, the project board (each body checks Odoo's task rules: lib/task_access.rhai).
+      - { type: action, name: move_task, when: 'session.uid != ()' }
+      - { type: action, name: set_task_state, when: 'session.uid != ()' }
+      - { type: action, name: set_task_priority, when: 'session.uid != ()' }
+      - { type: action, name: set_task_color, when: 'session.uid != ()' }
+      - { type: action, name: quick_add_task, when: 'session.uid != ()' }
 hook:
   normalise: |
     // Odoo inserts the pair, then writes the stage: create_* stay NULL, write_* are stamped.

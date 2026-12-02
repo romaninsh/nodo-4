@@ -8,7 +8,7 @@ table: project_task
 title: Task
 deny: { actions: [delete, delete_all] }
 columns:
-  - { name: id, type: int, flags: [id] }
+  - { name: id, type: int, flags: [id, auto] }
   - { name: name, type: string, label: Title, flags: [title, mandatory, searchable] }
   - name: priority
     type: string
@@ -38,6 +38,60 @@ columns:
   - { name: write_uid, type: int }
   - { name: create_date, type: timestamp }
   - { name: write_date, type: timestamp }
+  # P01, the project board's card and the stage writer (agents/chunks/P01-boards/notes/
+  # project-board.md "Data", move-task.md).
+  - { name: color, type: int, label: Colour }
+  - { name: milestone_id, type: int, label: Milestone }
+  - { name: display_in_project, type: bool }
+  - { name: has_template_ancestor, type: bool }
+  - { name: date_end, type: timestamp, label: Ended }
+  - { name: allocated_hours, type: float }
+  - { name: remaining_hours, type: float }
+  - { name: recurring_task, type: bool, label: Repeats }
+  - { name: recurrence_id, type: int, references: task_recurrence }
+  # Copied to a repeating task's next occurrence (recurrence-next.md).
+  - { name: email_from, type: string }
+  - { name: displayed_image_id, type: int }
+  - { name: task_properties, type: json }
+  - { name: working_hours_open, type: float }
+  - { name: working_hours_close, type: float }
+  - { name: working_days_open, type: float }
+  - { name: working_days_close, type: float }
+  - { name: rating_last_value, type: float }
+  - { name: effective_hours, type: float }
+  - { name: total_hours_spent, type: float }
+  - { name: progress, type: float }
+  - { name: overtime, type: float }
+  - { name: subtask_effective_hours, type: float }
+  - name: milestone_name
+    type: string
+    expr: >-
+      sql::expr("(SELECT ms.name FROM project_milestone ms WHERE ms.id = project_task.milestone_id)")
+  # The panel's Milestone row (same SQL as table/board_task.yaml): its deadline, red when late.
+  - name: milestone_deadline
+    type: date
+    expr: >-
+      sql::expr("(SELECT ms.deadline FROM project_milestone ms WHERE ms.id = project_task.milestone_id)")
+  - name: milestone_late
+    type: bool
+    expr: >-
+      sql::expr("coalesce((SELECT ms.deadline < current_date AND NOT coalesce(ms.is_reached, false) FROM project_milestone ms WHERE ms.id = project_task.milestone_id), false) AND project_task.state NOT IN ('1_done', '1_canceled')")
+  # The panel's summary line (the board's cards read table/board_task.yaml).
+  # The card's sub-task counter "↳ closed/all" (active sub-tasks).
+  - name: subtask_count
+    type: int
+    expr: >-
+      sql::expr("(SELECT count(*) FROM project_task c WHERE c.parent_id = project_task.id AND c.active)")
+  - name: closed_subtask_count
+    type: int
+    expr: >-
+      sql::expr("(SELECT count(*) FROM project_task c WHERE c.parent_id = project_task.id AND c.active AND c.state IN ('1_done', '1_canceled'))")
+  # Still waiting on an open task it depends on (task_dependencies_rel): set_task_state writes
+  # Waiting instead of an open state (Odoo).
+  - name: is_blocked
+    type: bool
+    expr: >-
+      sql::expr("EXISTS (SELECT 1 FROM task_dependencies_rel d JOIN project_task b ON b.id = d.depends_on_id WHERE d.task_id = project_task.id AND b.state NOT IN ('1_done', '1_canceled'))")
   - name: project_name
     type: string
     expr: >-
@@ -123,11 +177,24 @@ invariants:
       # scenario tests. convert_to_task also reads the to-do it turns into a task.
       - { type: action, name: convert_to_task, when: 'session.uid != ()' }
       - { type: action, name: save_task, when: 'session.uid != ()' }
+      # P01, the project board (each body checks Odoo's task rules: lib/task_access.rhai).
+      - { type: action, name: move_task, when: 'session.uid != ()' }
+      - { type: action, name: set_task_state, when: 'session.uid != ()' }
+      - { type: action, name: set_task_priority, when: 'session.uid != ()' }
+      - { type: action, name: set_task_color, when: 'session.uid != ()' }
+      - { type: action, name: quick_add_task, when: 'session.uid != ()' }
 hook:
   # Only project tasks, or the to-do convert_to_task turns into one (it sets the project).
   validate: |
     if record.project_id == () { throw "Only project tasks are changed here"; }
+    // Odoo's 12 card colours, 0 ("No colour") to 11 (as table/todo.yaml).
+    if record.color != () && (record.color < 0 || record.color > 11) { throw "Colour is 0 to 11"; }
   normalise: |
-    if session != () && session.uid != () { record.write_uid = session.uid; }
+    // Odoo's audit columns, stamped on every write (P01's quick_add_task creates tasks).
+    if session != () && session.uid != () {
+      if op == "insert" { record.create_uid = session.uid; }
+      record.write_uid = session.uid;
+    }
+    if op == "insert" { record.create_date = now(); }
     record.write_date = now();
     record

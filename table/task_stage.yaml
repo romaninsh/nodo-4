@@ -1,0 +1,35 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# The stages of projects (project_task_type with no owner; each person's own to-do columns are
+# `personal_stage`). Every internal user reads them (Odoo's rule); read-only in P01, P07 edits
+# them. The datasource's user_id rule keeps this key to stages without an owner.
+# Spec: agents/chunks/P01-boards/notes/project-board.md, "Data".
+datasource: odoo
+table: project_task_type
+title: Task stage
+allow: { actions: [] }
+columns:
+  - { name: id, type: int, flags: [id] }
+  - { name: name, type: json, flags: [hidden] }
+  - { name: label, type: string, label: English name, flags: [searchable], nested_path: name.en_US }
+  - name: name_local
+    type: string
+    label: Name
+    flags: [title, searchable]
+    expr: >-
+      sql::coalesce(sql::json(sql::ident("name"), if session.lang == () || session.lang == "" { "en_US" } else { session.lang }), sql::json(sql::ident("name"), "en_US"))
+  - { name: sequence, type: int }
+  - { name: fold, type: bool, label: Folded }
+  - { name: active, type: bool }
+  # Kept NULL: the stages of projects. The datasource rule (user_id) reads it.
+  - { name: user_id, type: int, flags: [hidden] }
+  - { name: mail_template_id, type: int, label: Email template, references: mail_template }
+  - { name: rating_template_id, type: int, label: Rating template, references: mail_template }
+  - { name: rating_active, type: bool, label: Rating requests }
+  - { name: rating_status, type: string, enum: [stage, periodic] }
+  - { name: auto_validation_state, type: bool }
+  - { name: create_uid, type: int }
+  - { name: write_uid, type: int }
+  - { name: create_date, type: timestamp }
+  - { name: write_date, type: timestamp }
+postgres:
+  listen: [project_task_type]

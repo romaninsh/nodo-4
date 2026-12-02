@@ -46,7 +46,7 @@ scenarios:
           - 'messages.where("res_id", 195).where("message_type", "user_notification").first().subject == "You have been assigned to Analyst3: chatter test"'
           - 'messages.where("res_id", 196).where("message_type", "user_notification").first().subject == "You have been assigned to Analyst5: multi-edit two"'
           - 'notices.where("res_partner_id", 6).count() == 2'
-          - 'notices.where("res_partner_id", 6).first().notification_type == "inbox"'
+          - 'notices.where("res_partner_id", 6).first().notification_type == "email"'
           # one tracking message per to-do, the Assignees line only, as a note (subtype 2)
           # (195 already has a Priority tracking message, 5201, in the fixture)
           - 'messages.where("res_id", 195).where("message_type", "tracking").where("body", "<div>Mitchell Admin → <b>Mitchell Admin, Marc Demo</b> <i>(Assignees)</i>\n</div>").count() == 1'

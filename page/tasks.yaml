@@ -29,3 +29,5 @@ body:
       # (no project) show too; the funnel narrows to one project.
       filter: [project_id, state, "~name"]
       row_actions: [save_task]
+      # P01: the board's quick add (the card actions are on Board cards).
+      toolbar: [quick_add_task]

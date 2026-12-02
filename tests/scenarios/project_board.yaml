@@ -1,0 +1,591 @@
+# Part P01 (Project: projects overview and a project's board). Drafts written by the analyst
+# from what Odoo wrote for tasks 232 and 233 in Office Design (2026-12-02, agents/README.md
+# "Test records"); every expected row below is one Odoo wrote, except the `outbox` rows, which
+# are nodo's own (the user's event-driven email rule, agents/README.md Decisions 2026-12-02).
+# Spec: agents/chunks/P01-boards/notes/move-task.md, events.md, card-actions.md,
+# quick-add-task.md, task-panel.md, projects-overview.md.
+#
+# Built (P01): every root runs. Events are rows of nodo's `outbox` (SQLite); a notice is one
+# `notify` event whatever the channel (the user's Q-B2: every notice is an event).
+#
+# Fixture `project_board` (read-only SELECTs, 2026-12-02 01:15 UTC): people, partners, companies,
+# subtypes, personal stages and template 28 as in `convert`; projects 1 (Office Design: portal,
+# customer Joel Willis 8, followers Marc Messages / Mitchell none), 2 (R&D, team members only)
+# and 13 (AGR, company 1); Office Design tasks 30, 32, 34, 33 (In Progress, Odoo's order),
+# 29 (Done), 232 (New; followers 709-711, Task Created 5332, Reception 5333) and 233 (In
+# Progress, Marc assigned in his Inbox 12; notice 5343).
+fixtures: [base, project_board]
+vars:
+  t232: { record: task, id: 232 }
+  t233: { record: task, id: 233 }
+  t30: { record: task, id: 30 }
+  t32: { record: task, id: 32 }
+  t33: { record: task, id: 33 }
+  t34: { record: task, id: 34 }
+  office: { record: project, id: 1 }
+  # the board's cards: the card actions run on them (P01 review #4)
+  c232: { record: board_task, id: 232 }
+  c30: { record: board_task, id: 30 }
+  c33: { record: board_task, id: 33 }
+  c34: { record: board_task, id: 34 }
+
+scenarios:
+
+  # ---- Drag a card to another stage (move-task.md) -------------------------------------------
+  # Odoo, 01:13:11: 232 New → In Progress, dropped at the top of the column (message 5334).
+  move-to-in-progress:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-12-02T01:13:11Z
+    steps:
+      - step: Mitchell drags AnalystP01 from New to the top of In Progress
+        do: { record: $c232, action: move_task, args: { stage_id: 2 } }
+        assert:
+          - t232.stage_id == 2
+          - t232.state == "01_in_progress"
+          - '`${t232.date_last_stage_update}`.contains("2026-12-02T01:13:11")'
+          - t232.date_end == ()
+          # 30 seconds in New count as 0 whole minutes (mail.tracking.duration.mixin)
+          - 't232.duration_tracking["1"] == 0'
+          - t232.duration_tracking.s == 2
+          - 't232.duration_tracking.d == "2026-12-02 01:13:11"'
+          - t232.write_uid == 2
+          # Odoo's resequence of the drop (chunk 01's rule): the card put at the top, the
+          # sequences 10, 1, 2, 3, 4, 10 aren't increasing, so the whole column is renumbered
+          # from the smallest, in board order. (Odoo's own column started at 0: it held 31, 38
+          # and 39 too, with smaller sequences than this fixture's cards.)
+          - t232.sequence == 1
+          - t30.sequence == 2
+          - t32.sequence == 3
+          - t34.sequence == 4
+          - t33.sequence == 5
+          - t233.sequence == 6
+          # one tracking message, posted with Stage Changed under the newest message (5333)
+          - 'table("message").where("res_id", 232).where("subtype_id", 30).count() == 1'
+          - 'table("message").where("res_id", 232).where("subtype_id", 30).first().body == "<div>New → <b>In Progress</b> <i>(Stage)</i>\n</div>"'
+          - 'table("message").where("res_id", 232).where("subtype_id", 30).first().message_type == "tracking"'
+          - 'table("message").where("res_id", 232).where("subtype_id", 30).first().parent_id == 5333'
+          - 'table("message").where("res_id", 232).where("subtype_id", 30).first().record_company_id == 1'
+          - 'table("message").where("res_id", 232).where("subtype_id", 30).first().email_add_signature == true'
+          # nobody follows Stage Changed, and In Progress sends nothing: no notice, no event
+          - 'table("notification").count() == 0'
+          - 'table("outbox").count() == 0'
+          # personal columns are never touched by a project stage move
+          - 'table("task_user").get(237).stage_id == 12'
+        what_if: [move-into-done-asks-rating, move-into-new-sends-template, move-resets-changes-requested, move-into-folded-stage, move-tells-stage-followers, move-refusals]
+
+  # Odoo, 01:13:26: In Progress → Done (rating stage): rating request 5335 to Joel, then 5336.
+  move-into-done-asks-rating:
+    steps:
+      - step: Mitchell drags AnalystP01 to Done
+        do: { record: $c232, action: move_task, args: { stage_id: 3 } }
+        assert:
+          - t232.stage_id == 3
+          # Done is a stage, not the state: the task stays In Progress, as in Odoo
+          - t232.state == "01_in_progress"
+          - t232.date_end == ()
+          - 'table("message").where("res_id", 232).where("subtype_id", 30).first().body == "<div>New → <b>Done</b> <i>(Stage)</i>\n</div>"'
+          # Odoo's rating request becomes an event; P03's processor writes rating_rating, the
+          # message and the email
+          - 'table("outbox").count() == 1'
+          - 'table("outbox").first().kind == "rating_request"'
+          - 'table("outbox").first().model == "project.task"'
+          - 'table("outbox").first().res_id == 232'
+          - 'table("outbox").first().template_id == 29'
+          - 'table("outbox").first().state == "pending"'
+          - 'table("outbox").first().payload.partner_id == 8'
+          - 'table("outbox").first().payload.stage_id == 3'
+          - 'table("outbox").first().payload.author_uid == 2'
+          - 'table("outbox").first().action == "move_task"'
+          # no rating row yet (table `rating` comes with P03)
+        what_if: [no-rating-without-customer]
+
+  no-rating-without-customer:
+    steps:
+      - step: The same move on a task with no customer asks no rating
+        # a step's own `before` replaces the inherited one: the stages again, then the change
+        before: |
+          set(t232, #{ partner_id: () });
+        assert:
+          - t232.stage_id == 3
+          - 'table("outbox").count() == 0'
+
+  # Odoo, 01:14:49: Cancelled → New: tracking 5338, then the template message 5339.
+  move-into-new-sends-template:
+    steps:
+      - step: Mitchell moves a task from In Progress back to New
+        do: { record: $c30, action: move_task, args: { stage_id: 1 } }
+        assert:
+          - t30.stage_id == 1
+          - 'table("message").where("res_id", 30).where("subtype_id", 30).first().body == "<div>In Progress → <b>New</b> <i>(Stage)</i>\n</div>"'
+          - 'table("outbox").count() == 1'
+          - 'table("outbox").first().kind == "stage_template"'
+          - 'table("outbox").first().template_id == 28'
+          - 'table("outbox").first().res_id == 30'
+          # what the template is rendered with is kept as it was at the move
+          - 'table("outbox").first().payload.task_name == "Energy Certificate"'
+          - 'table("outbox").first().payload.partner_id == 8'
+          - '`${table("outbox").first().payload.tracking_message_id}` == `${table("message").where("res_id", 30).where("subtype_id", 30).first().id}`'
+          # the message itself is the processor's (P03): nothing but the tracking now
+          - 'table("message").where("res_id", 30).where("message_type", "auto_comment").count() == 0'
+
+  # Odoo, 01:15:26: Changes Requested + New → In Progress: one message, State line first.
+  move-resets-changes-requested:
+    steps:
+      - step: Black Chairs (Changes Requested) is dragged to Done
+        do: { record: $c33, action: move_task, args: { stage_id: 3 } }
+        assert:
+          - t33.stage_id == 3
+          - t33.state == "01_in_progress"
+          - 'table("message").where("res_id", 33).where("subtype_id", 30).first().body == "<div>Changes Requested → <b>In Progress</b> <i>(State)</i><br>In Progress → <b>Done</b> <i>(Stage)</i>\n</div>"'
+
+  # Odoo, 01:13:42 and 01:16:59: into the folded Cancelled stage: date_end stamped.
+  move-into-folded-stage:
+    steps:
+      - step: Mitchell moves AnalystP01 into Cancelled (folded)
+        do: { record: $c232, action: move_task, args: { stage_id: 4 } }
+        assert:
+          - t232.stage_id == 4
+          - '`${t232.date_end}`.contains("2026-12-02T01:13:11")'
+          # a stage is not the state: still In Progress (Odoo 233)
+          - t232.state == "01_in_progress"
+          - 'table("outbox").count() == 0'
+      - step: Back to In Progress clears date_end
+        clock: +2m
+        do: { record: $c232, action: move_task, args: { stage_id: 2 } }
+        assert:
+          - t232.date_end == ()
+          - 't232.duration_tracking["4"] == 2'
+
+  move-tells-stage-followers:
+    steps:
+      - step: Marc follows AnalystP01's Stage Changed (by email); Mitchell moves it
+        before: |
+          set("follower_subtype", "710:30", #{ mail_followers_id: 710, mail_message_subtype_id: 30 });
+        assert:
+          # Marc reads notices by email: Odoo's email notification, left `ready` (no mail_mail),
+          # and one event for the processor (Q-B2: every notice is an event)
+          - 'table("notification").count() == 1'
+          - 'table("notification").first().res_partner_id == 6'
+          - 'table("notification").first().notification_type == "email"'
+          - 'table("notification").first().notification_status == "ready"'
+          - 'table("notification").first().mail_email_address == "mark.brown23@example.com"'
+          - 'table("outbox").count() == 1'
+          - 'table("outbox").first().kind == "notify"'
+          - '`${table("outbox").first().message_id}` == `${table("message").where("res_id", 232).where("subtype_id", 30).first().id}`'
+          - 'table("outbox").first().partner_ids == [6]'
+          - 'table("outbox").first().payload.channels["6"] == "email"'
+
+  move-refusals:
+    steps:
+      - step: Into a stage of no project of this task (a personal column)
+        do: { record: $c232, action: move_task, args: { stage_id: 5 } }
+        fails: "That stage isn't one of this project's"
+      - step: Monica (no Project access) tries
+        as: { app: nodo, uid: 6, name: "Monica Light" }
+        do: { record: $c232, action: move_task, args: { stage_id: 2 } }
+        fails: "Only project users can change tasks"
+
+  # Odoo: a drop inside the same column writes the column's sequences only.
+  reorder-in-column:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-12-02T01:20:00Z
+    steps:
+      - step: Mitchell drops Meeting Room Furniture below Energy Certificate
+        do: { record: $c34, action: move_task, args: { stage_id: 2, after_id: 30 } }
+        assert:
+          - t34.stage_id == 2
+          - t30.sequence == 1
+          - t34.sequence == 2
+          - t32.sequence == 3
+          - 'table("message").where("res_id", 34).count() == 0'
+          - '`${t34.date_last_stage_update}`.contains("2026-11-28")'
+
+  # Odoo's board resequences only the cards the user sees: a task Marc can't read keeps its
+  # sequence and write stamps (security review, P01). Office Design made team-members-only
+  # (Marc isn't a member): he reads 232 (follower) and 233 (assignee), not 30, 32, 34, 33.
+  move-skips-unreadable-cards:
+    session: { app: nodo, uid: 5, name: "Marc Demo" }
+    clock: 2026-12-02T01:30:00Z
+    steps:
+      - step: Marc drags AnalystP01 from New to the top of In Progress
+        before: |
+          for t in [t30, t32, t33, t34, t232, t233] { set(t, #{ project_privacy: "followers" }); }
+        do: { record: $c232, action: move_task, args: { stage_id: 2 } }
+        assert:
+          - t232.stage_id == 2
+          - t232.write_uid == 5
+          # the cards he can't read: untouched
+          - t30.sequence == 1
+          - t32.sequence == 2
+          - t34.sequence == 3
+          - t33.sequence == 4
+          - t30.write_uid == 2
+          - '`${t30.write_date}`.contains("2026-12-02T01:13:11")'
+          - '`${t33.write_date}`.contains("2026-12-02T01:13:11")'
+          # the column he sees (232 on top, then 233) renumbered from its smallest sequence
+          - t232.sequence == 10
+          - t233.sequence == 11
+
+  # ---- The state button and the stars on a card (card-actions.md) ----------------------------
+  # Odoo, 01:15:10: 232 In Progress → Changes Requested from the card (message 5340).
+  set-state-from-card:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-12-02T01:15:10Z
+    steps:
+      - step: Mitchell picks Changes Requested on AnalystP01's state button
+        do: { record: $c232, action: set_task_state, args: { state: "02_changes_requested" } }
+        assert:
+          - t232.state == "02_changes_requested"
+          - '`${t232.date_last_stage_update}`.contains("2026-12-02T01:15:10")'
+          # the stage and its time are untouched
+          - t232.stage_id == 1
+          - 't232.duration_tracking.d == "2026-12-02 01:12:41"'
+          - 'table("message").where("res_id", 232).where("subtype_id", 32).first().body == "<div>In Progress → <b>Changes Requested</b> <i>(State)</i>\n</div>"'
+          - 'table("message").where("res_id", 232).where("subtype_id", 32).first().parent_id == 5333'
+        what_if: [set-state-refusals]
+
+  set-state-refusals:
+    steps:
+      - step: A state the menu doesn't offer
+        do: { record: $c232, action: set_task_state, args: { state: "04_waiting_normal" } }
+        fails: "Pick In Progress, Changes Requested, Approved, Cancelled or Done"
+
+  # The user's Q-B3: closing a task frees the tasks waiting on it (Odoo's computed state), and
+  # reopening it puts them back to Waiting. Black Chairs (33) waits on AnalystP01 (232).
+  close-frees-waiting:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-12-02T01:40:00Z
+    steps:
+      - step: Mitchell marks AnalystP01 Done; Black Chairs no longer waits
+        before: |
+          set(office, #{ allow_task_dependencies: true });
+          set("task_dependency", "33:232", #{ task_id: 33, depends_on_id: 232 });
+          set(t33, #{ state: "04_waiting_normal" });
+        do: { record: $c232, action: set_task_state, args: { state: "1_done" } }
+        assert:
+          - t232.state == "1_done"
+          - t33.state == "01_in_progress"
+          - result.dependants == 1
+          - 'table("message").where("res_id", 33).where("subtype_id", 31).first().body == "<div>Waiting → <b>In Progress</b> <i>(State)</i>\n</div>"'
+          - 'table("message").where("res_id", 232).where("subtype_id", 35).count() == 1'
+          # Odoo (242, message 5380): only state and the write stamps; the stage time stays
+          - t33.write_uid == 2
+          - '!`${t33.date_last_stage_update}`.contains("2026-12-02T01:40")'
+          - 'table("message").where("res_id", 33).where("subtype_id", 31).first().message_type == "tracking"'
+          - 'table("message").where("res_id", 33).where("subtype_id", 31).first().author_id == 3'
+      - step: Reopening AnalystP01 puts Black Chairs back to Waiting
+        clock: +1m
+        do: { record: $c232, action: set_task_state, args: { state: "01_in_progress" } }
+        assert:
+          - t232.state == "01_in_progress"
+          - t33.state == "04_waiting_normal"
+          # Odoo (242, message 5382): subtype Task Waiting (36)
+          - 'table("message").where("res_id", 33).where("subtype_id", 36).first().body == "<div>In Progress → <b>Waiting</b> <i>(State)</i>\n</div>"'
+      - step: Black Chairs, still blocked, can't be set In Progress; it stays Waiting
+        do: { record: $c33, action: set_task_state, args: { state: "03_approved" } }
+        assert:
+          - t33.state == "04_waiting_normal"
+
+  # ---- Closing a repeating task (recurrence-next.md; the user's Q-B3) -------------------------
+  # Odoo, 02:34:08: 235 "AnalystP01R: weekly report" (In Progress stage, High, Mitchell + Marc,
+  # tag Design 9, deadline Dec 10 09:00, every 2 weeks until Dec 31, sub-task 236) closed from the
+  # form → 238 (+ sub-task copy 239); 237 waiting on 235 stayed Waiting, untouched.
+  # Here AnalystP01 (232) plays 235; Black Chairs (33) plays 237.
+  # Q-R1 (recommended (a)): no duplicate project_task_recurrence row is written.
+  close-repeating-creates-next:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-12-02T02:34:08Z
+    steps:
+      - step: Mitchell marks the repeating AnalystP01 Done; its next occurrence appears in New
+        before: |
+          set(office, #{ allow_task_dependencies: true, allow_recurring_tasks: true });
+          set("task_recurrence", 3, #{ repeat_interval: 2, repeat_unit: "week", repeat_type: "until", repeat_until: "2026-12-31" });
+          set(t232, #{ recurring_task: true, recurrence_id: 3, stage_id: 2, state: "01_in_progress", priority: "2",
+            date_deadline: "2026-12-10T09:00:00Z", description: "<div>Weekly report body.</div>", color: () });
+          set("task_user", 901, #{ task_id: 232, user_id: 2, stage_id: 5 });
+          set("task_user", 902, #{ task_id: 232, user_id: 5, stage_id: 12 });
+          set("task_tag", "232:9", #{ project_task_id: 232, project_tags_id: 9 });
+          set("task", 900, #{ name: "AnalystP01R: sub-step", parent_id: 232, project_id: 1, stage_id: 1, state: "01_in_progress",
+            priority: "0", active: true, display_in_project: false, partner_id: 8, sequence: 10 });
+          set("task_dependency", "33:232", #{ task_id: 33, depends_on_id: 232 });
+          set(t33, #{ state: "04_waiting_normal" });
+        do: { record: $c232, action: set_task_state, args: { state: "1_done" } }
+        assert:
+          # the closed task: the plain state write, keeps its recurrence
+          - t232.state == "1_done"
+          - t232.recurrence_id == 3
+          - t232.recurring_task == true
+          - t232.stage_id == 2
+          - 'table("message").where("res_id", 232).where("subtype_id", 35).first().body == "<div>In Progress → <b>Done</b> <i>(State)</i>\n</div>"'
+          # one new occurrence, in the project's first stage, deadline + 2 weeks (238)
+          - 'table("task").where("recurrence_id", 3).count() == 2'
+          - 'table("task").where("recurrence_id", 3).where("state", "01_in_progress").first().name == t232.name'
+          - 'table("task").where("recurrence_id", 3).where("state", "01_in_progress").first().stage_id == 1'
+          - 'table("task").where("recurrence_id", 3).where("state", "01_in_progress").first().priority == "0"'
+          - 'table("task").where("recurrence_id", 3).where("state", "01_in_progress").first().color == 0'
+          - '`${table("task").where("recurrence_id", 3).where("state", "01_in_progress").first().date_deadline}`.contains("2026-12-24T09:00:00")'
+          - 'table("task").where("recurrence_id", 3).where("state", "01_in_progress").first().recurring_task == true'
+          - 'table("task").where("recurrence_id", 3).where("state", "01_in_progress").first().description == "<div>Weekly report body.</div>"'
+          - 'table("task").where("recurrence_id", 3).where("state", "01_in_progress").first().sequence == t232.sequence'
+          - 'table("task").where("recurrence_id", 3).where("state", "01_in_progress").first().partner_id == 8'
+          - 'table("task").where("recurrence_id", 3).where("state", "01_in_progress").first().display_in_project == true'
+          - 'table("task").where("recurrence_id", 3).where("state", "01_in_progress").first().date_end == ()'
+          - 'table("task").where("recurrence_id", 3).where("state", "01_in_progress").first().duration_tracking.s == 1'
+          - 'table("task").where("recurrence_id", 3).where("state", "01_in_progress").first().duration_tracking.d == "2026-12-02 02:34:08"'
+          - '`${table("task").where("recurrence_id", 3).where("state", "01_in_progress").first().date_assign}`.contains("2026-12-02T02:34:08")'
+          - 'table("task").where("recurrence_id", 3).where("state", "01_in_progress").first().access_token != t232.access_token'
+          - 'table("task").where("recurrence_id", 3).where("state", "01_in_progress").first().create_uid == 2'
+          # its assignees in their first personal stage, its tag
+          - 'table("task_user").where("task_id", table("task").where("recurrence_id", 3).where("state", "01_in_progress").first().id).count() == 2'
+          - 'table("task_user").where("task_id", table("task").where("recurrence_id", 3).where("state", "01_in_progress").first().id).where("user_id", 5).first().stage_id == 12'
+          - 'table("task_tag").where("project_task_id", table("task").where("recurrence_id", 3).where("state", "01_in_progress").first().id).where("project_tags_id", 9).count() == 1'
+          # Task Created (29) and Marc's assignment notice (the closer gets none)
+          - 'table("message").where("res_id", table("task").where("recurrence_id", 3).where("state", "01_in_progress").first().id).where("subtype_id", 29).first().body == "<div><p>This new task has been created in the \"Office Design\" project.</p></div>"'
+          - 'table("message").where("res_id", table("task").where("recurrence_id", 3).where("state", "01_in_progress").first().id).where("message_type", "user_notification").count() == 1'
+          # the sub-task copied under the new occurrence (239), the original left alone
+          - 'table("task").where("parent_id", table("task").where("recurrence_id", 3).where("state", "01_in_progress").first().id).count() == 1'
+          - 'table("task").where("parent_id", table("task").where("recurrence_id", 3).where("state", "01_in_progress").first().id).first().name == "AnalystP01R: sub-step"'
+          - 'table("task").where("parent_id", table("task").where("recurrence_id", 3).where("state", "01_in_progress").first().id).first().recurring_task == false'
+          - 'table("task").where("parent_id", table("task").where("recurrence_id", 3).where("state", "01_in_progress").first().id).first().display_in_project == false'
+          - 'table("task").get(900).parent_id == 232'
+          - 'table("task").get(900).state == "01_in_progress"'
+          # Black Chairs now waits on the new occurrence too: unchanged, unwritten, no message
+          - 'table("task_dependency").where("task_id", 33).count() == 2'
+          - t33.state == "04_waiting_normal"
+          - 'table("message").where("res_id", 33).where("subtype_id", 31).count() == 0'
+          - result.dependants == 0
+          # the first stage's template (New → 28) for the occurrence and its sub-task, as events
+          - 'table("outbox").where("kind", "stage_template").count() == 2'
+          # Q-R1 (a): no duplicate repeat row
+          - 'table("task_recurrence").where("repeat_until", "2026-12-31").count() == 1'
+        what_if: [close-repeating-past-until, close-repeating-not-newest, cancel-repeating-blocked-copy-waits]
+
+  # Odoo, 02:36:55: 238 (deadline Dec 24, every 2 weeks until Dec 31) closed → nothing created
+  # (Jan 7 is past the end); 237, waiting only on closed tasks, → In Progress (message 5384).
+  close-repeating-past-until:
+    steps:
+      - step: Closing the occurrence whose next date is past the end date creates nothing
+        before: |
+          // the root's setup again (a step's own `before` replaces the inherited one)
+          set(office, #{ allow_task_dependencies: true, allow_recurring_tasks: true });
+          set("task_recurrence", 3, #{ repeat_interval: 2, repeat_unit: "week", repeat_type: "until", repeat_until: "2026-12-31" });
+          set(t232, #{ recurring_task: true, recurrence_id: 3, stage_id: 2, state: "01_in_progress", priority: "2",
+            date_deadline: "2026-12-10T09:00:00Z", description: "<div>Weekly report body.</div>", color: () });
+          set("task_user", 901, #{ task_id: 232, user_id: 2, stage_id: 5 });
+          set("task_user", 902, #{ task_id: 232, user_id: 5, stage_id: 12 });
+          set("task_tag", "232:9", #{ project_task_id: 232, project_tags_id: 9 });
+          set("task", 900, #{ name: "AnalystP01R: sub-step", parent_id: 232, project_id: 1, stage_id: 1, state: "01_in_progress",
+            priority: "0", active: true, display_in_project: false, partner_id: 8, sequence: 10 });
+          set("task_dependency", "33:232", #{ task_id: 33, depends_on_id: 232 });
+          set(t33, #{ state: "04_waiting_normal" });
+          set(t232, #{ date_deadline: "2026-12-24T09:00:00Z" });
+        do: { record: $c232, action: set_task_state, args: { state: "1_done" } }
+        assert:
+          - t232.state == "1_done"
+          - 'table("task").where("recurrence_id", 3).count() == 1'
+          - 'table("task").where("parent_id", 232).count() == 1'
+          - t33.state == "01_in_progress"
+          - result.dependants == 1
+
+  # Odoo: 235 was no longer the newest once 238 existed; closing an older occurrence creates none.
+  close-repeating-not-newest:
+    steps:
+      - step: Closing an older occurrence creates nothing
+        before: |
+          // the root's setup again (a step's own `before` replaces the inherited one)
+          set(office, #{ allow_task_dependencies: true, allow_recurring_tasks: true });
+          set("task_recurrence", 3, #{ repeat_interval: 2, repeat_unit: "week", repeat_type: "until", repeat_until: "2026-12-31" });
+          set(t232, #{ recurring_task: true, recurrence_id: 3, stage_id: 2, state: "01_in_progress", priority: "2",
+            date_deadline: "2026-12-10T09:00:00Z", description: "<div>Weekly report body.</div>", color: () });
+          set("task_user", 901, #{ task_id: 232, user_id: 2, stage_id: 5 });
+          set("task_user", 902, #{ task_id: 232, user_id: 5, stage_id: 12 });
+          set("task_tag", "232:9", #{ project_task_id: 232, project_tags_id: 9 });
+          set("task", 900, #{ name: "AnalystP01R: sub-step", parent_id: 232, project_id: 1, stage_id: 1, state: "01_in_progress",
+            priority: "0", active: true, display_in_project: false, partner_id: 8, sequence: 10 });
+          set("task_dependency", "33:232", #{ task_id: 33, depends_on_id: 232 });
+          set(t33, #{ state: "04_waiting_normal" });
+          set("task", 950, #{ name: "AnalystP01R: weekly report", project_id: 1, stage_id: 1, state: "01_in_progress",
+            priority: "0", active: true, recurring_task: true, recurrence_id: 3, display_in_project: true });
+        do: { record: $c232, action: set_task_state, args: { state: "1_done" } }
+        assert:
+          - 'table("task").where("recurrence_id", 3).count() == 2'
+
+  # Odoo, 02:37:39: 245 (every week, forever, no deadline, waiting on open 241) forced to Done →
+  # 246 Waiting on 241 too, no deadline, no state message. Cancelled counts as closed as well.
+  cancel-repeating-blocked-copy-waits:
+    steps:
+      - step: Cancelling a repeating task that still waits on an open one; its copy waits too
+        before: |
+          // the root's setup again (a step's own `before` replaces the inherited one)
+          set(office, #{ allow_task_dependencies: true, allow_recurring_tasks: true });
+          set("task_recurrence", 3, #{ repeat_interval: 2, repeat_unit: "week", repeat_type: "until", repeat_until: "2026-12-31" });
+          set(t232, #{ recurring_task: true, recurrence_id: 3, stage_id: 2, state: "01_in_progress", priority: "2",
+            date_deadline: "2026-12-10T09:00:00Z", description: "<div>Weekly report body.</div>", color: () });
+          set("task_user", 901, #{ task_id: 232, user_id: 2, stage_id: 5 });
+          set("task_user", 902, #{ task_id: 232, user_id: 5, stage_id: 12 });
+          set("task_tag", "232:9", #{ project_task_id: 232, project_tags_id: 9 });
+          set("task", 900, #{ name: "AnalystP01R: sub-step", parent_id: 232, project_id: 1, stage_id: 1, state: "01_in_progress",
+            priority: "0", active: true, display_in_project: false, partner_id: 8, sequence: 10 });
+          set("task_dependency", "33:232", #{ task_id: 33, depends_on_id: 232 });
+          set(t33, #{ state: "04_waiting_normal" });
+          set("task_recurrence", 3, #{ repeat_interval: 1, repeat_unit: "week", repeat_type: "forever", repeat_until: () });
+          set(t232, #{ date_deadline: () });
+          set("task_dependency", "232:34", #{ task_id: 232, depends_on_id: 34 });
+          set(t34, #{ state: "01_in_progress" });
+        do: { record: $c232, action: set_task_state, args: { state: "1_canceled" } }
+        assert:
+          - t232.state == "1_canceled"
+          - 'table("task").where("recurrence_id", 3).where("state", "04_waiting_normal").count() == 1'
+          - 'table("task").where("recurrence_id", 3).where("state", "04_waiting_normal").first().date_deadline == ()'
+          - 'table("task_dependency").where("depends_on_id", 34).count() == 2'
+          - 'table("message").where("res_id", table("task").where("recurrence_id", 3).where("state", "04_waiting_normal").first().id).where("message_type", "tracking").count() == 0'
+
+  # The card's colour (the user's Q-B4): only `color` and the stamps, no message.
+  set-colour-from-card:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-12-02T01:45:00Z
+    steps:
+      - step: Mitchell picks Raspberry on AnalystP01
+        do: { record: $c232, action: set_task_color, args: { color: 9 } }
+        assert:
+          - t232.color == 9
+          - t232.write_uid == 2
+          - 'table("message").where("res_id", 232).count() == 2'
+      - step: The same colour again writes nothing
+        do: { record: $c232, action: set_task_color, args: { color: 9 } }
+        assert:
+          - result.color == 9
+      - step: Outside Odoo's twelve
+        do: { record: $c232, action: set_task_color, args: { color: 12 } }
+        fails: "Colour is 0 to 11"
+
+  set-priority-from-card:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-12-02T01:30:00Z
+    steps:
+      - step: Mitchell clicks the first star on AnalystP01
+        do: { record: $c232, action: set_task_priority, args: { priority: "1" } }
+        assert:
+          - t232.priority == "1"
+          # logged as a note, as To-do's set_priority (same model, same tracking)
+          - 'table("message").where("res_id", 232).where("subtype_id", 2).where("message_type", "tracking").first().body == "<div>Low priority → <b>Medium priority</b> <i>(Priority)</i>\n</div>"'
+      - step: Clicking the lit star again clears it
+        do: { record: $c232, action: set_task_priority, args: { priority: "1" } }
+        assert:
+          - t232.priority == "0"
+
+  # ---- Quick add in a column (quick-add-task.md) ---------------------------------------------
+  # Odoo, 01:12:41: "AnalystP01: stage moves" in Office Design's New, no assignee (task 232).
+  quick-add-in-new:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-12-02T01:12:41Z
+    steps:
+      - step: Mitchell adds a task in Office Design's New column
+        do: { action: quick_add_task, args: { project_id: 1, stage_id: 1, name: "Order the oak samples" } }
+        vars:
+          added: { record: task, from: 'result.id' }
+        assert:
+          - added.project_id == 1
+          - added.stage_id == 1
+          - added.state == "01_in_progress"
+          - added.priority == "0"
+          - added.sequence == 10
+          - added.partner_id == 8
+          - added.partner_phone == "(683)-556-5104"
+          - added.company_id == ()
+          - added.access_token.len() == 36
+          - added.date_assign == ()
+          - '`${added.date_last_stage_update}`.contains("2026-12-02T01:12:41")'
+          - 'added.duration_tracking.s == 1'
+          - 'added.duration_tracking.d == "2026-12-02 01:12:41"'
+          - 'table("task_user").where("task_id", result.id).count() == 0'
+          # followers: Mitchell (as he follows the project: no subtypes) and Marc (Messages,
+          # from the project's followers); Joel joins when P03 posts the Reception email
+          - 'table("follower").where("res_model", "project.task").where("res_id", result.id).count() == 2'
+          - 'table("message").where("res_id", result.id).where("subtype_id", 29).first().body == "<div><p>This new task has been created in the \"Office Design\" project.</p></div>"'
+          - 'table("outbox").count() == 1'
+          - 'table("outbox").first().kind == "stage_template"'
+          - 'table("outbox").first().template_id == 28'
+          - 'table("outbox").first().action == "quick_add_task"'
+        what_if: [quick-add-with-assignee, quick-add-keywords, quick-add-refusals]
+
+  # Odoo, 01:15:44: In Progress with Marc in the Assignees box (task 233, notice 5343).
+  quick-add-with-assignee:
+    steps:
+      - step: Mitchell adds a task for Marc in In Progress
+        do: { action: quick_add_task, args: { project_id: 1, stage_id: 2, name: "Measure the meeting room", user_ids: [5] } }
+        assert:
+          - 'table("task").get(result.id).stage_id == 2'
+          - '`${table("task").get(result.id).date_assign}`.contains("2026-12-02T01:12:41")'
+          # Marc's row in his first personal column (Inbox 12)
+          - 'table("task_user").where("task_id", result.id).first().user_id == 5'
+          - 'table("task_user").where("task_id", result.id).first().stage_id == 12'
+          - 'table("message").where("res_id", result.id).where("message_type", "user_notification").count() == 1'
+          # Marc reads notices by email: Odoo's email notification left `ready` and one event
+          # (Q-B2); In Progress has no template
+          - 'table("notification").where("res_partner_id", 6).first().notification_type == "email"'
+          - 'table("notification").where("res_partner_id", 6).first().notification_status == "ready"'
+          - 'table("outbox").count() == 1'
+          - 'table("outbox").first().kind == "notify"'
+          - 'table("outbox").first().partner_ids == [6]'
+
+  quick-add-keywords:
+    steps:
+      - step: '"#Design !" in the title adds the tag and a star, as To-do''s quick add'
+        do: { action: quick_add_task, args: { project_id: 1, stage_id: 1, name: "Pick a carpet #Design !" } }
+        assert:
+          - 'table("task").get(result.id).name == "Pick a carpet"'
+          - 'table("task").get(result.id).priority == "1"'
+          - 'table("task_tag").where("project_task_id", result.id).count() == 1'
+
+  quick-add-refusals:
+    steps:
+      - step: No title
+        do: { action: quick_add_task, args: { project_id: 1, stage_id: 1, name: "  " } }
+        fails: "Give the task a title"
+      - step: A stage of another project's board
+        do: { action: quick_add_task, args: { project_id: 1, stage_id: 5, name: "Wrong column" } }
+        fails: "That stage isn't one of this project's"
+      - step: Monica (no Project access)
+        as: { app: nodo, uid: 6, name: "Monica Light" }
+        do: { action: quick_add_task, args: { project_id: 1, stage_id: 1, name: "Not allowed" } }
+        fails: "Only project users can change tasks"
+
+  # ---- Favourite star on the projects overview (projects-overview.md) ------------------------
+  # Odoo, 01:17:52 and 01:18:01 on project 15: the rel row, and the project's write stamps.
+  favourite-toggle:
+    session: { app: nodo, uid: 5, name: "Marc Demo" }
+    clock: 2026-12-02T01:17:52Z
+    steps:
+      - step: Marc stars Office Design
+        do: { record: $office, action: toggle_favorite }
+        assert:
+          - result.favorite == true
+          - 'table("project_favorite").where("project_id", 1).where("user_id", 5).count() == 1'
+          - office.write_uid == 5
+          - '`${office.write_date}`.contains("2026-12-02T01:17:52")'
+          - 'table("message").where("model", "project.project").count() == 0'
+      - step: Marc unstars it
+        clock: +9s
+        do: { record: $office, action: toggle_favorite }
+        assert:
+          - result.favorite == false
+          - 'table("project_favorite").where("project_id", 1).where("user_id", 5).count() == 0'
+          - '`${office.write_date}`.contains("2026-12-02T01:18:01")'
+
+  # ---- The side panel's Save (task-panel.md) -------------------------------------------------
+  panel-saves-stage:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-12-02T01:15:26Z
+    steps:
+      - step: In the panel Mitchell picks In Progress on the stage bar and Saves
+        before: |
+          set(t232, #{ state: "02_changes_requested" });
+        do: { record: $t232, action: save_task, args: { stage_id: 2 } }
+        assert:
+          # the same writer as move_task (lib/task/stage.rhai): one message, State then Stage
+          - t232.stage_id == 2
+          - t232.state == "01_in_progress"
+          - 'table("message").where("res_id", 232).where("subtype_id", 30).first().body == "<div>Changes Requested → <b>In Progress</b> <i>(State)</i><br>New → <b>In Progress</b> <i>(Stage)</i>\n</div>"'
+          # the panel doesn't reorder the column
+          - t232.sequence == 10

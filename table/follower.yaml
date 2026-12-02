@@ -32,6 +32,12 @@ invariants:
       # Chunk 09: the conversion and the task screen's Save (each checks Odoo's rules in its body).
       - { type: action, name: convert_to_task, when: 'session.uid != ()' }
       - { type: action, name: save_task, when: 'session.uid != ()' }
+      # P01, the project board (each body checks Odoo's task rules: lib/task_access.rhai).
+      - { type: action, name: move_task, when: 'session.uid != ()' }
+      - { type: action, name: set_task_state, when: 'session.uid != ()' }
+      - { type: action, name: set_task_priority, when: 'session.uid != ()' }
+      - { type: action, name: set_task_color, when: 'session.uid != ()' }
+      - { type: action, name: quick_add_task, when: 'session.uid != ()' }
       # The chatter's follower writers. (Batch D: the chatter actions that only read "do I
       # follow it?" need no exception now: todo_detail, excepted for them, ends the relation.)
       - { type: action, name: follow, when: 'session.uid != ()' }

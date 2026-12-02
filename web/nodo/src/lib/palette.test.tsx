@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { CardColorDot, ColorGrid } from "@/components/ColorGrid";
-import { ColorLine } from "@/components/TodoCard";
+import { ColorLine } from "@/components/board/CardShell";
 import { eventsFrom } from "./calendar";
 import { ODOO_COLORS, colorHex, colorName, colorValue, gridMove, tagClass, tagDot } from "./palette";
 import { stageColor } from "./calendar";

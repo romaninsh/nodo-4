@@ -1,0 +1,82 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Quick add a task in a column of a project's board, writing what Odoo's create writes (tasks
+# 232 and 233) through the one create writer (lib/task/create.rhai create_task, also used by a
+# repeating task's next occurrence): the task with the project's customer, phone, company, sales
+# order item and access token; followers (me, the project's, the assignees in their first
+# personal column); "Task Created"; one assignment notice per assignee but me (by their
+# preference, and an event); the column's email template as an event for the processor (P03).
+# Keywords as To-do's quick add: #tag, @user, ! priority. Nobody is assigned by default (Odoo).
+# Spec: agents/chunks/P01-boards/notes/quick-add-task.md, events.md.
+# atomic: the task, its assignee rows (and any new default columns), tags, followers, messages,
+# notifications and events land together, or Odoo shows a task without its chatter.
+# Returns #{ id, events: [kinds] }.
+kind: script
+label: Add task
+atomic: true
+params:
+  project_id: { type: int }
+  stage_id: { type: int }
+  name: { type: string }
+  # The Assignees box: user ids (colleagues only).
+  user_ids: { type: array, required: false }
+body: |
+  import "quick_add" as q;
+  import "odoo_mail" as m;
+  import "board" as b;
+  import "tags" as tg;
+  import "mail/notify" as nt;
+  import "task/create" as cr;
+  import "task/stage" as st;
+  import "task/write" as wr;
+  import "task_access" as acc;
+  import "convert" as cv;
+  import "sale_line" as sl;
+
+  let me = session.uid;
+  if me == () { fail("Sign in first"); }
+  let author = table("person").get(me);
+  acc::require_project_user(author);
+  if args.project_id == () { fail("Choose a project"); }
+  let project = table("project").get(parse_int(`${args.project_id}`));
+  // The project rule is lifted in this action: Odoo's list of projects I may use, checked here.
+  if !cv::pickable(project, author) { fail("That project can't be picked"); }
+  let stage = st::project_stage(table("project_column"), table("task_stage"), project.id, args.stage_id);
+  let sid = parse_int(`${stage.id}`);
+  let text = if args.name == () { "" } else { `${args.name}` };
+  let check = text;
+  check.trim();
+  if check == "" { fail("Give the task a title"); }
+  let at = now();
+
+  // Keywords: @users (colleagues only), #tags, ! priority; then the Assignees box.
+  let p = q::parse(text);
+  let people = [];
+  for x in table("person").where("active", true).where("share", false).list() {
+    if m::colleague(x) { people.push(x); }
+  }
+  let found = q::resolve_users(people, p.user_words, ());
+  let users = found.users;
+  if args.user_ids != () {
+    for raw in args.user_ids {
+      let uid = parse_int(`${raw}`);
+      let dup = false;
+      for x in users { if x.uid == uid { dup = true; } }
+      if dup { continue; }
+      let u = table("person").get(uid);
+      if u == () || !m::colleague(u) { fail(`${b::person_name(u)} can't be assigned`); }
+      u.uid = uid;
+      users.push(u);
+    }
+  }
+  let title = q::name(p, found.resolved);
+  if title == "" { fail("Give the task a title"); }
+
+  let customer_id = sl::task_customer(project);
+  let customer = if customer_id == () { () } else { table("partner").get(customer_id) };
+  let company_id = if project.company_id == () { () } else { parse_int(`${project.company_id}`) };
+  let line = sl::task_sale_line(project, customer, company_id, table("sale_line"));
+  let row = cr::new_task_row(project, sid, title, `${p.priority}`, customer, line, at);
+  let tag_ids = tg::ids_for_words(table("tag"), p.tag_words, session.lang);
+  let mail = nt::handles(table("message"), table("message_partner"), table("notification"), table("follower"), table("follower_subtype"), table("person"), table("outbox"), "quick_add_task");
+  let w = wr::handles(mail, table("task"), table("task_stage"), table("project_column"), table("task_dependency"), table("project"), table("task_recurrence"), table("task_user"), table("personal_stage"), table("task_tag"));
+  cr::create_task(w, project, row, users, tag_ids, author, at)

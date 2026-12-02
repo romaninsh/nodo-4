@@ -2,7 +2,7 @@
 # res_users as the sign-in identity table (Odoo's passlib pbkdf2-sha512 hashes).
 datasource: odoo_people
 table: res_users
-title: Odoo user
+title: Sign-in user
 columns:
   - { name: id, type: int, flags: [id, auto] }
   - { name: login, type: string, flags: [title, mandatory, searchable] }

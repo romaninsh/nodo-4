@@ -59,3 +59,70 @@ Not in any chunk; ask the user once, recommendation "leave it out":
   sales order links): only reached through chunk 09.
 - Odoo's portal notification button rule (`_notify_get_recipients_groups`: no portal access
   button on to-do mails) matters only if we send emails.
+
+## Project
+
+Scope: Odoo 20's Project app (`addons/project` and the parts of `rating`, `mail` and
+`hr_timesheet` it shows), on the same database, complement mode. Survey:
+`agents/project-survey.md`; questions before P01: `agents/project-questions.md`. Sizes count
+what is left after Vantage's pieces and after what To-do and the architecture PRs already
+share (project and task tables with Odoo's rules, the follower/notice/assignee writers, the
+task screen, the chatter, the email path). Lines: backend + frontend (`web/nodo/`).
+
+| # | chunk | status | features | depends on | size (screens / tables / lines) | PR |
+|---|---|---|---|---|---|---|
+| P01 | projects and a project's task board: Projects kanban (cards: favourite, customer, dates, task count, tags, manager, status dot, rating, milestone n/m, remaining hours) and list; favourite toggle; open a project → its board by the project's stages (folded columns, counts, state progress bar, Open filter, search); cards as Odoo's (customer, milestone, deadline, hours, tags, priority, state icon, sub-task count, assignees); drag between stages (stage, date_last_stage_update, duration_tracking, state reset, tracking message); priority and state from the card; quick add per column (Task Created, followers incl. project followers, assignee notices, token on portal projects) | built (2026-12-02, branch project-01-boards, one PR: overview, board on the shared Board, side panel, move/state/priority/colour/quick add/star, events in SQLite; 393 scenario steps, 208 access cases, 150 web tests green; repeating tasks' next occurrence; architecture review fixes applied; UX review not run yet) | survey § 2; folds in: the Project area in the web Shell (area switcher, `/project`), project users/managers only (session flags from PR D), the generic board (Q-P3) | To-do 01 (board), 09 (task table, rules) | 2 (projects, board) + quick add / 2 new (task_stage over project_task_type + rel, project_favorite) + project tags link / 800 + 1,800 | |
+| P02 | the full task form: extend `/project/task/:id` (no replacement): clickable stage bar, state menu, project (transfer notice), milestone (pick existing), assignees, tags, customer, Sales Order Item (rule as now), deadline, allocated time (read-only hours), description editor, Extra Info (managers), pager, ⋮ duplicate / archive / delete; New task from the board's New button, landing on it; explicit Save | not started | `useRecordForm` and `lib/task/write.rhai` (review #10), tracked fields map per model | P01 | 1 page + New dialog / 0 new / 900 + 1,200 | |
+| P03 | customer emails on stage changes and ratings: stage template (New → Request Acknowledgment), rating request on entering Done (`rating_rating` row, token, template 29), rating smiley on cards and the task's rating button, project rating average; the customer's reply page is the Customer portal's | not started | email path (Decisions, "Email"), `mail_template` rendering | P01, P02 | 0 new screens (rating list on task) / 2 new (rating, stage templates) / 600 + 400 | |
+| P04 | My Tasks and All Tasks: My Tasks = my personal columns with my to-dos and project tasks together (Q-P4); All Tasks list/kanban grouped by project and stage, filters (mine, followed, unassigned, late, blocked, open/closed) | not started | personal columns of To-do 07, `delete_column`'s project-task exception | P01, To-do 07 | 2 / 0 new / 250 + 700 | |
+| P05 | chatter and followers on projects: chatter generalised to `(model, res_id)` (review #8: `project_record`, actions on the record table, `Chatter` takes `{ model, resId }`), follow a project with its subtypes (Task Created, Stage Changed, Update Created…), activities and file list on tasks and projects | not started | review #8, #11 (lib split) | P02 | 0 new screens / 1 new (project_record) / 700 + 400 (~45 files, 2-3 PRs) | |
+| P06 | create and edit projects (managers): project form (name, customer, tags, manager, planned dates, description, Settings tab: task label, company, visibility, team members, feature toggles), create (analytic account when timesheets on, mail alias row, customer collaborator, Project created message), archive (tasks too), delete, colour, land on the new project; also convert's "create a project" (Q-V4) | not started | survey § 6 | P05 | 1 page + New dialog / 4 new (collaborator, allowed users rel, analytic account, mail_alias) / 800 + 1,000 | |
+| P07 | columns on a project board (managers): add, rename, fold, reorder, delete (wizard: archive or move the tasks), stage settings (email template, rating) | not started | To-do 07 dialogs and `ColumnsGallery` | P01 | 2 dialogs / 0 new / 400 + 400 | |
+| P08 | sub-tasks: Sub-tasks tab (add, open, close), card counter n/m, parent link and breadcrumb, sub-tasks inherit followers and milestone, closing the parent closes them, `display_in_project` | not started | | P02 | 1 tab / 0 new / 400 + 600 | |
+| P09 | milestones: per-project list (add, rename, deadline, reached), milestone on tasks, card flag, project's Milestones n/m button, tracking on the project chatter | not started | | P02, P06 | 1 dialog + field / 1 new (milestone) / 350 + 500 | |
+| P10 | task dependencies: Blocked By tab, Waiting state (`04_waiting_normal`) and unblocking, blocked-tasks button, no cycles | not started | | P02 | 1 tab / 1 new (rel) / 300 + 400 | |
+| P11 | recurring tasks: Repeat every … until …, next occurrence when one closes, recurring tasks button | not started | | P02 | fields on form / 1 new (recurrence) / 400 + 300 | |
+| P12 | project status and updates: status dot, Project Updates list, New update (status, progress, generated description), status change writes an update, Update Created message | not started | | P06 (P09 for the milestone part of the description) | 2 (updates, form) / 1 new (update) / 450 + 700 | |
+| P13 | other task views of a project: list (inline edits), calendar, activity view | not started | To-do 08 calendar, To-do 04 activity view | P01, P05 | 3 views / 0 new / 150 + 600 | |
+| P14 | sharing a project (internal side): Share project wizard (invite portal users read-only or edit), collaborators list, share a task link; what the customer then sees is the Customer portal's | not started | | P06 | 1 wizard / 0 new (collaborator from P06) / 300 + 400 | |
+| P15 | project and task templates: convert a project to a template and back, create a project from a template (role → people), task templates | not started | | P06, P07 | 2 dialogs / 2 new (role, role rel) / 600 + 500 | |
+| P16 | reporting (managers): Tasks Analysis (pivot / graph), Burndown, Time by stage, Customer Ratings | not started | query tables over Odoo's views' SQL | P01 (P03 for ratings) | 4 / 3 query tables / 400 + 900 | |
+| P17 | configuration (managers): project tags (reuse To-do's tags), project roles, activity types for projects | not started | | P01 | 2 lists / 0 new / 150 + 300 | |
+
+Order: P01 first (what the user asked to see: projects and their boards), then P02 (the task
+form everyone opens next), P03 (stage emails: until it lands, P01 handles stages that email
+the customer as Q-P2 decides), P04, then P05 before P06 (the project form shows its chatter).
+P07-P17 depend only on what the table lists; P08-P11 are independent of each other after P02.
+
+What P01 folds in at Vantage's minimum: sign-in and session facts as To-do (PR D's
+`is_project_manager`, `is_project_user`, `company_ids`, `partner_id`); the Project app shown
+to project users and managers only (Monica reads tasks she follows, as now, but gets no
+Project area); `/` goes to the last area used.
+
+**Other areas, not in Project** (shown read-only in Project where Odoo shows them):
+- **Timesheets**: Timesheets tab and logging time, allocated time editing, the hour totals on
+  tasks (`effective_hours`, `remaining_hours`, `progress`), the project Timesheets button,
+  leaves (`project_timesheet_holidays`), timesheet dashboard.
+- **Sales**: editing or creating the Sales Order Item, Make Billable, Sales Order and Sales
+  Items buttons, projects and tasks from confirmed orders, milestone invoicing, the employee
+  rate map, profitability (Estimated / Real Costs), the Invoicing tab.
+- **Customer portal**: `/my/projects`, `/my/tasks`, project sharing in edit mode, task share
+  links, the rating reply page, portal chatter.
+- **CRM**: project from a lead's quotation.
+
+### Around the request (Project)
+
+Not in any chunk; ask the user once, recommendation "leave it out":
+- Project Stages (stages for projects themselves; the setting is off in this database) and
+  the Project Stages configuration and "Project Completed" email.
+- Each project's incoming email alias (mail gateway creating tasks from emails); P06 only
+  writes the alias row Odoo writes.
+- The Map tab (Google Maps) on the project form.
+- Task properties (custom fields per project; none used here).
+- Import / Export, spreadsheet export, saved favourite filters, custom group-by.
+- SMS on stages (`project_sms`), the mail plugin (`project_mail_plugin`), skills on roles
+  (`project_hr_skills`).
+- Smart buttons and profitability lines from Purchase, Manufacturing, Inventory and Expenses.
+- Activity Plans for projects (none defined here), the onboarding tour, digest tips.
+- Rotting (stage `rotting_threshold_days`; 0 everywhere here).
+- Periodic rating requests by the daily cron (no stage uses them here).

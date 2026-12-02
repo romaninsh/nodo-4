@@ -35,7 +35,7 @@ export function lockReason(tag: TagOption, me: string, isManager: boolean): stri
 export function deleteBlock(tag: TagOption): string | undefined {
   const n = tag.projectTaskCount ?? 0;
   if (n <= 0) return undefined;
-  return `Used by ${n} project ${n === 1 ? "task" : "tasks"}: delete it in Odoo's Project app.`;
+  return `Used by ${n} project ${n === 1 ? "task" : "tasks"}, so it can't be deleted here yet.`;
 }
 
 export const todosText = (n: number | null | undefined) => `on ${n ?? 0} ${n === 1 ? "to-do" : "to-dos"}`;

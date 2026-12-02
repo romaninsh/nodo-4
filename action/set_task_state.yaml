@@ -1,0 +1,42 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The card's state button (and the D key): In Progress, Changes Requested, Approved, Cancelled
+# or Done. Odoo's write of `state`, through the one stage writer (lib/task/write.rhai): the
+# state and date_last_stage_update; Waiting instead of an open state while the task still
+# waits on an open task (projects with dependencies); ONE tracking message with the new state's
+# subtype; closing the newest task of a recurrence creates its next occurrence
+# (recurrence-next.md); the tasks waiting on it are freed or put back to Waiting (Q-B3).
+# A row action of the board's cards (`board_task`); the body works on the task's `task` row.
+# Spec: agents/chunks/P01-boards/notes/card-actions.md, recurrence-next.md.
+# atomic: the task, its next occurrence, its dependants, the messages, notifications and
+# events land together.
+# Returns #{ state, dependants, next: #{ id, deadline } | () }.
+kind: script
+label: Set state
+table: board_task
+atomic: true
+params:
+  state: { type: string }
+body: |
+  import "task_access" as acc;
+  import "task/stage" as st;
+  import "task/write" as wr;
+  import "mail/notify" as nt;
+
+  let me = session.uid;
+  if me == () { fail("Sign in first"); }
+  let tid = parse_int(`${row.id}`);
+  let t = table("task").get(tid);
+  let author = table("person").get(me);
+  // The row rules are lifted in this action: Odoo's task rules, checked here.
+  acc::require_task_write(table("task_user"), table("follower"), t, author);
+  if args.state == () || !st::menu_states().contains(`${args.state}`) {
+    fail("Pick In Progress, Changes Requested, Approved, Cancelled or Done");
+  }
+  let at = now();
+  let blocked = st::is_blocked(table("task_dependency"), table("task"), table("project"), t);
+  let change = st::combine(t, (), st::state_change(t, `${args.state}`, blocked, at));
+  if change == () { return #{ state: t.state, dependants: 0, next: () }; }
+  let mail = nt::handles(table("message"), table("message_partner"), table("notification"), table("follower"), table("follower_subtype"), table("person"), table("outbox"), "set_task_state");
+  let w = wr::handles(mail, table("task"), table("task_stage"), table("project_column"), table("task_dependency"), table("project"), table("task_recurrence"), table("task_user"), table("personal_stage"), table("task_tag"));
+  let out = wr::write(w, t, change, (), (), author, at);
+  #{ state: change.state, dependants: out.dependants, next: out.next }

@@ -153,7 +153,7 @@ export const ConvertDialog = observer((p: Props) => {
                 </span>
               )}
               {preview && <span className="text-muted-foreground" data-testid="convert-consequence">{preview.text}</span>}
-              {projects.loadState !== "loading" && !projects.items.length && <span className="text-muted-foreground">No project you may use. Projects are created in Odoo's Project app.</span>}
+              {projects.loadState !== "loading" && !projects.items.length && <span className="text-muted-foreground">No project you may use yet.</span>}
             </span>
           </label>
           <AssigneeField

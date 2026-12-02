@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# A repeating task's settings (project_task_recurrence): every N days / weeks / months / years,
+# forever or until a date. Read only in P01: closing the newest task of a recurrence creates the
+# next occurrence (lib/task/recurrence.rhai); nodo writes no recurrence row (the user's Q-R1).
+# P11 brings its form. Spec: agents/chunks/P01-boards/notes/recurrence-next.md.
+datasource: odoo
+table: project_task_recurrence
+title: Task recurrence
+allow: { actions: [] }
+columns:
+  - { name: id, type: int, flags: [id] }
+  - { name: repeat_interval, type: int, label: Repeat every }
+  - { name: repeat_unit, type: string, label: Unit, enum: [day, week, month, year] }
+  - { name: repeat_type, type: string, label: Until, enum: [forever, until] }
+  - { name: repeat_until, type: date, label: End date }
+  - { name: create_uid, type: int }
+  - { name: write_uid, type: int }
+  - { name: create_date, type: timestamp }
+  - { name: write_date, type: timestamp }

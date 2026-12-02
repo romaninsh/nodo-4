@@ -17,7 +17,7 @@ body: |
   // The row rules are lifted in this action: only an assignee may delete it.
   acc::require_on_todo(table("todo_user"), tid, me);
   if table("attachment").where("res_model", "project.task").where("res_id", tid).count() > 0 {
-    fail("This to-do has attachments; delete it in Odoo for now");
+    fail("This to-do has files attached, so it can't be deleted here yet");
   }
   for msg in table("message").where("model", "project.task").where("res_id", tid).list() {
     let mid = parse_int(`${msg.id}`);

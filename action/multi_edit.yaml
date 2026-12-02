@@ -29,6 +29,7 @@ body: |
   import "tags" as tg;
   import "mail/notify" as nt;
   import "task/assignees" as asg;
+  let mail = nt::handles(table("message"), table("message_partner"), table("notification"), table("follower"), table("follower_subtype"), table("person"), table("outbox"), "multi_edit");
   let me = session.uid;
   if me == () { fail("Sign in first"); }
   if !["priority", "date_deadline", "name", "user_ids", "tag_ids"].contains(args.field) { fail(`${args.field} can't be edited here`); }
@@ -137,7 +138,7 @@ body: |
       for id in u.add {
         if id == me { continue; }
         let p = people[`${id}`];
-        nt::notify_inbox(table("message"), table("message_partner"), table("notification"), m::assigned(c.tid, c.name, p, author, at), [p], author);
+        nt::notify(mail, m::assigned(c.tid, c.name, p, author, at), [p], author, at);
       }
       table("message").insert(m::tracking(c.tid, author, [u.line], (), (), at));
     }

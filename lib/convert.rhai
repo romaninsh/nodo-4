@@ -2,6 +2,7 @@
 // action passes rows and handles. Spec: agents/chunks/09-convert/notes/convert.md, email.md.
 import "odoo_mail" as m;
 import "task_access" as acc;
+import "task/stage" as st;
 
 // May `person` pick `project` in the dialog? Odoo's list: active, not a template, not a
 // company's internal timesheet project, company empty or one of mine, and readable (managers
@@ -16,27 +17,12 @@ fn pickable(project, person) {
 }
 
 // Odoo's onchange on the project: a to-do that isn't done, cancelled or waiting becomes
-// "In Progress", and the write stamps the stage date; otherwise both stay.
-fn keeps_state(state) {
-    state == "1_done" || state == "1_canceled" || state == "04_waiting_normal"
-}
+// "In Progress", and the write stamps the stage date; otherwise both stay. (P01: the stage
+// writer's rule, lib/task/stage.rhai.)
+fn keeps_state(state) { st::keeps_state(state) }
 
-// mail.tracking.duration.mixin: the minutes spent in the old stage added to its total, then
-// the new stage and now. `old` is the stored map (a to-do's is #{ d, s: 0 }).
-fn duration(old, stage_id, at) {
-    let d = if type_of(old) == "map" { old } else { #{} };
-    let now_s = at.format("%Y-%m-%d %H:%M:%S");
-    if d.s != () && d.d != () {
-        let key = `${d.s}`;
-        let since = date(`${d.d}`);
-        let minutes = (parse_int(at.format("%s")) - parse_int(since.format("%s"))) / 60;
-        let before = if d.contains(key) && d[key] != () { parse_int(`${d[key]}`) } else { 0 };
-        d[key] = before + minutes;
-    }
-    d.s = stage_id;
-    d.d = now_s;
-    d
-}
+// mail.tracking.duration.mixin (lib/task/stage.rhai).
+fn duration(old, stage_id, at) { st::duration(old, stage_id, at) }
 
 // Text with trailing spaces and newlines removed.
 fn rstrip(text) {

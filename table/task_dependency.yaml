@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Task dependencies (task_dependencies_rel): `task_id` waits for `depends_on_id` ("Blocked By").
+# Read-only in P01: set_task_state reads it to free the tasks waiting on a task it closes, and
+# to put them back to Waiting when it reopens one (Odoo's computed state; the user's Q-B3).
+# Editing dependencies comes with P10.
+datasource: odoo
+table: task_dependencies_rel
+title: Task dependency
+deny: { actions: [update, delete, delete_all] }
+columns:
+  - { name: id, type: string, flags: [id], expr: 'sql::concat([sql::ident("task_id"), ":", sql::ident("depends_on_id")])' }
+  - { name: task_id, type: int, label: Task, references: task }
+  - { name: depends_on_id, type: int, label: Blocked by, references: task }
+invariants:
+  task_id:
+    script: |
+      // Written only when a repeating task's next occurrence copies its dependencies.
+      table.before_insert(|record| throw "Dependencies are changed from the task's full page (coming with P10)");
+    exceptions:
+      - { type: action, name: set_task_state, when: 'session.uid != ()' }
+      - { type: action, name: save_task, when: 'session.uid != ()' }

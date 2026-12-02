@@ -37,5 +37,8 @@ nodo-4: a copy of Odoo 20 To-do on the same Odoo database (complement). Rebuild 
   and year, edit in place with OK, quick create with #tag @person !, drag, holidays shaded, phone day list
 - [ ] Chunk 09 convert to a project task
 - [ ] Chunk 10 card colour and cover image
+- [ ] Project P01 projects and boards: built (branch project-01-boards): the projects overview,
+  a project's board on the shared board, the side panel, moves/state/stars/colour/quick add/star
+  written as Odoo writes them, every notice and customer email an event in nodo's SQLite
 - [ ] Performance pass (per chunk)
 - [ ] Handover

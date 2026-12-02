@@ -20,6 +20,11 @@ items:
     children:
       - { page: tasks, label: Tasks, icon: ClipboardCheck }
       - { page: projects, label: Projects, icon: FolderOpen }
+      - { page: task_stages, label: Task stages, icon: LayoutGrid }
+      - { page: project_columns, label: Project columns, icon: Kanban }
+      - { page: favorite_projects, label: Favourite projects, icon: Star }
+      - { page: board_tasks, label: Board cards, icon: Kanban }
+      - { page: task_dependencies, label: Dependencies and repeats, icon: Link }
       - { page: task_assignees, label: Task assignees, icon: Users }
       - { page: task_tags, label: Task tags, icon: Tag }
       - { page: sale_lines, label: Sales order items, icon: Receipt }
@@ -39,6 +44,7 @@ items:
       - { page: attachments, label: Files, icon: Paperclip }
       - { page: message_files, label: Message files, icon: FileText }
       - { page: queued_emails, label: Queued emails, icon: Mail }
+      - { page: events, label: Pending events, icon: Inbox }
       - { page: mail_templates, label: Email templates, icon: Inbox }
   - section: Activities
     icon: CalendarCheck

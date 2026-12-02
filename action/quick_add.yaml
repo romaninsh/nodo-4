@@ -23,6 +23,7 @@ body: |
   import "mail/followers" as fl;
   import "mail/notify" as nt;
   import "task/assignees" as asg;
+  let mail = nt::handles(table("message"), table("message_partner"), table("notification"), table("follower"), table("follower_subtype"), table("person"), table("outbox"), "quick_add");
 
   let me = session.uid;
   if me == () { fail("Sign in first"); }
@@ -47,33 +48,13 @@ body: |
   // Keywords: users (colleagues only: active, internal, To-do users; chunk 05), then tags.
   let p = if args.parse == false { q::parse("") } else { q::parse(text) };
   if args.parse == false { p.raw = text; }
-  let users = [];
-  let resolved = [];
   let people = [];
   for x in table("person").where("active", true).where("share", false).list() {
     if m::colleague(x) { people.push(x); }
   }
-  for w in p.user_words {
-    let lw = w.to_lower();
-    let found = [];
-    for x in people { if x.login == w { found.push(x); } }
-    if found.len() != 1 {
-      found = [];
-      for x in people {
-        let n = x["partner.name"];
-        if n != () && n.to_lower().contains(lw) { found.push(x); }
-      }
-    }
-    if found.len() == 1 {
-      let u = found[0];
-      let uid = parse_int(`${u.id}`);
-      resolved.push(w);
-      let dup = uid == me;
-      for x in users { if x.uid == uid { dup = true; } }
-      if !dup { u.uid = uid; users.push(u); }
-    }
-  }
-  let title = q::name(p, resolved);
+  let found = q::resolve_users(people, p.user_words, me);
+  let users = found.users;
+  let title = q::name(p, found.resolved);
   if title == "" { fail("Give the to-do a title"); }
 
   // 4. The to-do, with exactly Odoo's quick-add values (date_assign etc. stay NULL).
@@ -90,12 +71,7 @@ body: |
 
   // 6. Tags: matched by exact case-insensitive name, else created (one per spelling group),
   // the name written as Odoo writes it (lib/tags.rhai).
-  let all_tags = table("tag").list();
-  for n in tg::clean_names(p.tag_words) {
-    let tag_id = tg::find(all_tags, n.name, session.lang, ());
-    if tag_id == () { tag_id = tg::create(table("tag"), n.name, session.lang, ()); }
-    table("todo_tag").insert(#{ project_task_id: id, project_tags_id: tag_id });
-  }
+  tg::link_words(table("tag"), table("todo_tag"), id, p.tag_words, session.lang);
 
   // 7. Followers: each co-assignee's partner, then mine (subtype 1, "Messages").
   let partners = [];
@@ -103,9 +79,10 @@ body: |
   partners.push(author.partner_id);
   fl::subscribe(table("follower"), table("follower_subtype"), "project.task", id, partners, [1]);
 
-  // 8. "Task Created", then one assignment notice per co-assignee (Odoo's inbox only, Q1/Q2).
+  // 8. "Task Created", then one assignment notice per co-assignee (by their preference, and an
+  // event: lib/mail/notify.rhai).
   table("message").insert(m::created(id, author, at));
   for u in users {
-    nt::notify_inbox(table("message"), table("message_partner"), table("notification"), m::assigned(id, title, u, author, at), [u], author);
+    nt::notify(mail, m::assigned(id, title, u, author, at), [u], author, at);
   }
   #{ id: id }

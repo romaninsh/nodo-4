@@ -1,0 +1,598 @@
+{
+  "mail_template": [
+    {
+      "id": 28,
+      "name": {
+        "en_US": "Project: Request Acknowledgment"
+      },
+      "label": "Project: Request Acknowledgment",
+      "model": "project.task",
+      "subject": {
+        "en_US": "Reception of {{ object.name }}"
+      },
+      "body_html": {
+        "en_US": "<div>\n    Dear <t t-out=\"object.partner_id.name or 'customer'\">Brandon Freeman</t>,<br><br>\n    Thank you for contacting us. We appreciate your interest in our products/services.<br>\n    Our team is currently reviewing your inquiry and will respond to your email as soon as possible.<br>\n    If you have any further questions or concerns in the meantime, please do not hesitate to let us know. We are here to help.<br><br>\n    Thank you for your patience.<br>\n    Best regards,\n    <t t-if=\"user.signature\">\n        <br>\n        <div data-o-mail-quote=\"1\">--<br data-o-mail-quote=\"1\"><t t-out=\"user.signature or ''\">Mitchell Admin</t></div>\n    </t>\n</div>\n        "
+      },
+      "use_default_to": true,
+      "email_to": null,
+      "partner_to": null
+    }
+  ],
+  "project": [
+    {
+      "id": 1,
+      "name": {
+        "en_US": "Office Design"
+      },
+      "label": "Office Design",
+      "company_id": null,
+      "partner_id": 8,
+      "partner_name": "Joel Willis",
+      "partner_phone": "(683)-556-5104",
+      "partner_commercial_id": 8,
+      "allow_billable": true,
+      "sale_line_id": null,
+      "reinvoiced_sale_order_id": null,
+      "privacy_visibility": "portal",
+      "sequence": 10,
+      "active": true,
+      "is_template": null,
+      "is_internal": false,
+      "member_ids": [],
+      "first_stage_id": 1,
+      "first_stage_name": "New",
+      "first_stage_template_id": 28,
+      "follower_map": [
+        {
+          "subtypes": [
+            1
+          ],
+          "partner_id": 6,
+          "task_created": false
+        },
+        {
+          "subtypes": [],
+          "partner_id": 3,
+          "task_created": false
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "name": {
+        "en_US": "Research & Development"
+      },
+      "label": "Research & Development",
+      "company_id": null,
+      "partner_id": null,
+      "partner_name": null,
+      "partner_phone": null,
+      "partner_commercial_id": null,
+      "allow_billable": null,
+      "sale_line_id": null,
+      "reinvoiced_sale_order_id": null,
+      "privacy_visibility": "followers",
+      "sequence": 10,
+      "active": true,
+      "is_template": null,
+      "is_internal": false,
+      "member_ids": [
+        2
+      ],
+      "first_stage_id": 1,
+      "first_stage_name": "New",
+      "first_stage_template_id": 28,
+      "follower_map": [
+        {
+          "subtypes": [
+            1
+          ],
+          "partner_id": 3,
+          "task_created": false
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "name": {
+        "en_US": "AGR - S00035 - Acme Corporation - Sales Order"
+      },
+      "label": "AGR - S00035 - Acme Corporation - Sales Order",
+      "company_id": 1,
+      "partner_id": 10,
+      "partner_name": "Acme Corporation",
+      "partner_phone": "(603)-996-3829",
+      "partner_commercial_id": 10,
+      "allow_billable": true,
+      "sale_line_id": 71,
+      "reinvoiced_sale_order_id": 35,
+      "privacy_visibility": "portal",
+      "sequence": 10,
+      "active": true,
+      "is_template": null,
+      "is_internal": false,
+      "member_ids": [],
+      "first_stage_id": 1,
+      "first_stage_name": "New",
+      "first_stage_template_id": 28,
+      "follower_map": [
+        {
+          "subtypes": [],
+          "partner_id": 8,
+          "task_created": false
+        },
+        {
+          "subtypes": [
+            1
+          ],
+          "partner_id": 3,
+          "task_created": false
+        }
+      ]
+    }
+  ],
+  "task": [
+    {
+      "id": 30,
+      "name": "Energy Certificate",
+      "priority": "1",
+      "state": "01_in_progress",
+      "active": true,
+      "sequence": 1,
+      "project_id": 1,
+      "parent_id": null,
+      "stage_id": 2,
+      "company_id": null,
+      "partner_id": 8,
+      "partner_phone": "(683)-556-5104",
+      "is_template": false,
+      "date_deadline": "2026-11-30T00:44:21Z",
+      "date_last_stage_update": "2026-11-28T00:44:21Z",
+      "duration_tracking": {
+        "1": 2592000,
+        "2": 177119,
+        "d": "2026-11-28 00:44:20",
+        "s": 2
+      },
+      "create_uid": 2,
+      "write_uid": 2,
+      "create_date": "2026-06-28T00:44:21Z",
+      "write_date": "2026-12-02T01:13:11Z",
+      "project_name": "Office Design",
+      "project_privacy": "portal",
+      "project_member_ids": []
+    },
+    {
+      "id": 32,
+      "name": "Room 2: Decoration",
+      "priority": "1",
+      "state": "01_in_progress",
+      "active": true,
+      "sequence": 2,
+      "project_id": 1,
+      "parent_id": null,
+      "stage_id": 2,
+      "company_id": null,
+      "partner_id": 8,
+      "partner_phone": "(683)-556-5104",
+      "is_template": false,
+      "date_deadline": "2026-12-04T00:44:21Z",
+      "date_last_stage_update": "2026-11-28T00:44:21Z",
+      "duration_tracking": {
+        "1": 5184000,
+        "2": 132479,
+        "d": "2026-11-28 00:44:20",
+        "s": 2
+      },
+      "create_uid": 2,
+      "write_uid": 2,
+      "create_date": "2026-06-28T00:44:21Z",
+      "write_date": "2026-12-02T01:13:11Z",
+      "project_name": "Office Design",
+      "project_privacy": "portal",
+      "project_member_ids": []
+    },
+    {
+      "id": 34,
+      "name": "Meeting Room Furniture",
+      "priority": "0",
+      "state": "01_in_progress",
+      "active": true,
+      "sequence": 3,
+      "project_id": 1,
+      "parent_id": null,
+      "stage_id": 2,
+      "company_id": null,
+      "partner_id": 8,
+      "partner_phone": "(683)-556-5104",
+      "is_template": false,
+      "date_deadline": null,
+      "date_last_stage_update": "2026-11-28T00:44:21Z",
+      "duration_tracking": {
+        "d": "2026-11-28 00:44:20",
+        "s": 2
+      },
+      "create_uid": 2,
+      "write_uid": 2,
+      "create_date": "2026-06-28T00:44:21Z",
+      "write_date": "2026-12-02T01:13:11Z",
+      "project_name": "Office Design",
+      "project_privacy": "portal",
+      "project_member_ids": []
+    },
+    {
+      "id": 33,
+      "name": "Black Chairs for managers",
+      "priority": "0",
+      "state": "02_changes_requested",
+      "active": true,
+      "sequence": 4,
+      "project_id": 1,
+      "parent_id": null,
+      "stage_id": 2,
+      "company_id": null,
+      "partner_id": 8,
+      "partner_phone": "(683)-556-5104",
+      "is_template": false,
+      "date_deadline": "2026-11-19T00:00:00Z",
+      "date_last_stage_update": "2026-11-28T00:44:21Z",
+      "duration_tracking": {
+        "1": 10368000,
+        "2": 44639,
+        "d": "2026-11-28 00:44:20",
+        "s": 2
+      },
+      "create_uid": 2,
+      "write_uid": 2,
+      "create_date": "2026-06-28T00:44:21Z",
+      "write_date": "2026-12-02T01:13:11Z",
+      "project_name": "Office Design",
+      "project_privacy": "portal",
+      "project_member_ids": []
+    },
+    {
+      "id": 29,
+      "name": "Modifications asked by the customer",
+      "priority": "1",
+      "state": "01_in_progress",
+      "active": true,
+      "sequence": 1,
+      "project_id": 1,
+      "parent_id": null,
+      "stage_id": 3,
+      "company_id": null,
+      "partner_id": 8,
+      "partner_phone": "(683)-556-5104",
+      "is_template": false,
+      "date_deadline": null,
+      "date_last_stage_update": "2026-11-28T00:44:21Z",
+      "duration_tracking": {
+        "1": 2592000,
+        "2": 2592000,
+        "3": 132479,
+        "d": "2026-11-28 00:44:20",
+        "s": 3
+      },
+      "create_uid": 2,
+      "write_uid": 2,
+      "create_date": "2026-06-28T00:44:21Z",
+      "write_date": "2026-12-02T01:13:11Z",
+      "project_name": "Office Design",
+      "project_privacy": "portal",
+      "project_member_ids": []
+    },
+    {
+      "id": 232,
+      "name": "AnalystP01: stage moves",
+      "priority": "0",
+      "state": "01_in_progress",
+      "active": true,
+      "sequence": 10,
+      "project_id": 1,
+      "parent_id": null,
+      "stage_id": 1,
+      "company_id": null,
+      "partner_id": 8,
+      "partner_phone": "(683)-556-5104",
+      "is_template": false,
+      "date_deadline": null,
+      "date_last_stage_update": "2026-12-02T01:12:41Z",
+      "duration_tracking": {
+        "d": "2026-12-02 01:12:41",
+        "s": 1
+      },
+      "create_uid": 2,
+      "write_uid": 2,
+      "create_date": "2026-12-02T01:12:41Z",
+      "write_date": "2026-12-02T01:12:41Z",
+      "project_name": "Office Design",
+      "project_privacy": "portal",
+      "project_member_ids": []
+    },
+    {
+      "id": 233,
+      "name": "AnalystP01: quick add for Marc",
+      "priority": "0",
+      "state": "01_in_progress",
+      "active": true,
+      "sequence": 10,
+      "project_id": 1,
+      "parent_id": null,
+      "stage_id": 2,
+      "company_id": null,
+      "partner_id": 8,
+      "partner_phone": "(683)-556-5104",
+      "is_template": false,
+      "date_deadline": null,
+      "date_last_stage_update": "2026-12-02T01:15:44Z",
+      "duration_tracking": {
+        "d": "2026-12-02 01:15:44",
+        "s": 2
+      },
+      "create_uid": 2,
+      "write_uid": 2,
+      "create_date": "2026-12-02T01:15:44Z",
+      "write_date": "2026-12-02T01:15:44Z",
+      "project_name": "Office Design",
+      "project_privacy": "portal",
+      "project_member_ids": [],
+      "date_assign": "2026-12-02T01:15:44Z"
+    }
+  ],
+  "task_user": [
+    {
+      "id": 237,
+      "task_id": 233,
+      "user_id": 5,
+      "stage_id": 12
+    }
+  ],
+  "follower": [
+    {
+      "id": 709,
+      "res_model": "project.task",
+      "res_id": 232,
+      "partner_id": 3,
+      "partner.name": "Mitchell Admin"
+    },
+    {
+      "id": 710,
+      "res_model": "project.task",
+      "res_id": 232,
+      "partner_id": 6,
+      "partner.name": "Marc Demo"
+    },
+    {
+      "id": 711,
+      "res_model": "project.task",
+      "res_id": 232,
+      "partner_id": 8,
+      "partner.name": "Joel Willis"
+    },
+    {
+      "id": 712,
+      "res_model": "project.task",
+      "res_id": 233,
+      "partner_id": 3,
+      "partner.name": "Mitchell Admin"
+    },
+    {
+      "id": 713,
+      "res_model": "project.task",
+      "res_id": 233,
+      "partner_id": 6,
+      "partner.name": "Marc Demo"
+    }
+  ],
+  "follower_subtype": [
+    {
+      "id": "710:1",
+      "mail_followers_id": 710,
+      "mail_message_subtype_id": 1
+    },
+    {
+      "id": "711:1",
+      "mail_followers_id": 711,
+      "mail_message_subtype_id": 1
+    },
+    {
+      "id": "713:1",
+      "mail_followers_id": 713,
+      "mail_message_subtype_id": 1
+    }
+  ],
+  "message": [
+    {
+      "id": 5332,
+      "model": "project.task",
+      "res_id": 232,
+      "message_type": "notification",
+      "subtype_id": 29,
+      "author_id": 3,
+      "body": "<div><p>This new task has been created in the \"Office Design\" project.</p></div>",
+      "date": "2026-12-02T01:12:41Z"
+    },
+    {
+      "id": 5333,
+      "model": "project.task",
+      "res_id": 232,
+      "message_type": "auto_comment",
+      "subtype_id": 2,
+      "author_id": 3,
+      "subject": "Reception of AnalystP01: stage moves",
+      "body": "<div>Dear Joel Willis, (template 28)</div>",
+      "date": "2026-12-02T01:12:41Z"
+    },
+    {
+      "id": 5342,
+      "model": "project.task",
+      "res_id": 233,
+      "message_type": "notification",
+      "subtype_id": 29,
+      "author_id": 3,
+      "body": "<div><p>This new task has been created in the \"Office Design\" project.</p></div>",
+      "date": "2026-12-02T01:15:44Z"
+    },
+    {
+      "id": 5343,
+      "model": "project.task",
+      "res_id": 233,
+      "message_type": "user_notification",
+      "subtype_id": 2,
+      "author_id": 3,
+      "body": "<div>Dear Marc Demo, You have been assigned to the Task AnalystP01: quick add for Marc.</div>",
+      "date": "2026-12-02T01:15:44Z"
+    }
+  ],
+  "task_stage": [
+    {
+      "id": 1,
+      "name": {
+        "en_US": "New"
+      },
+      "label": "New",
+      "sequence": 1,
+      "fold": false,
+      "active": true,
+      "mail_template_id": 28,
+      "rating_template_id": null,
+      "rating_active": false,
+      "rating_status": "stage",
+      "auto_validation_state": false
+    },
+    {
+      "id": 2,
+      "name": {
+        "en_US": "In Progress"
+      },
+      "label": "In Progress",
+      "sequence": 10,
+      "fold": false,
+      "active": true,
+      "mail_template_id": null,
+      "rating_template_id": null,
+      "rating_active": false,
+      "rating_status": "stage",
+      "auto_validation_state": false
+    },
+    {
+      "id": 3,
+      "name": {
+        "en_US": "Done"
+      },
+      "label": "Done",
+      "sequence": 20,
+      "fold": false,
+      "active": true,
+      "mail_template_id": null,
+      "rating_template_id": 29,
+      "rating_active": true,
+      "rating_status": "stage",
+      "auto_validation_state": false
+    },
+    {
+      "id": 4,
+      "name": {
+        "en_US": "Cancelled"
+      },
+      "label": "Cancelled",
+      "sequence": 30,
+      "fold": true,
+      "active": true,
+      "mail_template_id": null,
+      "rating_template_id": null,
+      "rating_active": false,
+      "rating_status": "stage",
+      "auto_validation_state": false
+    }
+  ],
+  "project_column": [
+    {
+      "id": "1:1",
+      "project_id": 1,
+      "type_id": 1,
+      "label": "New",
+      "name_local": "New",
+      "sequence": 1,
+      "fold": false
+    },
+    {
+      "id": "1:2",
+      "project_id": 1,
+      "type_id": 2,
+      "label": "In Progress",
+      "name_local": "In Progress",
+      "sequence": 10,
+      "fold": false
+    },
+    {
+      "id": "1:3",
+      "project_id": 1,
+      "type_id": 3,
+      "label": "Done",
+      "name_local": "Done",
+      "sequence": 20,
+      "fold": false
+    },
+    {
+      "id": "1:4",
+      "project_id": 1,
+      "type_id": 4,
+      "label": "Cancelled",
+      "name_local": "Cancelled",
+      "sequence": 30,
+      "fold": true
+    }
+  ],
+  "board_task": [
+    {
+      "id": 30,
+      "name": "Energy Certificate",
+      "project_id": 1,
+      "stage_id": 2,
+      "state": "01_in_progress"
+    },
+    {
+      "id": 32,
+      "name": "Room 2: Decoration",
+      "project_id": 1,
+      "stage_id": 2,
+      "state": "01_in_progress"
+    },
+    {
+      "id": 34,
+      "name": "Meeting Room Furniture",
+      "project_id": 1,
+      "stage_id": 2,
+      "state": "01_in_progress"
+    },
+    {
+      "id": 33,
+      "name": "Black Chairs for managers",
+      "project_id": 1,
+      "stage_id": 2,
+      "state": "02_changes_requested"
+    },
+    {
+      "id": 29,
+      "name": "Modifications asked by the customer",
+      "project_id": 1,
+      "stage_id": 3,
+      "state": "01_in_progress"
+    },
+    {
+      "id": 232,
+      "name": "AnalystP01: stage moves",
+      "project_id": 1,
+      "stage_id": 1,
+      "state": "01_in_progress"
+    },
+    {
+      "id": 233,
+      "name": "AnalystP01: quick add for Marc",
+      "project_id": 1,
+      "stage_id": 2,
+      "state": "01_in_progress"
+    }
+  ]
+}

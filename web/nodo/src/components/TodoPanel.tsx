@@ -120,18 +120,23 @@ export const TodoPanel = observer(({ id, uid, order, onOpenId, onClose, focus: f
   // it read (mark_read on the panel's record), and the board hides the mark at once.
   // The board's own collection (the same query, so no second read).
   const notices = useCollection(db.shared_notices.where({ unread: true }));
+  // P01: the same notices for people who read them by email (nodo's events).
+  const emailNotices = useCollection(db.email_notices.where({ unread: true }));
   const marked = useRef(new Set<string>());
   useEffect(() => {
-    const mineHere = notices.items.filter((n) => String(n.task_id) === rid);
+    const mineHere = [
+      ...notices.items.filter((n) => String(n.task_id) === rid).map((n) => n.mail_message_id),
+      ...emailNotices.items.filter((n) => String(n.res_id) === rid).map((n) => n.message_id),
+    ];
     if (!rid || !d || !mineHere.length) return;
     markSeen(rid);
-    for (const n of mineHere) {
-      const key = `${rid}:${n.mail_message_id}`;
-      if (marked.current.has(key) || n.mail_message_id == null) continue;
+    for (const mid of mineHere) {
+      const key = `${rid}:${mid}`;
+      if (marked.current.has(key) || mid == null) continue;
       marked.current.add(key);
-      void d.$run.mark_read.start({ message_id: Number(n.mail_message_id) }).done;
+      void d.$run.mark_read.start({ message_id: Number(mid) }).done;
     }
-  }, [rid, d, notices.items]);
+  }, [rid, d, notices.items, emailNotices.items]);
 
   // edits: what the user changed and the server hasn't confirmed; echo: what it confirmed,
   // shown until its own copy arrives (no flicker back to the old value).

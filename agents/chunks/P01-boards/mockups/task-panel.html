@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>P01 wireframe: the task side panel (/project/1/task/232)</title>
+<style>
+  body { font: 14px/1.4 system-ui, sans-serif; margin: 0; background: #f6f6f8; color: #222; }
+  .note { background: #fffbe6; border: 1px dashed #c9a800; padding: 8px 12px; margin: 12px; font-size: 13px; }
+  .wrap { position: relative; height: 900px; margin: 12px; border: 1px solid #ccc; overflow: hidden; background: #ecebef; }
+  .boardbg { padding: 12px; color: #999; filter: grayscale(1); opacity: .6; }
+  .panel { position: absolute; top: 0; right: 0; bottom: 0; width: 760px; background: #fff; border-left: 1px solid #bbb; box-shadow: -6px 0 18px rgba(0,0,0,.12); display: flex; flex-direction: column; }
+  .ph { display: flex; gap: 10px; align-items: center; padding: 8px 14px; border-bottom: 1px solid #ddd; }
+  .muted { color: #777; font-size: 12px; }
+  .btn { border: 1px solid #bbb; border-radius: 5px; padding: 3px 10px; background: #fff; font-size: 13px; }
+  .btn.p { background: #714b67; color: #fff; border-color: #714b67; font-weight: 600; }
+  .btn.dis { opacity: .4; }
+  .body { padding: 14px 18px; overflow: auto; flex: 1; }
+  .stagebar { display: flex; border: 1px solid #ccc; border-radius: 6px; overflow: hidden; width: fit-content; margin-left: auto; }
+  .stagebar span { padding: 4px 14px; border-right: 1px solid #ddd; } .stagebar .cur { background: #e9dfe7; font-weight: 600; }
+  h1 { font-size: 24px; margin: 12px 0 6px; display: flex; align-items: center; gap: 10px; }
+  .stars { color: #f3b400; font-size: 18px; } .stars .off { color: #ccc; }
+  .state { border: 1px solid #bbb; border-radius: 14px; padding: 2px 10px; font-size: 13px; margin-left: auto; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 30px; margin: 10px 0; }
+  .f label { display: inline-block; width: 90px; color: #555; font-weight: 600; font-size: 13px; }
+  .chip { display: inline-block; border-radius: 12px; background: #eee; padding: 1px 8px; font-size: 12px; margin-right: 4px; }
+  .desc { border: 1px solid #eee; border-radius: 6px; padding: 10px; color: #444; position: relative; }
+  .fade { position: absolute; left: 0; right: 0; bottom: 0; height: 30px; background: linear-gradient(transparent, #fff); }
+  .chatter { margin-top: 16px; border-top: 1px solid #ddd; padding-top: 10px; }
+  .msg { display: flex; gap: 8px; margin-top: 10px; font-size: 13px; }
+  .av { display: inline-flex; width: 28px; height: 28px; border-radius: 50%; background: #e3d7e1; font-size: 10px; align-items: center; justify-content: center; flex-shrink: 0; }
+  .foot { border-top: 1px solid #ddd; padding: 8px 14px; display: flex; gap: 8px; align-items: center; background: #faf9fb; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #e89b00; display: inline-block; }
+  .dialog { position: absolute; left: 50%; top: 40%; transform: translate(-50%,-50%); background: #fff; border: 1px solid #999; border-radius: 8px; padding: 16px; width: 380px; box-shadow: 0 8px 30px rgba(0,0,0,.25); }
+  h2 { margin: 18px 12px 6px; font-size: 15px; }
+  table { margin: 0 12px; border-collapse: collapse; background: #fff; } td { border: 1px solid #ddd; padding: 6px 10px; font-size: 13px; vertical-align: top; }
+</style>
+</head>
+<body>
+<div class="note"><b>Wireframe, P01.</b> A task opened from Office Design's board: the side panel for triage (the user, Q-P5).
+The board stays behind it. "Open full page" goes to <code>/project/task/232</code> (chunk 09's page, extended in P02).
+Saving is explicit: nothing is written until Save. Spec: <code>notes/task-panel.md</code>.</div>
+
+<div class="wrap">
+  <div class="boardbg">[ the board, as in project-board.html, still scrolled where it was ]</div>
+  <div class="panel">
+    <div class="ph">
+      <span class="muted">Office Design /</span> <b>AnalystP01: stage moves</b> <span class="dot" title="Unsaved changes"></span>
+      <span style="margin-left:auto" class="muted">3 / 22 ↑ ↓</span>
+      <span class="btn">↗ Open full page</span><span class="btn">⋮</span><span class="btn">✕</span>
+    </div>
+    <div class="body">
+      <div class="stagebar"><span>New</span><span class="cur">In Progress · 1m</span><span>Done</span><span>…</span></div>
+      <h1>AnalystP01: stage moves <span class="stars">★<span class="off">☆☆</span></span> <span class="state">! Changes Requested ▾</span></h1>
+      <div class="grid">
+        <div class="f"><label>Assignees</label><span class="chip">Marc Demo ✕</span> <span class="muted">+ add</span></div>
+        <div class="f"><label>Tags</label><span class="chip" style="background:#d8f2dc">Design ✕</span> <span class="muted">+ add</span></div>
+        <div class="f"><label>Customer</label>Joel Willis <span class="muted">(change on full page)</span></div>
+        <div class="f"><label>Deadline</label>Dec 5, 2026 09:00 <span class="muted">· in 3 days</span></div>
+      </div>
+      <div class="muted" style="margin-bottom:8px">Milestone, sub-tasks, dependencies and time are on the full page.
+        <i>(later parts add one line each here: "↳ 0/1 sub-tasks", "Blocked by 2 tasks", "⚑ Final Phase")</i></div>
+      <div class="desc">
+        <b>Description</b> <span class="muted">· first lines</span><br>
+        Check the oak samples with Joel before ordering.<br>
+        • 3 samples from the supplier<br>• compare with the meeting room chairs<br>
+        Joel prefers lighter wood; ask about delivery times…
+        <div class="fade"></div>
+      </div>
+      <div class="muted" style="margin-top:4px"><u>Edit on full page</u> (Q-B7)</div>
+      <div class="chatter">
+        <span class="btn p">Send message</span> <span class="btn">Log note</span> <span class="muted" style="float:right">🔍 · 👥 3 followers · Follow ✓</span>
+        <div class="msg"><span class="av">MA</span><div><b>Mitchell Admin</b> <span class="muted">· 2 minutes ago</span><br>In Progress → <b>Changes Requested</b> <i>(State)</i></div></div>
+        <div class="msg"><span class="av">MA</span><div><b>Mitchell Admin</b> <span class="muted">· 3 minutes ago</span><br>Cancelled → <b>New</b> <i>(Stage)</i></div></div>
+        <div class="msg"><span class="av">MA</span><div><b>Mitchell Admin</b> <span class="muted">· 4 minutes ago</span> <span style="color:#c22">✉</span><br><b>Reception of AnalystP01: stage moves</b> — Dear Joel Willis, …</div></div>
+        <div class="msg"><span class="av">MA</span><div><b>Mitchell Admin</b> <span class="muted">· 5 minutes ago</span><br>Task Created</div></div>
+      </div>
+    </div>
+    <div class="foot"><span class="btn p">Save</span><span class="btn">Discard</span><span class="muted">Ctrl+S · Esc closes (asks when unsaved)</span>
+      <span style="margin-left:auto" class="muted">Changed: stage, state</span></div>
+  </div>
+  <div class="dialog"><b>Save your changes?</b><p class="muted">You changed the stage and the state of "AnalystP01: stage moves".</p>
+    <span class="btn p">Save</span> <span class="btn">Discard</span> <span class="btn">Keep editing</span>
+    <div class="muted" style="margin-top:6px">(shown when closing, paging or opening the full page with unsaved changes)</div></div>
+</div>
+
+<h2>Panel states</h2>
+<table>
+<tr><td><b>Clean</b></td><td>Save and Discard disabled; no dot.</td></tr>
+<tr><td><b>Dirty</b></td><td>Orange dot by the title; "Changed: …" in the footer; Save enabled.</td></tr>
+<tr><td><b>Saving</b></td><td>Save shows a spinner; fields read-only until the answer.</td></tr>
+<tr><td><b>Saved, an email queued</b></td><td>Toast "Saved. Joel Willis will be emailed 'Reception of …' (queued)." (Q-B6)</td></tr>
+<tr><td><b>Refused</b></td><td>Red bar under the header with the refusal ("Only project users can change tasks"); edits kept.</td></tr>
+<tr><td><b>Changed by someone else while dirty</b></td><td>Yellow bar "Marc Demo changed this task. Your edits are kept; Save overwrites only what you changed."</td></tr>
+<tr><td><b>Read-only reader</b> (Monica, a follower)</td><td>Fields as text, no stage/state clicks, no Save; chatter works.</td></tr>
+<tr><td><b>Loading / gone</b></td><td>Skeleton; "This task was deleted or you can no longer see it." + Close.</td></tr>
+<tr><td><b>Phone</b></td><td>Full screen; Save / ✕ in the top bar; stage bar scrolls sideways; chatter below.</td></tr>
+</table>
+</body>
+</html>

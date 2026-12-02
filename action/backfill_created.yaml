@@ -6,7 +6,7 @@
 # they are. Spec: agents/chunks/01-board/notes/create-side-effects.md, "Backfilling".
 # atomic: the follower, its subtype row and the message land together for every to-do.
 kind: script
-label: Backfill Odoo chatter rows
+label: Backfill "Task Created" history
 atomic: true
 params:
   ids: { type: string }   # comma-separated to-do ids, e.g. "135,136"

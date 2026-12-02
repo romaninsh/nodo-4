@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>P01 wireframe: the shared board's states (To-do and Project)</title>
+<style>
+  body { font: 14px/1.4 system-ui, sans-serif; margin: 0; background: #f6f6f8; color: #222; }
+  .note { background: #fffbe6; border: 1px dashed #c9a800; padding: 8px 12px; margin: 12px; font-size: 13px; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px; }
+  .box { background: #fff; border: 1px solid #ccc; border-radius: 6px; padding: 10px; min-height: 150px; }
+  .box h3 { margin: 0 0 8px; font-size: 13px; color: #714b67; }
+  .cols { display: flex; gap: 8px; }
+  .col { width: 150px; background: #ecebef; border-radius: 6px; padding: 6px; font-size: 12px; min-height: 90px; }
+  .col b { display: block; }
+  .card { background: #fff; border: 1px solid #ddd; border-radius: 4px; padding: 4px 6px; margin-top: 5px; }
+  .dash { border: 1px dashed #aaa; border-radius: 4px; padding: 14px 4px; text-align: center; color: #888; margin-top: 6px; }
+  .folded { width: 26px; background: #ecebef; border-radius: 6px; writing-mode: vertical-rl; font-size: 12px; padding: 6px 4px; }
+  .msg { text-align: center; padding: 18px; }
+  .btn { background: #714b67; color: #fff; border-radius: 5px; padding: 3px 10px; font-size: 12px; display: inline-block; margin-top: 6px; }
+  .alert { background: #fbe3e3; color: #a22; padding: 5px 8px; font-size: 12px; margin-bottom: 6px; }
+  .ring { outline: 2px solid #714b67; }
+  .muted { color: #777; font-size: 12px; }
+  .line { height: 3px; background: #714b67; margin-top: 5px; }
+  .fresh { border-color: #714b67; background: #f7f1f6; }
+  h2 { margin: 18px 12px 0; font-size: 15px; }
+</style>
+</head>
+<body>
+<div class="note"><b>Wireframe, P01.</b> One board component (<code>components/board/Board.tsx</code>), two sources. Left: To-do as it is today (must not change).
+Right: a project's board. Spec: <code>notes/shared-board.md</code>. Only words, columns and card lines differ.</div>
+
+<h2>Loading</h2>
+<div class="pair"><div class="box"><h3>To-do</h3><p class="muted">Loading…</p></div><div class="box"><h3>Project</h3><p class="muted">Loading…</p></div></div>
+
+<h2>No columns</h2>
+<div class="pair">
+  <div class="box"><h3>To-do: a person reaching the board for the first time</h3><p class="muted">Setting up your columns…</p><p class="muted">(the seven default columns are created, then the board shows)</p></div>
+  <div class="box"><h3>Project with no stages linked</h3><div class="msg">This project has no stages yet.<div class="muted">Stages are set up in Odoo until P07 brings them here. Tasks can't be added without a stage.</div></div></div>
+</div>
+
+<h2>Empty board, default filters</h2>
+<div class="pair">
+  <div class="box"><h3>To-do</h3><div class="cols"><div class="col"><b>Inbox</b><div class="dash">Add a to-do</div></div><div class="col"><b>Today</b><div class="dash">Add a to-do</div></div></div>
+    <div class="msg"><b>No to-do found. Let's create one!</b><div class="muted">Keep your work organized by using memos and to-do lists…</div><span class="btn">+ New to-do</span></div></div>
+  <div class="box"><h3>Project</h3><div class="cols"><div class="col"><b>New</b><div class="dash">Add a task</div></div><div class="col"><b>In Progress</b><div class="dash">Add a task</div></div><div class="col"><b>Done</b><div class="dash">Add a task</div></div><div class="folded">Cancelled</div></div>
+    <div class="msg"><b>No task found. Let's create one!</b><div class="muted">Tasks move through this project's stages, left to right.</div><span class="btn">+ Add a task in New</span></div></div>
+</div>
+
+<h2>Filtered to nothing</h2>
+<div class="pair">
+  <div class="box"><h3>To-do</h3><div class="cols"><div class="col"><b>Inbox</b></div><div class="col"><b>Today</b></div></div><p class="muted">(columns stay, no message: as today)</p></div>
+  <div class="box"><h3>Project</h3><div class="cols"><div class="col"><b>New</b></div><div class="col"><b>In Progress</b></div><div class="col"><b>Done</b></div></div><p class="muted">"No task matches these filters." <u>Clear filters</u></p></div>
+</div>
+
+<h2>Dragging a card</h2>
+<div class="pair">
+  <div class="box"><h3>To-do (my columns)</h3><div class="cols"><div class="col"><b>Inbox</b><div class="card">Call the plumber</div></div><div class="col ring"><b>Today</b><div class="card">Order printer toner</div><div class="line"></div></div></div><p class="muted">drop line under the hovered card; ring on the column</p></div>
+  <div class="box"><h3>Project (its stages)</h3><div class="cols"><div class="col"><b>New</b><div class="card">AnalystP01: stage moves</div></div><div class="col ring"><b>In Progress</b><div class="card">Energy Certificate</div><div class="line"></div></div></div><p class="muted">same; a drop on "Done" or "New" shows the queued-email toast after the move</p></div>
+</div>
+
+<h2>A move refused</h2>
+<div class="pair">
+  <div class="box"><h3>To-do</h3><div class="alert">That column is not one of yours <u style="float:right">Dismiss</u></div><p class="muted">card back where it was</p></div>
+  <div class="box"><h3>Project</h3><div class="alert">Only project users can change tasks <u style="float:right">Dismiss</u></div><p class="muted">card back where it was</p></div>
+</div>
+
+<h2>Just added</h2>
+<div class="pair">
+  <div class="box"><h3>To-do</h3><div class="col" style="width:200px"><b>Inbox</b><div class="card fresh">Buy stamps</div><div class="card">Call the plumber</div></div></div>
+  <div class="box"><h3>Project</h3><div class="col" style="width:200px"><b>New</b><div class="card fresh">Order the oak samples</div><div class="card">Impl9: convert to Office Design</div></div><p class="muted">top of its column, highlighted, until the filters change</p></div>
+</div>
+
+<h2>What only one source has</h2>
+<div class="pair">
+  <div class="box"><h3>To-do only</h3><ul class="muted"><li>column menu: Fold, Edit, Move left/right, Delete; rename by click; header drag; + Add column</li><li>progress bar by activity (Planned / Today / Overdue / Other)</li><li>card: done tick, Move to…, Archive, Duplicate, Delete, Colour</li><li>keys D (done), C (colour)</li></ul></div>
+  <div class="box"><h3>Project only</h3><ul class="muted"><li>columns from the project's stages; envelope / smiley on stages that write to the customer; no column menu in P01 (P07)</li><li>progress bar by state (Odoo's colours)</li><li>card: customer, milestone, time remaining, sub-task counter, state button; ⋮ Colour (Q-B4)</li><li>keys S (state menu), 0-3, Shift+←/→ (move stage)</li></ul></div>
+</div>
+</body>
+</html>

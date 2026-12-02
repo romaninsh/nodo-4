@@ -1,0 +1,37 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# nodo's events (P01; the user, Q-B1/Q-B2, 2026-12-02): every notice and every customer email
+# Odoo would send leaves one row here, in nodo's own SQLite file (tests/schema.sql), written by
+# the same action as Odoo's rows (lib/outbox.rhai emit, lib/mail/notify.rhai). Nothing is sent
+# by an action; the processor (P03) delivers each event and marks it done, failed or skipped.
+# Losses on a crash or a redeploy are accepted (Q-B1). No API entity: web clients never read it;
+# the desktop's "Pending events" page does.
+# Spec: agents/chunks/P01-boards/notes/events.md.
+datasource: sessions
+title: Event
+columns:
+  - { name: id, type: int, flags: [id, auto] }
+  - name: kind
+    type: string
+    label: Kind
+    flags: [title, searchable]
+    enum: [notify, stage_template, rating_request]
+  - { name: model, type: string, label: Model }
+  - { name: res_id, type: int, label: Record }
+  - { name: template_id, type: int, label: Template }
+  - { name: message_id, type: int, label: Message }
+  - { name: partner_ids, type: json, label: Recipients }
+  - { name: payload, type: json, label: Payload }
+  - { name: action, type: string, label: Action }
+  - { name: dedupe_key, type: string, label: Key }
+  - name: state
+    type: string
+    label: State
+    enum: [pending, done, failed, skipped]
+  - { name: attempts, type: int, label: Attempts }
+  - { name: error, type: string, label: Error }
+  - { name: created_at, type: timestamp, label: Created }
+  - { name: created_uid, type: int, label: By }
+  - { name: processed_at, type: timestamp, label: Processed }
+hook:
+  validate: |
+    if record.kind == () || record.kind == "" { throw "An event needs a kind"; }

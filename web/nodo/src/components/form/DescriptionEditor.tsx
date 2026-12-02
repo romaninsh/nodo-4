@@ -123,7 +123,7 @@ export function DescriptionEditor({ value, onChange, phone, autoFocus, readOnly 
     return (
       <div className="px-4 py-2">
         <p role="note" className="mb-2 rounded-md bg-accent/50 px-3 py-2 text-sm text-muted-foreground">
-          This description has formatting nodo-4 can't edit yet; other fields still save. Edit it in Odoo.
+          This description has formatting that can't be edited here yet; other fields still save.
         </p>
         {/* Stored HTML, sanitised on every write (html::sanitize in the todo table's hook). */}
         <div className="prose-todo px-3 py-2" dangerouslySetInnerHTML={{ __html: value }} />

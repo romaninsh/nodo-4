@@ -130,20 +130,21 @@ scenarios:
           - 'notices.where("res_partner_id", 9).first().notification_type == "inbox"'
           - 'notices.where("res_partner_id", 9).first().is_read == ()'
 
-  # Q1, answered: the notice goes to the history and Odoo's inbox only. Marc's setting is
-  # "email", yet his notification is an unread inbox one, and no email is queued (no mail_mail
-  # row: we don't declare that table at all).
+  # Q1, revisited by the user on 2026-12-02 (P01): notices follow each person's preference, as
+  # Odoo's. Marc's setting is "email": his notification is an email one left `ready` (Odoo's row
+  # before sending), no mail_mail row, and one event for the processor that sends it (P03).
   assignment-email:
     steps:
       - step: Mitchell assigns Marc, whose Odoo setting is email
         assert:
           - 'notices.where("res_partner_id", 6).count() == 1'
-          - 'notices.where("res_partner_id", 6).first().notification_type == "inbox"'
-          - 'notices.where("res_partner_id", 6).first().notification_status == "sent"'
-          - 'notices.where("res_partner_id", 6).first().is_read == ()'
-          - 'notices.where("res_partner_id", 6).first().read_date == ()'
-          - 'notices.where("res_partner_id", 6).first().mail_email_address == ()'
+          - 'notices.where("res_partner_id", 6).first().notification_type == "email"'
+          - 'notices.where("res_partner_id", 6).first().notification_status == "ready"'
+          - 'notices.where("res_partner_id", 6).first().is_read == true'
+          - 'notices.where("res_partner_id", 6).first().read_date != ()'
+          - 'notices.where("res_partner_id", 6).first().mail_email_address == "mark.brown23@example.com"'
           - 'notices.where("res_partner_id", 6).first().failure_type == ()'
+          - 'table("outbox").where("kind", "notify").first().payload.channels["6"] == "email"'
 
   # Q2, answered: one notice, with the clean title (Odoo writes a second one with the raw text).
   odoo-duplicate-notice:

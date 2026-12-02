@@ -27,6 +27,7 @@ body: |
   import "mail/followers" as fl;
   import "mail/notify" as nt;
   import "board" as b;
+  let mail = nt::handles(table("message"), table("message_partner"), table("notification"), table("follower"), table("follower_subtype"), table("person"), table("outbox"), "schedule_activity");
   let me = session.uid;
   if me == () { fail("Sign in first"); }
   let tid = parse_int(`${row.id}`);
@@ -93,8 +94,7 @@ body: |
   if args.done != true {
     // The "assigned to you" notice, inbox only; none for myself.
     if uid != me {
-      nt::notify_inbox(table("message"), table("message_partner"), table("notification"),
-        m::activity_assigned(tid, t.name, if summary == "" { ty.label } else { summary }, assignee, author, deadline, at), [assignee], author);
+      nt::notify(mail, m::activity_assigned(tid, t.name, if summary == "" { ty.label } else { summary }, assignee, author, deadline, at), [assignee], author, at);
     }
     return #{ id: aid };
   }
@@ -105,8 +105,8 @@ body: |
   let done_msg = m::activity_done(tid, rec, ty.icon, args.feedback, originally, author, parent, at);
   let mid = table("message").insert(done_msg);
   // Followers of "Activities" (subtype 3) who are internal users, minus me; inbox only.
-  nt::inbox(table("notification"), mid,
-    fl::subtype_recipients(table("follower"), table("follower_subtype"), table("person"), "project.task", tid, 3, author.partner_id), author);
+  nt::followers(mail, mid, #{ model: "project.task", res_id: tid },
+    fl::subtype_recipients(table("follower"), table("follower_subtype"), table("person"), "project.task", tid, 3, author.partner_id), author, at);
   let fb = if args.feedback == () { "" } else { `${args.feedback}` };
   let fb_check = fb;
   fb_check.trim();

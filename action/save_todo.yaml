@@ -34,6 +34,7 @@ body: |
   import "tags" as tg;
   import "mail/notify" as nt;
   import "task/assignees" as asg;
+  let mail = nt::handles(table("message"), table("message_partner"), table("notification"), table("follower"), table("follower_subtype"), table("person"), table("outbox"), "save_todo");
 
   let me = session.uid;
   if me == () { fail("Sign in first"); }
@@ -211,7 +212,7 @@ body: |
   let title = if patch.name != () { patch.name } else { t.name };
   for u in add {
     if u.uid == me { continue; }
-    nt::notify_inbox(table("message"), table("message_partner"), table("notification"), m::assigned(tid, title, u, author, at), [u], author);
+    nt::notify(mail, m::assigned(tid, title, u, author, at), [u], author, at);
   }
   if lines.len() > 0 {
     let parent = if new_state != () {

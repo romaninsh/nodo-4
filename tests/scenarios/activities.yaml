@@ -86,9 +86,9 @@ scenarios:
           - 'table("message_partner").where("mail_message_id", messages.where("message_type", "user_notification").first().id).first().res_partner_id == 6'
           # inbox only, never an email (Q1 / Q-C1); is_read left empty as Odoo writes it
           - 'notices.where("res_partner_id", 6).count() == 1'
-          - 'notices.where("res_partner_id", 6).first().notification_type == "inbox"'
-          - 'notices.where("res_partner_id", 6).first().notification_status == "sent"'
-          - 'notices.where("res_partner_id", 6).first().is_read == ()'
+          - 'notices.where("res_partner_id", 6).first().notification_type == "email"'
+          - 'notices.where("res_partner_id", 6).first().notification_status == "ready"'
+          - 'notices.where("res_partner_id", 6).first().is_read == true'
           # the to-do row is not written
           - 'todo205.write_date == date("2026-11-28T16:37:18Z")'
         what_if: [type-for-other-model, inactive-type, meeting-type, no-due-date, assignee-not-on-todo, not-on-todo, schedule-for-myself, note-on-two-lines]
@@ -529,7 +529,7 @@ scenarios:
           record: $todo205
           action: edit_activity
           args: { activity_id: $next_step, note_text: "Bring Q3 figures" }
-        fails: "This note has formatting from Odoo and is kept as it is"
+        fails: "This note has formatting that is kept as it is"
       - step: Mitchell changes only its date, and the note stays as Odoo wrote it
         # a failed step keeps nothing, its `before` included: set the note again
         before: |

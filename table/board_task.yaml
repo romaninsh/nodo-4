@@ -1,0 +1,114 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# A project board's cards (P01): project_task rows as a project's board shows them, with the
+# card's computed lines, read-only. Its own key beside `task` because the API serves one entity
+# per table (`tasks` reads one task by id for the panel and the task page; `board_tasks` lists
+# a board). Who reads which card: `task`'s rule, reached through the `row` relation (no copy of
+# its SQL). The card's actions (move_task, set_task_state, set_task_priority, set_task_color)
+# are its row actions; their bodies write the `task` row.
+# Spec: agents/chunks/P01-boards/notes/project-board.md, "Data".
+datasource: odoo
+table: project_task
+title: Board card
+allow: { actions: [] }
+columns:
+  - { name: id, type: int, flags: [id] }
+  - { name: name, type: string, label: Title, flags: [title, searchable] }
+  - { name: priority, type: string, enum: ["0", "1", "2", "3"] }
+  - name: state
+    type: string
+    enum: [01_in_progress, 02_changes_requested, 03_approved, 04_waiting_normal, 1_done, 1_canceled]
+  - { name: active, type: bool }
+  - { name: sequence, type: int }
+  - { name: color, type: int }
+  - { name: project_id, type: int, label: Project }
+  - { name: stage_id, type: int, label: Stage }
+  - { name: parent_id, type: int }
+  - { name: partner_id, type: int, label: Customer }
+  - { name: date_deadline, type: timestamp, label: Deadline }
+  - { name: date_last_stage_update, type: timestamp }
+  - { name: display_in_project, type: bool }
+  - { name: has_template_ancestor, type: bool }
+  - { name: allocated_hours, type: float }
+  - { name: remaining_hours, type: float }
+  - { name: recurring_task, type: bool }
+  - name: partner_name
+    type: string
+    expr: >-
+      sql::expr("(SELECT p.name FROM res_partner p WHERE p.id = project_task.partner_id)")
+  - name: milestone_name
+    type: string
+    expr: >-
+      sql::expr("(SELECT ms.name FROM project_milestone ms WHERE ms.id = project_task.milestone_id)")
+  - name: milestone_deadline
+    type: date
+    expr: >-
+      sql::expr("(SELECT ms.deadline FROM project_milestone ms WHERE ms.id = project_task.milestone_id)")
+  # Odoo's card: the milestone in red when its deadline passed, it isn't reached, and the task
+  # is open.
+  - name: milestone_late
+    type: bool
+    expr: >-
+      sql::expr("coalesce((SELECT ms.deadline < current_date AND NOT coalesce(ms.is_reached, false) FROM project_milestone ms WHERE ms.id = project_task.milestone_id), false) AND project_task.state NOT IN ('1_done', '1_canceled')")
+  - name: allow_milestones
+    type: bool
+    expr: >-
+      sql::expr("coalesce((SELECT pp.allow_milestones FROM project_project pp WHERE pp.id = project_task.project_id), false)")
+  - name: allow_timesheets
+    type: bool
+    expr: >-
+      sql::expr("coalesce((SELECT pp.allow_timesheets FROM project_project pp WHERE pp.id = project_task.project_id), false)")
+  # The card's sub-task counter "↳ closed/all" (active sub-tasks).
+  - name: subtask_count
+    type: int
+    expr: >-
+      sql::expr("(SELECT count(*) FROM project_task c WHERE c.parent_id = project_task.id AND c.active)")
+  - name: closed_subtask_count
+    type: int
+    expr: >-
+      sql::expr("(SELECT count(*) FROM project_task c WHERE c.parent_id = project_task.id AND c.active AND c.state IN ('1_done', '1_canceled'))")
+  - name: is_blocked
+    type: bool
+    expr: >-
+      sql::expr("EXISTS (SELECT 1 FROM task_dependencies_rel d JOIN project_task b ON b.id = d.depends_on_id WHERE d.task_id = project_task.id AND b.state NOT IN ('1_done', '1_canceled'))")
+  # Keep in step with table/task.yaml (same SQL): partner_name, milestone_name, subtask counts,
+  # is_blocked, tag_ids (ordered by tag name, as task's), assignee_ids, can_edit. The spike of a
+  # `postgres: base: task` query table (P01 review #4) read the same rows under the rule, but
+  # this key also needs columns `task` doesn't carry and the card actions run on it, so the
+  # copies stay (architecture-review.md #4).
+  - name: tag_ids
+    type: json
+    expr: >-
+      sql::expr("(SELECT coalesce(jsonb_agg(r.project_tags_id ORDER BY coalesce(t.name->>'en_US', ''), r.project_tags_id), '[]'::jsonb) FROM project_tags_project_task_rel r JOIN project_tags t ON t.id = r.project_tags_id WHERE r.project_task_id = project_task.id)")
+  - name: assignee_ids
+    type: json
+    expr: >-
+      sql::expr("(SELECT coalesce(jsonb_agg(r.user_id ORDER BY r.user_id), '[]'::jsonb) FROM project_task_user_rel r WHERE r.task_id = project_task.id)")
+  # The board's "My Tasks" and "Unassigned" filters (Odoo's search panel).
+  - name: is_mine
+    type: bool
+    expr: >-
+      sql::expr("EXISTS (SELECT 1 FROM project_task_user_rel r WHERE r.task_id = project_task.id AND r.user_id = {})", [if session.uid == () { 0 } else { session.uid }])
+  - name: unassigned
+    type: bool
+    expr: >-
+      sql::expr("NOT EXISTS (SELECT 1 FROM project_task_user_rel r WHERE r.task_id = project_task.id)")
+  - name: can_edit
+    type: bool
+    expr: >-
+      if session.is_project_user == true || session.is_project_user == 1 { sql::expr("true") } else { sql::expr("false") }
+  # The same order as lib/task/stage.rhai `task_cmp` (the resequence): change both together.
+  # Odoo's project card order (priority desc, sequence, state, deadline asc nulls last, id
+  # desc) as one sortable key: the API sorts by a single column.
+  - name: board_rank
+    type: string
+    expr: >-
+      sql::expr("(3 - coalesce(nullif(priority, ''), '0')::int)::text || '|' || lpad((coalesce(sequence, 0) + 1000000000)::text, 11, '0') || '|' || state || '|' || coalesce(to_char(date_deadline, 'YYYYMMDDHH24MISS'), '99999999999999') || '|' || lpad((2147483647 - id)::text, 10, '0')")
+references:
+  # The same task under `task`, whose rule (Odoo's task rules) decides who reads the card.
+  row: { table: task, kind: has_many, keys: { id: id } }
+postgres:
+  listen: [project_task, project_task_user_rel, project_tags_project_task_rel]
+invariants:
+  id:
+    script: |
+      table.where(|t| t.ref("row").exists());
