@@ -1,0 +1,114 @@
+# Part P04 (Project: My Tasks and All Tasks). Drafts written by the analyst from what Odoo wrote
+# on 2026-12-02 11:25-11:27 as Mitchell Admin (agents/README.md "Test records"): to-do 257 and
+# tasks 258, 259 quick-added on Odoo's My Tasks, then 259 dragged from Today to the top of This
+# Week. Every expected row below is one Odoo wrote, except the `outbox` rows (nodo's events).
+# Spec: agents/chunks/P04-my-tasks/notes/move-in-my-columns.md, quick-add-my-tasks.md.
+#
+# Not built yet: every root carries `skip:` until the implementer builds `move_my_card` and
+# `quick_add_task`'s `personal_stage_id`. Then remove the `skip:` lines and swap the `record:`
+# of the move steps for the new `work_card` rows (the action's `table:`), as P01 did with
+# `board_task`. The reorder inside a column waits for Q-M1 and is not named here.
+#
+# Fixture `my_tasks` (read-only SELECTs, 2026-12-02 11:26 UTC, before the drag): Mitchell's This
+# Week column (personal stage 7): project tasks 53 (R&D, Approved, High), 103 (AGR, In
+# Progress), 127 (AGR, Done: hidden by the Open filter) and to-dos 68, 139; Marc's row 22 on 53
+# (his This Week, 14).
+fixtures: [base, project_board, my_tasks]
+vars:
+  t53: { record: task, id: 53 }
+  t103: { record: task, id: 103 }
+  td68: { record: todo, id: 68 }
+  r53: { record: task_user, id: 21 }
+  r53marc: { record: task_user, id: 22 }
+  r68: { record: todo_user, id: 38 }
+
+scenarios:
+
+  # ---- Move a card to another of my columns (move-in-my-columns.md) ----------------------------
+  # Odoo, 11:26:50: 259 (R&D) Today → This Week: only Mitchell's project_task_user_rel row
+  # changed (stage_id, write stamps), the task got write stamps, no message, the project stage
+  # stayed. Here the same move on 53 (This Week → Today), dropped with no place given.
+  move-task-to-my-column:
+    skip: "until built (P04 move_my_card)"
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-12-02T11:26:50Z
+    steps:
+      - step: Mitchell drags Planning and budget from This Week to Today on My Tasks
+        do: { record: $t53, action: move_my_card, args: { stage_id: 6 } }
+        assert:
+          # my personal column only
+          - r53.stage_id == 6
+          - r53.write_uid == 2
+          - '`${r53.write_date}`.contains("2026-12-02T11:26:50")'
+          # Marc's column on the same task is his own
+          - r53marc.stage_id == 14
+          # the project side is untouched: stage, its date, the time in stage, the state
+          - t53.stage_id == 2
+          - '`${t53.date_last_stage_update}`.contains("2026-11-28T00:44:21")'
+          - t53.state == "03_approved"
+          # Odoo writes the task too: only its audit columns change
+          - t53.write_uid == 2
+          # no chatter message, no notice, no event
+          - 'table("message").where("res_id", 53).count() == 0'
+          - 'table("outbox").count() == 0'
+        what_if: [move-todo-to-my-column, move-my-card-refusals]
+
+  # The same drag on a to-do card: To-do's rule (move_card), now from the mixed board.
+  move-todo-to-my-column:
+    steps:
+      - step: Mitchell drags the to-do Change left screen cable to Today on My Tasks
+        do: { record: $td68, action: move_my_card, args: { stage_id: 6 } }
+        assert:
+          - r68.stage_id == 6
+          - td68.write_uid == 2
+          - 'table("message").where("res_id", 68).count() == 0'
+          - 'table("outbox").count() == 0'
+
+  move-my-card-refusals:
+    steps:
+      - step: A column of someone else (Marc's Today)
+        do: { record: $t53, action: move_my_card, args: { stage_id: 13 } }
+        fails: "That column is not one of yours"
+      - step: A task I am not assigned to
+        before: |
+          set("task_user", 21, #{ user_id: 6 });
+        do: { record: $t53, action: move_my_card, args: { stage_id: 6 } }
+        fails: "This task isn't in your columns"
+
+  # ---- Quick add on My Tasks (quick-add-my-tasks.md) -------------------------------------------
+  # Odoo, 11:26:33: "AnalystP04: quick add in Today into R&D" from Today's + with project R&D:
+  # task 259 in R&D's first stage New (1), Mitchell assigned with his personal stage Today (6),
+  # follower Mitchell, Task Created "…created in the "Research &amp; Development" project.",
+  # then New's Reception (template 28) to the customer (an event here, P03).
+  quick-add-task-in-my-column:
+    skip: "until built (P04 quick_add_task personal_stage_id)"
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-12-02T11:26:33Z
+    steps:
+      - step: Mitchell adds a task to R&D from his Today column
+        do: { action: quick_add_task, args: { project_id: 2, personal_stage_id: 6, name: "Draft the R&D budget" } }
+        vars:
+          added: { record: task, from: result.id }
+        assert:
+          - added.project_id == 2
+          # the project's first stage, as Odoo picks it for a task created outside its board
+          - added.stage_id == 1
+          - added.state == "01_in_progress"
+          # Mitchell is the assignee, in the column he added from
+          - 'table("task_user").where("task_id", result.id).count() == 1'
+          - 'table("task_user").where("task_id", result.id).first().user_id == 2'
+          - 'table("task_user").where("task_id", result.id).first().stage_id == 6'
+          - added.date_assign != ()
+          - 'table("message").where("res_id", result.id).where("subtype_id", 29).first().body == "<div><p>This new task has been created in the \"Research &amp; Development\" project.</p></div>"'
+          # no notice to myself; New's Reception becomes an event
+          - 'table("message").where("res_id", result.id).where("message_type", "user_notification").count() == 0'
+          - 'table("outbox").count() == 1'
+          - 'table("outbox").first().kind == "stage_template"'
+          - 'table("outbox").first().template_id == 28'
+        what_if: [quick-add-task-refusals]
+
+  quick-add-task-refusals:
+    steps:
+      - step: A column of someone else (Marc's Today)
+        do: { action: quick_add_task, args: { project_id: 2, personal_stage_id: 13, name: "Wrong column" } }
+        fails: "That column is not one of yours"

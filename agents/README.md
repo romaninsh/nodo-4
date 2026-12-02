@@ -348,6 +348,16 @@ Records added or changed in the Odoo demo while studying features (and by our pr
   (held). 256 left in Done. nodo's SQLite: outbox rebuilt by ingress.sh (states retry/held,
   sent_count), action_log gained event_id. tests/notify.sql re-run: `rating_rating` trigger added
   (21 tables), still no tables or columns
+- P04 analyst (2026-12-02 11:25-11:27), through Odoo's My Tasks as Mitchell in an isolated tab
+  (closed after): to-do 257 "AnalystP04: private quick add" (Inbox quick add, no project: rel 253
+  in Inbox 5, follower 777, Task Created 5430); project.task 258 "AnalystP04: quick add into Office
+  Design" (Inbox quick add with project Office Design: stage New, rel 254 in Inbox 5, followers
+  778-780, messages 5431 Task Created and 5432 Reception to Joel, notification 375 and mail_mail
+  327-328, Odoo's failed email); 259 "AnalystP04: quick add in Today into R&D" (Today quick add
+  with project R&D: stage New, rel 255, follower, messages 5433-5434), then dragged Today → top of
+  This Week: rel 255 stage 6 → 7, and Odoo's resequence of This Week rewrote `sequence` and
+  write stamps of 259=0, to-do 139=1, task 53 (R&D)=2, task 103 (AGR)=3, to-do 68=4 (11:26:51;
+  were 10, 10, 10, 13). All left in place. Screenshots in agents/chunks/P04-my-tasks/shots/
 
 ## Decisions
 - **Step C spike failed (2026-12-02):** the task rule as relations gave the same ids but refused

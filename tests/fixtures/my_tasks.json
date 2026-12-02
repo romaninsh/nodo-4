@@ -1,0 +1,21 @@
+{
+  "task": [
+    {"id": 53, "name": "Planning and budget", "priority": "1", "state": "03_approved", "active": true, "sequence": 10, "project_id": 2, "parent_id": null, "stage_id": 2, "company_id": null, "partner_id": null, "is_template": false, "display_in_project": true, "date_deadline": "2026-11-24T00:44:21Z", "date_last_stage_update": "2026-11-28T00:44:21Z", "duration_tracking": {"1": 4838400, "2": 139679, "d": "2026-11-28 00:44:20", "s": 2}, "create_uid": 1, "write_uid": 1, "create_date": "2026-06-28T00:44:21Z", "write_date": "2026-11-28T00:45:09Z", "project_name": "Research & Development", "project_privacy": "followers", "project_member_ids": [2]},
+    {"id": 103, "name": "Senior Architect (Invoice on Timesheets)", "priority": "0", "state": "01_in_progress", "active": true, "sequence": 10, "project_id": 13, "parent_id": null, "stage_id": 2, "company_id": 1, "partner_id": 10, "is_template": false, "display_in_project": true, "date_deadline": null, "date_last_stage_update": "2026-11-28T00:45:11Z", "duration_tracking": {"d": "2026-11-28 00:45:09", "s": 2}, "create_uid": 1, "write_uid": 1, "create_date": "2026-11-28T00:45:09Z", "write_date": "2026-11-28T00:45:09Z", "project_name": "AGR - S00035 - Acme Corporation - Sales Order", "project_privacy": "portal", "project_member_ids": []},
+    {"id": 127, "name": "Furniture Delivery", "priority": "0", "state": "1_done", "active": true, "sequence": 10, "project_id": 13, "parent_id": null, "stage_id": 2, "company_id": 1, "partner_id": 10, "is_template": false, "display_in_project": true, "date_deadline": null, "date_last_stage_update": "2026-11-28T00:45:11Z", "duration_tracking": {"d": "2026-11-28 00:45:09", "s": 2}, "create_uid": 1, "write_uid": 1, "create_date": "2026-11-28T00:45:09Z", "write_date": "2026-11-28T00:45:09Z", "project_name": "AGR - S00035 - Acme Corporation - Sales Order", "project_privacy": "portal", "project_member_ids": []}
+  ],
+  "task_user": [
+    {"id": 21, "task_id": 53, "user_id": 2, "stage_id": 7},
+    {"id": 22, "task_id": 53, "user_id": 5, "stage_id": 14},
+    {"id": 82, "task_id": 103, "user_id": 2, "stage_id": 7},
+    {"id": 93, "task_id": 127, "user_id": 2, "stage_id": 7}
+  ],
+  "todo": [
+    {"id": 68, "name": "Change left screen cable", "priority": "0", "state": "01_in_progress", "active": true, "sequence": 13, "project_id": null, "parent_id": null, "is_template": false, "display_in_project": true, "has_template_ancestor": false, "create_uid": 1, "write_uid": 2, "create_date": "2026-11-28T00:44:20Z", "write_date": "2026-11-28T09:06:53Z"},
+    {"id": 139, "name": "Analyst: grammar check @Nobody", "priority": "1", "state": "01_in_progress", "active": true, "sequence": 10, "project_id": null, "parent_id": null, "is_template": false, "display_in_project": true, "has_template_ancestor": false, "create_uid": 2, "write_uid": 2, "create_date": "2026-11-28T08:18:59Z", "write_date": "2026-11-28T09:06:53Z"}
+  ],
+  "todo_user": [
+    {"id": 38, "task_id": 68, "user_id": 2, "stage_id": 7},
+    {"id": 107, "task_id": 139, "user_id": 2, "stage_id": 7}
+  ]
+}
