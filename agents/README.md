@@ -311,8 +311,25 @@ Records added or changed in the Odoo demo while studying features (and by our pr
   To-do 249 "ImplP01: shared with Marc" (nodo quick add as Mitchell with @Marc: followers 756-757, message
   5397, Marc's email notification 363 `ready`, event 7); opened by Marc in nodo → notice_seen row 1 (nodo's
   SQLite). 248 and 249 left open.
+- P02 analyst (2026-12-02 03:42-03:46), through Odoo's form as Mitchell in an isolated tab
+  (closed after): project.task 250 "AnalystP02: new from form" (form New in Office Design;
+  followers 758 me, 759 Marc, 760 Joel; messages 5398 Task Created, 5399 Reception to Joel with
+  notification 364 / mail_mail 323 failed); moved Office Design → R&D (5400) → Home Construction
+  (5401: Acme, line 86) → In Progress + Approved (5402) → Marc assigned (5403 notice, 5404,
+  rel row in his Inbox 12, mail_mail 324) → Internal 9 (5405, company 1, stage 19) → Office
+  Design (5406, Reception 5407 to Joel, mail_mail 325) → customer Ready Mat (5408, line 78);
+  tag Design, deadline Dec 18 10:00, allocated 5h, description line (5409, html_field_history).
+  Mitchell's follower 758 gained Discussions from following R&D. Left in Office Design's New.
+  Its copy 251 (Duplicate: followers 761-763, messages 5410-5411, notification 367, mail_mail
+  326) archived, unarchived and deleted in Odoo: all its rows gone. Screenshots in
+  agents/chunks/P02-task-form/shots/
 
 ## Decisions
+- **Autonomous run (the user, 2026-12-02 night, after merging P01 #20):** carry on with P02 and the
+  rest of Project, then CRM, one part and one PR at a time, as planned; questions still get
+  answered. Reuse rule stays; architect at the vantage-rebuild 7b milestones. If commit signing
+  fails because 1Password is locked: commit unsigned (`git -c commit.gpgsign=false commit`), push,
+  open the PR and move on; the user re-signs later.
 - **Local email provider (the user, 2026-12-02): Mailtrap Email Testing (sandbox)** replaces
   Mailpit for local work. SECRET_MAILER_TOKEN (set by the user through the secure card) and
   MAILTRAP_INBOX_ID (config) are in the local profile. Wiring the provider (URL

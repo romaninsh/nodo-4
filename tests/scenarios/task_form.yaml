@@ -1,0 +1,273 @@
+# Part P02 (Project: the full task form). Drafts written by the analyst from what Odoo wrote for
+# task 250 "AnalystP02: new from form" and its copy 251 (2026-12-02 03:42-03:46, agents/README.md
+# "Test records"); every expected row is one Odoo wrote, except `outbox` rows (nodo's events,
+# README Decisions: every notice and customer email is an event).
+# Spec: agents/chunks/P02-task-form/notes/change-project.md, customer.md, new-task.md,
+# duplicate-archive-delete.md.
+#
+# Every scenario is `skip:` until its action exists (create_task, duplicate_task, archive_task,
+# unarchive_task, delete_task; save_task's project_id / partner_id). The implementer removes the
+# skip when building, adds the fixture rows named below, runs, and turns the step's writes into
+# the asserts still marked TODO.
+#
+# Fixture rows to add to `project_board` when building (read-only SELECTs on odoo3-db):
+# project 5 (Home Construction) is not needed; project 2's columns '2:1'..'2:4' (R&D shares
+# stages 1-4), project 13's '13:1'..'13:3'; partner 12 Ready Mat (phone "(803)-873-6126",
+# commercial 12) and 10 Acme (phone "(603)-996-3829"); sale_line 71 (AGR's own, order 35), 78
+# (Ready Mat, order 36, service, hours left) and 86 (Acme, order 38); task stage 19 "Internal"
+# with project 9 if a company-change case is written.
+fixtures: [base, project_board]
+vars:
+  t232: { record: task, id: 232 }
+  t233: { record: task, id: 233 }
+  t30: { record: task, id: 30 }
+  office: { record: project, id: 1 }
+
+scenarios:
+
+  # ---- Move a task to another project (change-project.md) ----------------------------------
+  # Odoo 03:43:26: 250 Office Design → R&D, stage New in both: customer cleared, one Note
+  # tracking message "Project", "Customer"; duration re-stamped, stage date kept.
+  move-same-stages:
+    skip: "save_task doesn't take project_id yet (P02, change-project.md)"
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-12-02T03:43:26Z
+    steps:
+      - step: Mitchell moves AnalystP01 from Office Design to Research & Development
+        do: { record: $t232, action: save_task, args: { project_id: 2 } }
+        assert:
+          - t232.project_id == 2
+          - t232.stage_id == 1
+          - t232.state == "01_in_progress"
+          - t232.partner_id == ()
+          - t232.partner_phone == ()
+          - t232.sale_line_id == ()
+          - t232.company_id == ()
+          - t232.duration_tracking.s == 1
+          - 't232.duration_tracking.d == "2026-12-02 03:43:26"'
+          - t232.write_uid == 2
+          # one tracking message, Note: Project then Customer (Odoo's 5400)
+          - 'table("message").where("res_id", 232).where("message_type", "tracking").count() == 1'
+          - 'table("message").where("res_id", 232).where("message_type", "tracking").first().subtype_id == 2'
+          - 'table("message").where("res_id", 232).where("message_type", "tracking").first().body == "<div>Office Design → <b>Research &amp; Development</b> <i>(Project)</i><br>Joel Willis → <b>None</b> <i>(Customer)</i>\n</div>"'
+          # R&D's follower Mitchell (Discussions) gets the subtype added to his task follower
+          - 'table("follower_subtype").where("mail_followers_id", 709).where("mail_message_subtype_id", 1).count() == 1'
+          # nobody follows R&D's "Task Created": no transfer notice, no event
+          - 'table("outbox").count() == 0'
+        what_if: [move-to-billable, move-resets-stage, move-tells-task-created-followers, move-refusals, move-carries-subtasks]
+
+  # Odoo 03:43:53: R&D → Home Construction: the project's customer and the customer's newest
+  # line with hours left. Here AGR (13): its own line 71 (customer Acme, as the project's).
+  move-to-billable:
+    skip: "save_task doesn't take project_id yet (P02)"
+    steps:
+      - step: Mitchell moves AnalystP01 to the AGR project
+        do: { record: $t232, action: save_task, args: { project_id: 13 } }
+        assert:
+          - t232.project_id == 13
+          - t232.company_id == 1
+          - t232.partner_id == 10
+          - t232.sale_line_id == 71
+          - t232.sale_order_id == 35
+          - 'table("message").where("res_id", 232).where("message_type", "tracking").first().body.contains("(Sales Order Item)")'
+
+  # Odoo 03:44:37: Home Construction (In Progress, Approved) → Internal (only stage 19): stage
+  # reset to the project's first, state back to In Progress, Stage Changed (30).
+  move-resets-stage:
+    skip: "save_task doesn't take project_id yet (P02)"
+    steps:
+      - step: Mitchell moves an approved task to a project without its stage
+        before: |
+          set(t232, #{ stage_id: 4, state: "03_approved" });
+        do: { record: $t232, action: save_task, args: { project_id: 13 } }
+        assert:
+          # AGR has stages 1-3: Cancelled (4) isn't one, so its first (New)
+          - t232.stage_id == 1
+          - t232.state == "01_in_progress"
+          - '`${t232.date_last_stage_update}`.contains("2026-12-02T03:43:26")'
+          - 'table("message").where("res_id", 232).where("message_type", "tracking").first().subtype_id == 30'
+          # New's template asks the customer: an event (P03 sends it)
+          - 'table("outbox").where("kind", "stage_template").count() == 1'
+
+  move-tells-task-created-followers:
+    skip: "save_task doesn't take project_id yet (P02); code-only rule, Odoo's write(): message_notify to the new project's Task Created followers"
+    steps:
+      - step: Moving into a project whose follower wants "Task Created" sends them the transfer notice
+        before: |
+          set("project", 2, #{ follower_map: [#{ partner_id: 6, subtypes: [1, 29], task_created: true }] });
+        do: { record: $t232, action: save_task, args: { project_id: 2 } }
+        assert:
+          - 'table("message").where("res_id", 232).where("message_type", "user_notification").first().body.contains("Task Transferred from Project")'
+          - 'table("outbox").where("kind", "notify").count() == 1'
+
+  move-refusals:
+    skip: "save_task doesn't take project_id yet (P02)"
+    steps:
+      - step: A template project is refused
+        before: |
+          set("project", 2, #{ is_template: true });
+        do: { record: $t232, action: save_task, args: { project_id: 2 } }
+        fails: "Pick a project you can see"
+
+  move-carries-subtasks:
+    skip: "waits on Q-F4 (sub-tasks follow the parent) and save_task's project_id"
+    steps:
+      - step: A sub-task shown under its parent moves with it
+        before: |
+          set("task", 900, #{ name: "Sub-step", project_id: 1, parent_id: 232, display_in_project: false, stage_id: 1, state: "01_in_progress", active: true });
+        do: { record: $t232, action: save_task, args: { project_id: 2 } }
+        assert:
+          - 'table("task").get(900).project_id == 2'
+
+  # ---- Customer (customer.md) ----------------------------------------------------------------
+  # Odoo 03:44:59: Joel Willis → Ready Mat on 250 in Office Design: phone, line 78 / order 36.
+  customer-change:
+    skip: "save_task doesn't take partner_id yet (P02, customer.md); fixture needs partner 12 and sale_line 78"
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-12-02T03:44:59Z
+    steps:
+      - step: Mitchell sets the customer to Ready Mat
+        do: { record: $t232, action: save_task, args: { partner_id: 12 } }
+        assert:
+          - t232.partner_id == 12
+          - 't232.partner_phone == "(803)-873-6126"'
+          - t232.sale_line_id == 78
+          - t232.sale_order_id == 36
+          - 'table("message").where("res_id", 232).where("message_type", "tracking").first().body == "<div>Joel Willis → <b>Ready Mat</b> <i>(Customer)</i><br>None → <b>S00036 - Customer Care (Prepaid Hours) (Ready Mat)</b> <i>(Sales Order Item)</i>\n</div>"'
+          # no follower for the customer (only a template email subscribes them)
+          - 'table("follower").where("res_id", 232).where("partner_id", 12).count() == 0'
+        what_if: [customer-cleared, customer-on-non-billable]
+
+  customer-cleared:
+    skip: "save_task doesn't take partner_id yet (P02)"
+    steps:
+      - step: Mitchell removes the customer
+        do: { record: $t232, action: save_task, args: { partner_id: 0 } }
+        assert:
+          - t232.partner_id == ()
+          - t232.partner_phone == ()
+          - t232.sale_line_id == ()
+
+  customer-on-non-billable:
+    skip: "save_task doesn't take partner_id yet (P02)"
+    steps:
+      - step: A customer on a project that isn't billable is refused
+        before: |
+          set(office, #{ allow_billable: false });
+        do: { record: $t232, action: save_task, args: { partner_id: 12 } }
+        fails: "Customers are set on billable projects only"
+
+  # ---- New task on the full form (new-task.md) -----------------------------------------------
+  # Odoo 03:42:58: task 250 created from the blank form in Office Design's New.
+  new-task-from-form:
+    skip: "create_task doesn't exist yet (P02, new-task.md; Q-F1)"
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-12-02T03:42:58Z
+    steps:
+      - step: Mitchell creates a task from the blank page in Office Design
+        do: { action: create_task, args: { project_id: 1, stage_id: 1, name: "AnalystP02: new from form", partner_id: 8 } }
+        vars:
+          created: { record: task, from: result.id }
+        assert:
+          - created.project_id == 1
+          - created.stage_id == 1
+          - created.state == "01_in_progress"
+          - created.partner_id == 8
+          - 'created.access_token != ()'
+          - created.date_assign == ()
+          - '`${created.duration_tracking.d}` == "2026-12-02 03:42:58"'
+          # followers as Odoo's 758-759 (Joel's 760 comes with P03's template email)
+          - 'table("follower").where("res_id", created.id).where("partner_id", 3).count() == 1'
+          - 'table("follower").where("res_id", created.id).where("partner_id", 6).count() == 1'
+          - 'table("message").where("res_id", created.id).where("subtype_id", 29).count() == 1'
+          - 'table("outbox").where("kind", "stage_template").count() == 1'
+        what_if: [new-task-refusals]
+
+  new-task-refusals:
+    skip: "create_task doesn't exist yet (P02)"
+    steps:
+      - step: A task without a title is refused
+        do: { action: create_task, args: { project_id: 1, stage_id: 1, name: "  " } }
+        fails: "Give the task a title"
+
+  # ---- Duplicate, archive, delete (duplicate-archive-delete.md) -------------------------------
+  # Odoo 03:45:34: 250 → 251.
+  duplicate-task:
+    skip: "duplicate_task doesn't exist yet (P02)"
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-12-02T03:45:34Z
+    steps:
+      - step: Mitchell duplicates AnalystP01 quick add for Marc
+        before: |
+          set(t233, #{ date_deadline: "2026-12-18T10:00:00Z", allocated_hours: 5.0, description: "<p>Notes</p>" });
+        do: { record: $t233, action: duplicate_task }
+        vars:
+          copy: { record: task, from: result.id }
+        assert:
+          - 'copy.name == "AnalystP01: quick add for Marc (copy)"'
+          - copy.project_id == 1
+          - copy.stage_id == t233.stage_id
+          - copy.state == "01_in_progress"
+          - copy.date_deadline == ()
+          - copy.allocated_hours == 5.0
+          - 'copy.description == "<p>Notes</p>"'
+          - copy.html_field_history == ()
+          - copy.active == true
+          # Marc copied as assignee, in his first personal column, with no assignment notice
+          - 'table("task_user").where("task_id", copy.id).where("user_id", 5).count() == 1'
+          - 'table("message").where("res_id", copy.id).where("message_type", "user_notification").count() == 0'
+          # one "Task Created" log note (Note subtype), not the "created in project" message
+          - 'table("message").where("res_id", copy.id).where("body", "<p>Task Created</p>").count() == 1'
+          - 'table("message").where("res_id", copy.id).where("subtype_id", 29).count() == 0'
+        what_if: [duplicate-repeating-task]
+
+  duplicate-repeating-task:
+    skip: "waits on Q-F4 and duplicate_task"
+    steps:
+      - step: The copy of a repeating task gets its own copy of the repeat settings
+        before: |
+          set("task_recurrence", 50, #{ repeat_interval: 2, repeat_unit: "week", repeat_type: "forever" });
+          set(t233, #{ recurring_task: true, recurrence_id: 50 });
+        do: { record: $t233, action: duplicate_task }
+        assert:
+          - 'table("task").get(result.id).recurrence_id != 50'
+
+  archive-and-unarchive:
+    skip: "archive_task / unarchive_task don't exist yet (P02)"
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-12-02T03:45:50Z
+    steps:
+      - step: Mitchell archives AnalystP01
+        do: { record: $t232, action: archive_task }
+        assert:
+          - t232.active == false
+          - t232.write_uid == 2
+          # Odoo posts nothing for an archive
+          - 'table("message").where("res_id", 232).count() == 2'
+      - step: Mitchell unarchives it
+        do: { record: $t232, action: unarchive_task }
+        assert:
+          - t232.active == true
+
+  delete-task:
+    skip: "delete_task doesn't exist yet (P02)"
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-12-02T03:46:00Z
+    steps:
+      - step: Mitchell deletes AnalystP01 quick add for Marc
+        do: { record: $t233, action: delete_task }
+        assert:
+          - t233 == ()
+          - 'table("message").where("res_id", 233).where("model", "project.task").count() == 0'
+          - 'table("follower").where("res_id", 233).where("res_model", "project.task").count() == 0'
+          - 'table("task_user").where("task_id", 233).count() == 0'
+        what_if: [delete-refused-time-logged]
+
+  delete-refused-time-logged:
+    skip: "delete_task doesn't exist yet (P02)"
+    steps:
+      - step: A task with time logged can't be deleted
+        before: |
+          set(t233, #{ has_timesheets: true });
+        do: { record: $t233, action: delete_task }
+        fails: "Time is logged on this task"
