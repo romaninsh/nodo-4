@@ -83,8 +83,18 @@ invariants:
       // others "employees"/"portal" projects or those they are a team member of).
       // convert_to_task checks the same in its body (lib/convert.rhai), as scenario tests
       // can't run this SQL.
-      table.with_condition(sql::expr(
-        "active AND is_template IS NOT TRUE AND NOT EXISTS (SELECT 1 FROM res_company c WHERE c.internal_project_id = project_project.id) AND (company_id IS NULL OR company_id IN (SELECT cu.cid FROM res_company_users_rel cu WHERE cu.user_id = {})) AND (EXISTS (WITH RECURSIVE g(gid) AS (SELECT gu.gid FROM res_groups_users_rel gu WHERE gu.uid = {} UNION SELECT r.hid FROM g JOIN res_groups_implied_rel r ON r.gid = g.gid) SELECT 1 FROM g WHERE g.gid = (SELECT d.res_id FROM ir_model_data d WHERE d.module = 'project' AND d.name = 'group_project_manager' AND d.model = 'res.groups')) OR privacy_visibility IN ('employees', 'portal') OR id IN (SELECT a.project_project_id FROM project_allowed_internal_users_rel a WHERE a.res_users_id = {}))",
-        [session.uid, session.uid, session.uid]));
+      // Companies and groups come from the session (set at sign-in, action/sign_in.yaml).
+      let mine = "{";
+      for c in session.company_ids { if mine != "{" { mine += ","; } mine += `${c}`; }
+      mine += "}";
+      let cond = "(active AND is_template IS NOT TRUE AND NOT EXISTS (SELECT 1 FROM res_company c WHERE c.internal_project_id = project_project.id) AND (company_id IS NULL OR company_id = ANY(CAST({} AS integer[])))";
+      let params = [mine];
+      // A session row keeps the flag as 1 (SQLite); an MCP view or assumed session may pass true.
+      if !(session.is_project_manager == true || session.is_project_manager == 1) {
+        cond += " AND (privacy_visibility IN ('employees', 'portal') OR id IN (SELECT a.project_project_id FROM project_allowed_internal_users_rel a WHERE a.res_users_id = {}))";
+        params += [session.uid];
+      }
+      cond += ")";
+      table.with_condition(sql::expr(cond, params));
     exceptions:
       - { type: action, name: convert_to_task, when: 'session.uid != ()' }

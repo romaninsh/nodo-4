@@ -7,7 +7,7 @@
 # project_tags.color / write_uid / write_date change; the to-do row and the chatter stay as
 # they were), and list multi-edit Add / Remove Home on to-dos 138 and 211 (link rows added or
 # removed on every ticked row, both to-do rows written, no message).
-# Fixture columns that are `expr:` in the live app and set by hand here: person.is_tag_manager
+# Fixture columns that are `expr:` in the live app and set by hand here: person.is_project_manager
 # (project.group_project_manager), tag.on_project (the tag is on a project), tag.label.
 fixtures: tags
 vars:

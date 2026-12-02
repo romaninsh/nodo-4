@@ -16,7 +16,7 @@ body: |
   let me = session.uid;
   if me == () { fail("Sign in first"); }
   let person = table("person").get(me);
-  let no = tg::refusal(row, me, person != () && person.is_tag_manager == true);
+  let no = tg::refusal(row, me, person != () && person.is_project_manager == true);
   if no != () { fail(no); }
   let id = parse_int(`${row.id}`);
   // Counted from the links (this action lifts the to-do row rule to see project tasks).

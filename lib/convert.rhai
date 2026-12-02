@@ -11,7 +11,7 @@ fn pickable(project, person) {
     if project == () || person == () { return false; }
     if project.active != true || project.is_template == true || project.is_internal == true { return false; }
     if project.company_id != () && !acc::has_id(person.company_ids, project.company_id) { return false; }
-    person.is_tag_manager == true || project.privacy_visibility == "employees" || project.privacy_visibility == "portal"
+    person.is_project_manager == true || project.privacy_visibility == "employees" || project.privacy_visibility == "portal"
         || acc::has_id(project.member_ids, person.id)
 }
 

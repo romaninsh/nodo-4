@@ -21,7 +21,17 @@ body: |
   // Odoo keeps the language on the partner (res_users inherits it); English when unset (Q-T7).
   let partner = table("partner").get(person.partner_id);
   let lang = if partner == () || partner.lang == () || partner.lang == "" { "en_US" } else { partner.lang };
-  let token = session.create(id, #{ uid: uid, name: person.login, lang: lang });
+  // The facts the access rules read, once per sign-in (a group or company change applies at
+  // the next sign-in): Odoo's partner, companies and Project groups.
+  let me = table("person").get(uid);
+  if me == () { fail("Wrong login or password"); }
+  let token = session.create(id, #{
+    uid: uid, name: person.login, lang: lang,
+    partner_id: person.partner_id,
+    company_ids: me.company_ids,
+    is_project_manager: me.is_project_manager == true,
+    is_project_user: me.is_project_user == true,
+  });
 
   // ensure_my_columns for the verified person (this run is still signed out, so the
   // action can't be called; the datasource rule excepts sign_in for this one write).

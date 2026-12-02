@@ -17,9 +17,11 @@ columns:
   - { name: notification_type, type: string }
   # Has base.group_user_regular (the To-do group), as odoo_user's sign-in check: only such
   # colleagues can be @mentioned or added as followers (chunk 03, Q-C3).
-  # Has project.group_project_manager (Odoo's tags_manager_rule): may change any tag, also tags a
-  # project uses; others only tags they created that no project uses (chunk 06, recolour.md).
-  - name: is_tag_manager
+  # Has project.group_project_manager: reads every project task of its companies, and (Odoo's
+  # tags_manager_rule) may change any tag, also tags a project uses; others only tags they
+  # created that no project uses (chunk 06, recolour.md). The access rules read the same fact
+  # from the session (set at sign-in), not from here.
+  - name: is_project_manager
     type: bool
     label: Project manager
     expr: >-

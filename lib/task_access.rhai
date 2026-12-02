@@ -14,14 +14,14 @@ fn has_id(list, id) {
 // Odoo's task rules for an internal user on a task with a project: "write" (a project user or
 // manager who can read it), "read" (any other employee who can read it) or () (no access).
 // `t` carries project_id, company_id, is_template, project_privacy and project_member_ids
-// (table `task` or `todo_detail`); `person` is a `person` row (is_tag_manager = project
-// manager, is_project_user, company_ids); `assignee` / `follower` say whether I am one.
+// (table `task` or `todo_detail`); `person` is a `person` row (is_project_manager,
+// is_project_user, company_ids); `assignee` / `follower` say whether I am one.
 // Templates are never readable here, as the SQL rule on `task` (`is_template IS NOT TRUE`).
 fn task_level(t, person, assignee, follower) {
     if t == () || person == () || t.project_id == () { return (); }
     if t.is_template == true { return (); }
     if t.company_id != () && !has_id(person.company_ids, t.company_id) { return (); }
-    if person.is_tag_manager == true { return "write"; }
+    if person.is_project_manager == true { return "write"; }
     let readable = t.project_privacy == "employees" || t.project_privacy == "portal"
         || has_id(t.project_member_ids, person.id) || assignee || follower;
     if !readable { return (); }

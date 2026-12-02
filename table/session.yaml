@@ -8,4 +8,10 @@ columns:
   - { name: uid, type: int }
   - { name: name, type: string, flags: [title] }
   - { name: lang, type: string, label: Language }
+  # Read once at sign-in for the access rules (a group or company change applies at the next
+  # sign-in, agents/README.md Decisions 2026-12-02).
+  - { name: partner_id, type: int, label: Partner }
+  - { name: company_ids, type: json, label: Companies }
+  - { name: is_project_manager, type: bool, label: Project manager }
+  - { name: is_project_user, type: bool, label: Project user }
   - { name: expires_at, type: string }

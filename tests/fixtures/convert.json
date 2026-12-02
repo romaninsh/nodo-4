@@ -50,7 +50,7 @@
    "notification_type": "email",
    "is_regular": true,
    "signature": "<div>Mitchell Admin</div>",
-   "is_tag_manager": true,
+   "is_project_manager": true,
    "is_project_user": true,
    "company_ids": [
     1,
@@ -70,7 +70,7 @@
    "notification_type": "email",
    "is_regular": true,
    "signature": "<div>Mr Demo</div>",
-   "is_tag_manager": false,
+   "is_project_manager": false,
    "is_project_user": true,
    "company_ids": [
     1,
@@ -90,7 +90,7 @@
    "notification_type": "email",
    "is_regular": false,
    "signature": "<div>Mrs Light</div>",
-   "is_tag_manager": false,
+   "is_project_manager": false,
    "is_project_user": false,
    "company_ids": [
     1
@@ -107,7 +107,7 @@
    "company_id": 1,
    "notification_type": "email",
    "is_regular": false,
-   "is_tag_manager": false,
+   "is_project_manager": false,
    "is_project_user": false,
    "company_ids": [
     1
@@ -124,7 +124,7 @@
    "company_id": 1,
    "notification_type": "inbox",
    "is_regular": true,
-   "is_tag_manager": false,
+   "is_project_manager": false,
    "is_project_user": false,
    "company_ids": [
     1

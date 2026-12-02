@@ -170,17 +170,46 @@
   on the key that was written and sets the other in a `before:` (`set("task_user", 106, …)`,
   `set(plumber, #{ project_privacy: … })`), with a comment saying why.
 
-## One rule fragment repeated in every chatter table
+## One rule fragment repeated in every chatter table (solved with relation rules, batch D)
 - **Wanted**: Odoo's "which project tasks may this user read" written once and used by `task`,
   `todo_detail` and the chatter's tables (message, follower, notification, reaction, …).
-- **Happened**: datasource rule scripts can't `import` from `lib/` (`Module not found`), and a rule
-  can't refer to another table's rule, so the SQL (company, manager group, project privacy, team,
-  assignee, follower) is copied into each table's `with_condition`. Chunk 09 copied it into two
-  tables, its follow-up into ten more (chatter_message, message, message_partner,
-  message_attachment, follower, follower_subtype, notification, reaction, bookmark, attachment):
-  twelve copies of a ~1.4 kB SQL string, each needing 7-8 `session.uid` parameters in order.
-- **Workaround**: copy, with one comment pointing at `table/task.yaml`; `lib/task_access.rhai`
-  says the same in Rhai for the action bodies (scenario tests can't run the SQL). The chatter
-  tables' copy was written by a script from one string, so they are identical; a change to
-  Odoo's rule means editing all twelve. Wanted: a named condition fragment in the datasource
-  (or `import` in rule scripts), used by each table.
+- **Happened**: rule scripts can't `import` from `lib/` (`Module not found`), so the SQL was
+  copied into twelve tables. That is still true, but a rule doesn't need to import: it can
+  narrow through a relation, and the related table's own rule applies inside the subquery
+  (`vantage-faq` relation-rules.md); we had missed it. Since batch D (2026-12-02) only
+  `todo_detail` holds the SQL; `message`, `chatter_message`, `follower` and `attachment` narrow
+  by `t.ref("record").exists()`, their children by `t.ref("parent_message")` /
+  `t.ref("parent_follower")`. Same rows for every user (checked per table against the old SQL);
+  the query is `EXISTS (SELECT 1 FROM project_task WHERE <todo_detail's rule> AND id = res_id)`.
+- **Still true**: `todo_detail`'s rule is an OR of "a to-do I'm on" and "a task Odoo lets me
+  read", which relation closures can't say (two closures can't be OR-ed), so it stays raw SQL
+  and can't run in scenario tests; `task` keeps the task half (a rule can't reach its own table
+  through a relation).
+- **Found on the way**: a rule's `t.ref(...)` takes only a has_many. A column's has_one
+  (`references: { table: todo_detail, kind: has_one, name: record }` on `res_id`) fails with
+  ``record of mail_message isn't a has_many relation``, and a top-level has_many with
+  `foreign_key: id, narrow_via: res_id` with ``mail_message has no relation `record` ``.
+  `keys: { id: res_id }` on a top-level has_many works. Wanted: a has_one (child → parent) in
+  a rule's closure, which is what "rows of a record I may read" is, and the docs saying which
+  kinds a closure takes.
+
+## A `bool` session field reads back as `1` from a SQLite session table
+- **Wanted**: `is_project_manager` / `is_project_user` set at sign-in
+  (`session.create(id, #{ is_project_manager: true, … })`) and read in rules as
+  `session.is_project_manager == true`.
+- **Happened**: the session table (`table/session.yaml`, SQLite) declares the columns
+  `type: bool`, but a signed-in session reads them back as the integer `1`, so `== true` is
+  false: Marc's task screen said "only Project users change tasks" and Mitchell lost the
+  project manager's reach. An MCP view or access test with `{ "is_project_manager": true }`
+  doesn't show it; only a real sign-in does.
+- **Workaround**: the rules test `== true || == 1` (table/todo_detail.yaml, task.yaml,
+  project.yaml). Wanted: session fields typed by the session table's column `type:`.
+
+## Client 0.5.2's generator writes a schema its own type refuses
+- **Happened**: after a table got a `keys:` relation (`record: { kind: has_many, keys: { id:
+  res_id } }`), the web dev container regenerated `vantage.gen.ts` with
+  `hasMany.record.foreignKey: null`, and `tsc` failed in `main.tsx`: `SchemaMeta`'s
+  `foreignKey` is `string` in 0.5.2 (it is `string | null` in 0.7.4).
+- **Workaround**: `schema: schema as never` in `web/todo/src/main.tsx`, with a comment. The web
+  never traverses these relations (they exist for the access rules). Upgrading the client to
+  0.7.x removes the cast; not done in this batch.

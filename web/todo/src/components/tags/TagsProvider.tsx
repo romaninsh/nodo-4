@@ -20,7 +20,7 @@ export const TagsProvider = observer(({ uid, children }: { uid: number; children
   const toast = useToast();
   const me = String(uid);
   const people = useCollection(db.people.sort("login", "asc"));
-  const isManager = people.items.find((p) => p.id === me)?.is_tag_manager === true;
+  const isManager = people.items.find((p) => p.id === me)?.is_project_manager === true;
   const [open, setOpen] = useState(false);
 
   const model = useCallback((id: string) => db.tags.ref(id).value, [db]);

@@ -31,7 +31,7 @@
    "company_id": 1,
    "notification_type": "email",
    "is_regular": true,
-   "is_tag_manager": true
+   "is_project_manager": true
   },
   {
    "id": 5,
@@ -44,7 +44,7 @@
    "company_id": 1,
    "notification_type": "email",
    "is_regular": true,
-   "is_tag_manager": false
+   "is_project_manager": false
   },
   {
    "id": 8,
@@ -57,7 +57,7 @@
    "company_id": 1,
    "notification_type": "inbox",
    "is_regular": true,
-   "is_tag_manager": false
+   "is_project_manager": false
   }
  ],
  "personal_stage": [

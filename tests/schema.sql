@@ -6,6 +6,12 @@ CREATE TABLE IF NOT EXISTS session (
   uid        INTEGER,
   name       TEXT,
   lang       TEXT,
+  -- Read once at sign-in (a group or company change applies at the next sign-in): the
+  -- person's partner, companies (JSON list) and Project groups, for the access rules.
+  partner_id         INTEGER,
+  company_ids        TEXT,
+  is_project_manager INTEGER,
+  is_project_user    INTEGER,
   expires_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '+14 days'))
 );
 
