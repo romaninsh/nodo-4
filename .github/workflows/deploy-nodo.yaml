@@ -99,7 +99,7 @@ jobs:
             --add-cloudsql-instances "$INSTANCE" \
             --min-instances 0 --max-instances 1 --concurrency 1000 --cpu 1 --memory 512Mi --cpu-boost --timeout 3600 \
             --set-env-vars "VANTAGE_PROFILE=prod" \
-            --set-secrets "SECRET_ODOO_URL=nodo-vg-pg-url:latest" \
+            --set-secrets "SECRET_ODOO_URL=nodo-vg-pg-url:latest,SECRET_MAILER_URL=nodo-vg-mailer-url:latest,SECRET_MAILER_TOKEN=nodo-vg-mailer-token:latest" \
             --startup-probe httpGet.path=/v1/ready,httpGet.port=8080,periodSeconds=2,timeoutSeconds=1,failureThreshold=60
 
       # The page, the database (/v1/ready), and a sign-in as Odoo's demo user over the WebSocket

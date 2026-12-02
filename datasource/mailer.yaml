@@ -1,8 +1,10 @@
 # yaml-language-server: $schema=./datasource-schema-1.json
 description: >-
   nodo-4's email provider, an HTTP send API (never SMTP, never Odoo's mail queue). Dev and demo:
-  Mailpit (scripts/mailpit.sh). SECRET_MAILER_URL and SECRET_MAILER_TOKEN come from the
-  profile's secrets. Another provider = new secrets plus the body in table/email_out.yaml.
+  a Mailtrap sandbox inbox, which catches every email. SECRET_MAILER_URL
+  (https://sandbox.api.mailtrap.io/api/send) and SECRET_MAILER_TOKEN (a Mailtrap API token) come
+  from the profile's secrets: Project Secrets locally, Secret Manager on Cloud Run. Another
+  provider = new secrets plus the body in table/email_out.yaml.
 type: api-client
 url: "${secret.mailer_url}"
 auth:

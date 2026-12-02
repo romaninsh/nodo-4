@@ -42,12 +42,13 @@ database. Vantage asks for it. The web board runs at the `nodo` API's address on
 container is started. `ingress.sh` builds the local session store and the email audit log
 (`data/sessions.db`).
 
-Email goes to a local mail catcher while developing: `scripts/mailpit.sh` starts Mailpit in
-Docker (container `nodo-mailpit`, UI and API on <http://127.0.0.1:8025>; `scripts/mailpit.sh
-stop` stops it, which is also how to try a failed send). The profile needs `SECRET_MAILER_URL`
-(`http://127.0.0.1:8025`) and `SECRET_MAILER_TOKEN` (any word for Mailpit), set through
-Vantage's Project Secrets, never in a committed file. For a real email provider, set its URL
-and API key there and change the request body in `table/email_out.yaml` (one expression).
+Email goes to a Mailtrap sandbox inbox, locally and on the live demo: every message is caught
+there and never reaches a real person. The profile needs `SECRET_MAILER_URL`
+(`https://sandbox.api.mailtrap.io/api/send`) and `SECRET_MAILER_TOKEN` (a Mailtrap API token),
+set through Vantage's Project Secrets locally and Secret Manager on Cloud Run, never in a
+committed file; the inbox id is the endpoint in `table/email_out.yaml`. For a real email
+provider, set its URL and API key there and change the request body in `table/email_out.yaml`
+(one expression).
 
 ## Live demo
 
