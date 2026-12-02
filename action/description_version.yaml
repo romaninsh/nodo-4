@@ -21,27 +21,7 @@ body: |
   // The text and its versions (todo_text: the board's `todo` rows don't carry them).
   let t = table("todo_text").get(tid);
   if t == () || t.project_id != () || t.parent_id != () { fail("You are not on this to-do"); }
-  if args.revision_id == () {
-    let list = [];
-    if t.html_field_history != () && t.html_field_history.description != () {
-      for r in t.html_field_history.description {
-        list.push(#{ revision_id: r.revision_id, create_date: r.create_date, create_uid: r.create_uid, create_user_name: r.create_user_name });
-      }
-    }
-    // The first version is the to-do's creator's.
-    let creator = if t.create_uid == () { () } else { table("person").get(t.create_uid) };
-    // The dialog opens on the version before the latest change: sent along, so opening
-    // Version history is one run (no second read of the same to-do).
-    let first = if list.len() == 0 { () } else { h::content_at(t.description, t.html_field_history, parse_int(`${list[0].revision_id}`)) };
-    return #{
-      revisions: list,
-      create_date: t.create_date,
-      create_user_name: if creator == () { () } else { creator["partner.name"] },
-      first_html: if first == () { () } else { html::sanitize(first) },
-    };
-  }
-  let html = h::content_at(t.description, t.html_field_history, args.revision_id);
-  if html == () { fail("That version doesn't exist"); }
-  if args.compare == true { html = h::compare(if t.description == () { "" } else { t.description }, html); }
-  // Old versions are rebuilt from stored patches: clean them before a page shows them.
-  #{ html: html::sanitize(html) }
+  // The first version is the to-do's creator's (lib/html_history.rhai version, shared with
+  // task_description_version).
+  let creator = if args.revision_id != () || t.create_uid == () { () } else { table("person").get(t.create_uid) };
+  h::version(t, args.revision_id, args.compare, if creator == () { () } else { creator["partner.name"] })

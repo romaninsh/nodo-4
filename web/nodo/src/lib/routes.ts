@@ -16,7 +16,9 @@ export const taskPath = (id: string | number) => `/project/task/${id}`;
 // P01: the projects overview, a project's board, and the board with a task's side panel.
 export const PROJECT_HOME = "/project";
 export const projectPath = (id: string | number) => `${PROJECT_HOME}/${id}`;
-export const projectTaskPanelPath = (projectId: string | number, taskId: string | number) => `${PROJECT_HOME}/${projectId}/task/${taskId}`;
+// P02 (Q-F1): a blank task page in a project; Save lands on the new task.
+export const newTaskPath = (projectId: string | number) => `${PROJECT_HOME}/${projectId}/task/new`;
+export const projectTaskPanelPath =(projectId: string | number, taskId: string | number) => `${PROJECT_HOME}/${projectId}/task/${taskId}`;
 
 // The last area used ("/" goes there; project-area.md).
 const AREA_KEY = "nodo:last-area";

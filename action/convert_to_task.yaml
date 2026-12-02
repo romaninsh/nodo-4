@@ -34,6 +34,7 @@ body: |
   import "mail/notify" as nt;
   import "task/assignees" as asg;
   import "convert" as cv;
+  import "project" as prj;
   import "sale_line" as sl;
   import "task_access" as acc;
   import "task/create" as cr;
@@ -58,7 +59,7 @@ body: |
   if author == () || author.is_project_user != true { fail("Only project users can convert to-dos"); }
   if args.project_id == () || `${args.project_id}` == "" { fail("Choose a project"); }
   let project = table("project").get(parse_int(`${args.project_id}`));
-  if !cv::pickable(project, author) { fail("That project can't be picked"); }
+  prj::require_usable(project, author);
   if project.first_stage_id == () { fail("That project has no stages"); }
   let pid = parse_int(`${project.id}`);
   let stage_id = parse_int(`${project.first_stage_id}`);
@@ -199,7 +200,7 @@ body: |
     ];
     if users.line != () { lines.push(users.line); }
     if customer != () { lines.push(#{ seq: 10, label: "Customer", old: "None", "new": customer.name }); }
-    if line != () { lines.push(#{ seq: 11, label: "Sales Order Item", old: "None", "new": line.label }); }
+    if line != () { lines.push(#{ seq: 100, label: "Sales Order Item", old: "None", "new": line.label }); }
     let parent = b::post_parent(table("message").where("model", "project.task").where("res_id", tid).list());
     let tracking = m::tracking(tid, author, lines, "stage", parent, at);
     tracking.subtype_id = 30;

@@ -30,8 +30,8 @@ body: |
   import "task_access" as acc;
   import "board" as b;
   import "odoo_mail" as m;
-  import "html_history" as h;
   import "tags" as tg;
+  import "record_fields" as rf;
   import "mail/notify" as nt;
   import "task/assignees" as asg;
   let mail = nt::handles(table("message"), table("message_partner"), table("notification"), table("follower"), table("follower_subtype"), table("person"), table("outbox"), "save_todo");
@@ -53,17 +53,10 @@ body: |
   let author = table("person").get(me);
   let at = now();
 
-  // 2. Validate and compute everything before writing anything.
-  let changes = [];
-  let new_state = ();
-  if args.name != () { changes.push(b::apply_name(t, args.name)); }
-  if args.priority != () { changes.push(b::apply_priority(t, `${args.priority}`)); }
-  if args.done != () {
-    let c = b::apply_state(t, args.done, at);
-    if c != () { new_state = c.state; }
-    changes.push(c);
-  }
-  if args.date_deadline != () {
+  // 2. Validate and compute everything before writing anything: the form's own fields as a
+  // task's (lib/record_fields.rhai), then the to-do's done check and column.
+  let deadline = rf::deadline_input(t, args.date_deadline);
+  if deadline != () {
     let tz = author["partner.tz"];
     // Odoo's words for a deadline in the author's time zone; "None" when empty.
     let label = |d| {
@@ -74,44 +67,28 @@ body: |
       }
       m::deadline_utc(d)
     };
-    let picked = if args.date_deadline == "" { () } else { b::valid_day(args.date_deadline) };
-    if args.date_deadline != "" && picked == () { fail(b::date_range_message()); }
-    let value = if picked == () { () } else { m::seconds(picked) };
-    let old = if t.date_deadline == () { () } else { m::seconds(date(t.date_deadline)) };
-    changes.push(b::apply_deadline(t, value, label.call(old), label.call(value)));
+    deadline.old_label = label.call(deadline.old);
+    deadline.new_label = label.call(deadline.value);
   }
-  let patch = #{};
-  let lines = [];
-  for c in changes {
-    if c == () { continue; }
-    if c.refuse != () { fail(c.refuse); }
-    for k in c.patch.keys() { patch[k] = c.patch[k]; }
-    lines.push(c.line);
-  }
-
-  // Assignees.
-  let add = [];
-  let remove = [];
-  if args.user_ids != () {
-    let people = #{};
-    for id in old_ids { people[`${id}`] = table("person").get(id); }
-    for raw in args.user_ids {
-      let id = parse_int(`${raw}`);
-      if people[`${id}`] == () { people[`${id}`] = table("person").get(id); }
+  let current_tags = [];
+  for l in table("todo_tag").where("project_task_id", tid).list() { current_tags.push(l.project_tags_id); }
+  // The text lives on `todo_text` (the board's `todo` rows don't carry it).
+  let tx = if args.description == () { () } else { table("todo_text").get(tid) };
+  let f = rf::fields(t, args, #{ author: author, people: table("person"), tags: table("tag"), old_ids: old_ids, current_tags: current_tags, lang: session.lang, at: at, deadline: deadline, text_row: if tx == () { #{ description: (), html_field_history: () } } else { tx } });
+  let patch = f.patch;
+  let lines = f.lines;
+  let new_state = ();
+  if args.done != () {
+    let c = b::apply_state(t, args.done, at);
+    if c != () {
+      if c.refuse != () { fail(c.refuse); }
+      new_state = c.state;
+      for k in c.patch.keys() { patch[k] = c.patch[k]; }
+      lines.push(c.line);
     }
-    let c = b::apply_users(old_ids, args.user_ids, people);
-    if c.refuse != () { fail(c.refuse); }
-    add = c.add;
-    remove = c.remove;
-    if c.line != () { lines.push(c.line); }
-    let rows = [];
-    for id in add {
-      let u = people[`${id}`];
-      u.uid = id;
-      rows.push(u);
-    }
-    add = rows;
   }
+  let add = f.add;
+  let remove = f.remove;
   let leaving = remove.contains(me);
 
   // My column (no resequence; not when I am leaving the to-do).
@@ -122,55 +99,11 @@ body: |
     if mine.stage_id != parse_int(`${stage.id}`) { stage_change = parse_int(`${stage.id}`); }
   }
 
-  // Tags: the full new set, plus new names (an existing tag by case-insensitive name first).
-  let current_tags = [];
-  for l in table("todo_tag").where("project_task_id", tid).list() { current_tags.push(l.project_tags_id); }
-  let target = [];
-  if args.tag_ids != () {
-    for raw in args.tag_ids {
-      let id = parse_int(`${raw}`);
-      if target.contains(id) { continue; }
-      if table("tag").get(id) == () { fail(`Tag ${id} doesn't exist`); }
-      target.push(id);
-    }
-  } else {
-    target = current_tags;
-  }
-  let create_tags = [];
-  let all_tags = table("tag").list();
-  for n in tg::clean_names(args.new_tags) {
-    let id = tg::find(all_tags, n.name, session.lang, ());
-    if id == () { create_tags.push(n); } else if !target.contains(id) { target.push(id); }
-  }
-  let link_add = [];
-  for id in target { if !current_tags.contains(id) { link_add.push(id); } }
-  let link_remove = [];
-  for id in current_tags { if !target.contains(id) { link_remove.push(id); } }
-
-  // Description: sanitised, a new version when it changed (no message: not tracked).
-  // The text lives on `todo_text` (the board's `todo` rows don't carry it).
-  let text = #{};
-  if args.description != () {
-    let tx = table("todo_text").get(tid);
-    let clean = html::sanitize(`${args.description}`);
-    let stored = if tx == () || tx.description == () { "" } else { tx.description };
-    let history = if tx == () { () } else { tx.html_field_history };
-    // Guard: an editor that can't keep Odoo's formatting must never save over it. A text
-    // that had checklists or inline styles and comes back with none is refused.
-    let rich = |h| h.contains("o_checklist") || h.contains("style=");
-    if clean != stored && rich.call(stored) && !rich.call(clean) {
-      fail("This change would remove the description's checklists and formatting");
-    }
-    if clean != stored {
-      text.description = clean;
-      let diff = h::make_patch(clean, stored);
-      if diff != "" {
-        let hist = if history == () { #{} } else { history };
-        hist.description = h::revision(history, diff, me, author["partner.name"], at);
-        text.html_field_history = hist;
-      }
-    }
-  }
+  // Tags and the description came from rf::fields (new tags are created below).
+  let link_add = f.link_add;
+  let link_remove = f.link_remove;
+  let create_tags = f.create_tags;
+  let text = f.text;
 
   let changed = patch.len() > 0 || text.len() > 0 || add.len() > 0 || remove.len() > 0 || stage_change != ()
     || link_add.len() > 0 || link_remove.len() > 0 || create_tags.len() > 0;

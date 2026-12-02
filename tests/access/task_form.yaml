@@ -1,0 +1,103 @@
+# P02, the full task form: the ⋮ menu's actions are offered on a task the person can read;
+# each body checks Odoo's task rules itself (lib/task_access.rhai: project users change, other
+# employees read) and the scenarios in tests/scenarios/task_form.yaml cover what they write and
+# refuse. Direct writes stay refused: a task is deleted only by delete_task, repeat settings
+# and dependencies only with their task.
+# 224 "Analyst9: convert to Office Design" (Office Design, portal: every employee reads it).
+app: nodo
+table: task
+cases:
+  - name: Mitchell is offered Duplicate on a task
+    as: users.admin
+    record: { id: 224 }
+    action: duplicate_task
+    expect: offered
+
+  - name: Mitchell is offered Archive on a task
+    as: users.admin
+    record: { id: 224 }
+    action: archive_task
+    expect: offered
+
+  - name: Mitchell is offered Unarchive on a task
+    as: users.admin
+    record: { id: 224 }
+    action: unarchive_task
+    expect: offered
+
+  - name: Mitchell is offered Delete on a task
+    as: users.admin
+    record: { id: 224 }
+    action: delete_task
+    expect: offered
+
+  - name: Mitchell is offered the version history on a task
+    as: users.admin
+    record: { id: 224 }
+    action: task_description_version
+    expect: offered
+
+  - name: Marc (a project user) is offered Duplicate on a task he can read
+    as: users.demo
+    record: { id: 224 }
+    action: duplicate_task
+    expect: offered
+
+  - name: Marc is offered Delete on a task he can read
+    as: users.demo
+    record: { id: 224 }
+    action: delete_task
+    expect: offered
+
+  - name: Nobody deletes a task directly
+    as: users.admin
+    record: { id: 224 }
+    delete: true
+    expect: refused
+
+  - name: Nobody adds a task directly
+    as: users.admin
+    insert: { name: "Task probe", project_id: 1, stage_id: 1 }
+    expect: refused
+
+  - name: Nobody writes repeat settings directly
+    table: task_recurrence
+    as: users.admin
+    insert: { repeat_interval: 1, repeat_unit: week, repeat_type: forever }
+    expect: refused
+
+  - name: Nobody removes a dependency directly
+    table: task_dependency
+    as: users.admin
+    record: { id: "237:235" }
+    delete: true
+    expect: refused
+
+  # Contacts follow Odoo's partner rule: no company, or one of my companies (security review,
+  # P02). Both sign-in identities belong to all three companies, so the refusal of another
+  # company's contact (111 Lone Star Furnishings, company 2) is checked as a session with
+  # company_ids [1] (run_data_script app nodo: 114 rows, 111 absent; with [1, 2, 3]: 115).
+  - name: Marc reads a contact without a company
+    table: partner
+    as: users.demo
+    record: { id: 12 }
+    read: { visible: true }
+
+  - name: Marc reads a contact of his company
+    table: partner
+    as: users.demo
+    record: { id: 95 }
+    read: { visible: true }
+
+  - name: Marc reads a contact of his second company
+    table: partner
+    as: users.demo
+    record: { id: 111 }
+    read: { visible: true }
+
+  - name: Customers are read, never written, through the task form
+    table: partner
+    as: users.demo
+    record: { id: 12 }
+    patch: { phone: "000" }
+    expect: refused

@@ -4,7 +4,7 @@ import { observer, useConnection } from "@vantage-ui/client/react";
 import { auth } from "./auth";
 import { SignIn } from "./pages/SignIn";
 import { Shell } from "./pages/Shell";
-import { PROJECT_HOME, TODO_HOME, lastArea, projectPath, projectTaskPanelPath, taskPath, viewPath } from "./lib/routes";
+import { PROJECT_HOME, TODO_HOME, lastArea, newTaskPath, projectPath, projectTaskPanelPath, taskPath, viewPath } from "./lib/routes";
 const TaskPage = lazy(() => import("./pages/TaskPage").then((m) => ({ default: m.TaskPage })));
 // The Project area loads only when opened (the To-do board stays light on a phone).
 const ProjectsPage = lazy(() => import("./pages/ProjectsPage").then((m) => ({ default: m.ProjectsPage })));
@@ -58,6 +58,8 @@ export const App = observer(() => {
       {/* P01: the projects overview and a project's board (with a task's side panel). */}
       <Route path={PROJECT_HOME} element={<Suspense fallback={<p className="p-6">Loading…</p>}><ProjectOnly uid={uid}><ProjectsPage uid={uid} onSignedOut={refresh} /></ProjectOnly></Suspense>} />
       <Route path={projectPath(":projectId")} element={<Suspense fallback={<p className="p-6">Loading…</p>}><ProjectOnly uid={uid}><ProjectBoard uid={uid} onSignedOut={refresh} /></ProjectOnly></Suspense>} />
+      {/* P02 (Q-F1): a blank task page in a project (a static "new" wins over :taskId). */}
+      <Route path={newTaskPath(":projectId")} element={<Suspense fallback={<p className="p-6">Loading…</p>}><ProjectOnly uid={uid}><TaskPage uid={uid} creating /></ProjectOnly></Suspense>} />
       <Route path={projectTaskPanelPath(":projectId", ":taskId")} element={<Suspense fallback={<p className="p-6">Loading…</p>}><ProjectOnly uid={uid}><ProjectBoard uid={uid} onSignedOut={refresh} /></ProjectOnly></Suspense>} />
       {/* The old addresses (before the areas), kept for links and bookmarks. */}
       <Route path="/list" element={<Moved to={viewPath("list")} />} />

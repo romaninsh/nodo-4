@@ -67,29 +67,42 @@ fn project_followers(project) {
 // followers; one assignment notice per assignee but me; the stage's email template as an event
 // (P03 posts it). `w` is lib/task/write.rhai's handles map. Returns #{ id, events }.
 fn create_task(w, project, row, assignees, tag_ids, author, at) {
+    create_task_with(w, project, row, assignees, tag_ids, #{}, author, at)
+}
+
+// As create_task; `opts.copy` (P02, a Duplicate: Odoo's copy() with mail_create_nosubscribe
+// and mail_auto_subscribe_no_notify): the author follows only as a project follower, the "Task
+// Created" log note (m::copied) instead of the project message, nobody told, no assignment
+// notices.
+fn create_task_with(w, project, row, assignees, tag_ids, opts, author, at) {
+    let copy = opts.copy == true;
     let r = row;
     if assignees.len() > 0 { r.date_assign = m::seconds(at); }
     let id = w.tasks.insert(r);
     let me = parse_int(`${author.id}`);
 
     let pf = project_followers(project);
-    let mine = [1];
-    for f in pf { if f.partner_id == author.partner_id { mine = f.subtypes; } }
-    fl::subscribe(w.followers, w.follower_subtypes, "project.task", id, [author.partner_id], mine);
+    if !copy {
+        let mine = [1];
+        for f in pf { if f.partner_id == author.partner_id { mine = f.subtypes; } }
+        fl::subscribe(w.followers, w.follower_subtypes, "project.task", id, [author.partner_id], mine);
+    }
     for f in pf { fl::subscribe(w.followers, w.follower_subtypes, "project.task", id, [f.partner_id], f.subtypes); }
     for u in assignees {
         asg::add_assignee(w.assignees, w.personal_stages, w.followers, w.follower_subtypes, "project.task", id, u, at);
     }
     for t in tag_ids { w.task_tags.insert(#{ project_task_id: id, project_tags_id: t }); }
 
-    let created = m::created_in_project(id, project.label, author, at);
+    let created = if copy { m::copied(id, author, at) } else { m::created_in_project(id, project.label, author, at) };
     let created_id = w.messages.insert(created);
-    let told = [];
-    for f in pf { if f.task_created && f.partner_id != author.partner_id { told.push(f.partner_id); } }
-    nt::followers(w, created_id, created, told, author, at);
-    for u in assignees {
-        if parse_int(`${u.uid}`) == me { continue; }
-        nt::notify(w, m::assigned(id, r.name, u, author, at), [u], author, at);
+    if !copy {
+        let told = [];
+        for f in pf { if f.task_created && f.partner_id != author.partner_id { told.push(f.partner_id); } }
+        nt::followers(w, created_id, created, told, author, at);
+        for u in assignees {
+            if parse_int(`${u.uid}`) == me { continue; }
+            nt::notify(w, m::assigned(id, r.name, u, author, at), [u], author, at);
+        }
     }
 
     // The stage's template (New: "Request Acknowledgment"); no rating on create.

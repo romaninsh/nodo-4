@@ -1,0 +1,57 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Delete a project task and what Odoo deletes with it: its sub-tasks (Q-F4, each the same way),
+# messages (with notifications and recipients), followers (with subtypes), activities, tag
+# links, assignee rows and dependencies (lib/mail/records.rhai, shared with delete_todo; the
+# database clears sales order lines' link and cascades the rest); the repeat settings when no
+# other task uses them. Refused with time logged (Odoo's own refusal) and, while files are
+# postponed, with files attached; refused whole when a sub-task is one I can't change
+# (security review, P02). The page goes back to the project's board.
+# Spec: agents/chunks/P02-task-form/notes/duplicate-archive-delete.md.
+# atomic: the task, its sub-tasks and their rows go together, or nothing goes.
+kind: script
+label: Delete
+table: task
+atomic: true
+body: |
+  import "task_access" as acc;
+  import "mail/records" as rec;
+  import "mail/notify" as nt;
+  let c = acc::task_to_change(table("task"), table("task_user"), table("follower"), table("person"), row.id, session.uid);
+  let t = c.t;
+
+  // The task and every sub-task under it, breadth first (deleted deepest first).
+  let all = [t];
+  let i = 0;
+  while i < all.len() {
+    for s in table("task").where("parent_id", parse_int(`${all[i].id}`)).list() { all.push(s); }
+    i += 1;
+  }
+  let subtasks = [];
+  for k in 1..all.len() { subtasks.push(all[k]); }
+  acc::require_subtasks_change(table("task_user"), table("follower"), subtasks, c.author, "deleted");
+  for x in all {
+    if x.has_timesheets == true { fail("Time is logged on this task, so it can't be deleted"); }
+    if x.has_files == true { fail("This task has files attached, so it can't be deleted here yet"); }
+  }
+  let mail = nt::handles(table("message"), table("message_partner"), table("notification"), table("follower"), table("follower_subtype"), table("person"), table("outbox"), "delete_task");
+  let recurrences = [];
+  let n = all.len();
+  while n > 0 {
+    n -= 1;
+    let x = all[n];
+    let xid = parse_int(`${x.id}`);
+    rec::delete_mail(mail, table("activity"), "project.task", xid);
+    for l in table("task_tag").where("project_task_id", xid).list() { table("task_tag").delete(l.id); }
+    for r in table("task_user").where("task_id", xid).list() { table("task_user").delete(r.id); }
+    for d in table("task_dependency").where("task_id", xid).list() { table("task_dependency").delete(d.id); }
+    for d in table("task_dependency").where("depends_on_id", xid).list() { table("task_dependency").delete(d.id); }
+    if x.recurrence_id != () { recurrences.push(parse_int(`${x.recurrence_id}`)); }
+    table("task").delete(xid);
+  }
+  // The last task of a repeat deletes its settings.
+  for rid in recurrences {
+    if table("task").where("recurrence_id", rid).count() == 0 && table("task_recurrence").get(rid) != () {
+      table("task_recurrence").delete(rid);
+    }
+  }
+  #{ deleted: c.tid, project_id: t.project_id, subtasks: all.len() - 1 }

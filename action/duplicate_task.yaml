@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Duplicate a project task as Odoo's copy() writes it (task 250 → 251): "<title> (copy)" in the
+# same project and stage with what Odoo copies (lib/task/copy.rhai), its tags and active
+# assignees, the project's followers, ONE "Task Created" log note, no assignment notices; its
+# own copy of the repeat settings, the dependencies both ways and the active sub-tasks (Q-F4),
+# each one I may change (refused whole otherwise: security review, P02); the stage's email
+# template as an event (P03 sends it). The page lands on the copy.
+# Spec: agents/chunks/P02-task-form/notes/duplicate-archive-delete.md.
+# atomic: the copy, its sub-tasks and their rows land together, or nothing does.
+# Returns #{ id, events }.
+kind: script
+label: Duplicate
+table: task
+atomic: true
+body: |
+  import "mail/notify" as nt;
+  import "task_access" as acc;
+  import "task/write" as wr;
+  import "task/copy" as cp;
+
+  let c = acc::task_to_change(table("task"), table("task_user"), table("follower"), table("person"), row.id, session.uid);
+  let project = table("project").get(parse_int(`${c.t.project_id}`));
+  if project == () { fail("You can't open this task"); }
+  acc::require_subtasks_change(table("task_user"), table("follower"), cp::copied_subtasks(table("task"), c.tid), c.author, "duplicated");
+  let mail = nt::handles(table("message"), table("message_partner"), table("notification"), table("follower"), table("follower_subtype"), table("person"), table("outbox"), "duplicate_task");
+  let w = wr::handles(mail, table("task"), table("task_stage"), table("project_column"), table("task_dependency"), table("project"), table("task_recurrence"), table("task_user"), table("personal_stage"), table("task_tag"), table("tag"));
+  cp::duplicate(w, project, c.t, c.author, now())

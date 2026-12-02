@@ -64,28 +64,38 @@ fn created_in_project(task_id, project_name, author, at) {
     msg
 }
 
-// "You have been assigned to <title>" for a co-assignee (written once, clean title).
-fn assigned(task_id, title, assignee, author, at) {
-    let who = escape(assignee["partner.name"]);
-    let what = escape(title);
+// A notice to chosen people (Odoo's message_notify: message_type user_notification, Note,
+// internal, threaded as a notify id, with the company and the signature) on (model, res_id).
+// `layout` is Odoo's email layout (() for mail.mail_notification_layout). The assignment,
+// transfer, follower-invite, activity and conversion notices are built on it (P02 review #3);
+// callers set `subject` and other differences on the map.
+fn user_notice(model, res_id, body, layout, author, at) {
     #{
-        model: "project.task",
-        res_id: task_id,
+        model: model,
+        res_id: res_id,
         message_type: "user_notification",
         subtype_id: 2,
         is_internal: true,
-        subject: `You have been assigned to ${title}`,
-        // Backtick strings take no escapes: the newlines come from "\n".
-        body: "<div>\n    Dear " + who + ",\n    <br><br>\n    <span style=\"margin-top:8px\">You have been assigned to the Task " + what + ".</span>\n</div>",
-        email_layout_xmlid: "mail.mail_notification_layout",
+        body: body,
+        email_layout_xmlid: if layout == () { "mail.mail_notification_layout" } else { layout },
         author_id: author.partner_id,
         email_from: email_from(author),
         reply_to: email_from(author),
         record_company_id: author.company_id,
-        message_id: notify_message_id(),
         email_add_signature: true,
+        message_id: notify_message_id(),
         date: seconds(at),
     }
+}
+
+// "You have been assigned to <title>" for a co-assignee (written once, clean title).
+fn assigned(task_id, title, assignee, author, at) {
+    let who = escape(assignee["partner.name"]);
+    let what = escape(title);
+    // Backtick strings take no escapes: the newlines come from "\n".
+    let msg = user_notice("project.task", task_id, "<div>\n    Dear " + who + ",\n    <br><br>\n    <span style=\"margin-top:8px\">You have been assigned to the Task " + what + ".</span>\n</div>", (), author, at);
+    msg.subject = `You have been assigned to ${title}`;
+    msg
 }
 
 // Q1: Odoo's inbox only, whatever the person's email setting; never a mail_mail row.
@@ -219,6 +229,19 @@ fn copied(task_id, author, at) {
     }
 }
 
+// "Task Transferred from Project <a>…</a> to <a>…</a>" for the new project's followers of its
+// "Task Created" (P02, change-project.md: Odoo's message_notify in project.task write). Same
+// shape as the conversion's notice (lib/convert.rhai converted_notice). Written from the code,
+// not checked against an Odoo row (no demo follower has "Task Created").
+// Odoo's link to a record in a message body (P05's project chatter reuses it).
+fn record_link(model, id, label) {
+    "<a href=\"#\" data-oe-model=\"" + model + "\" data-oe-id=\"" + `${id}` + "\">" + escape(label) + "</a>"
+}
+
+fn transferred(task_id, old_project, new_project, author, at) {
+    user_notice("project.task", task_id, "<p>Task Transferred from Project " + record_link("project.project", old_project.id, old_project.label) + " to " + record_link("project.project", new_project.id, new_project.label) + "</p>", (), author, at)
+}
+
 // ---------------------------------------------------------------- chunk 03, the chatter
 // Spec: agents/chunks/03-chatter/notes/send-and-log.md, followers.md.
 
@@ -345,24 +368,11 @@ fn invite(task_id, title, text, author, at) {
     let t = escape(`${text}`);
     t.replace("\r", "");
     t.replace("\n", "<br>");
-    #{
-        model: "project.task",
-        res_id: task_id,
-        message_type: "user_notification",
-        subtype_id: 2,
-        is_internal: true,
-        subject: "You’ve been added as a follower of " + title,
-        body: "<div data-oe-version=\"2.0\">" + t + "</div>",
-        email_layout_xmlid: "mail.mail_notification_invite",
-        email_add_signature: false,
-        reply_to_force_new: true,
-        author_id: author.partner_id,
-        email_from: email_from(author),
-        reply_to: email_from(author),
-        record_company_id: author.company_id,
-        message_id: notify_message_id(),
-        date: seconds(at),
-    }
+    let msg = user_notice("project.task", task_id, "<div data-oe-version=\"2.0\">" + t + "</div>", "mail.mail_notification_invite", author, at);
+    msg.subject = "You’ve been added as a follower of " + title;
+    msg.email_add_signature = false;
+    msg.reply_to_force_new = true;
+    msg
 }
 
 // Follower rows and default subtypes: lib/mail/followers.rhai.
@@ -452,23 +462,9 @@ fn us_date(d) {
 // person rows; `deadline` the activity's date.
 fn activity_assigned(task_id, res_name, summary, assignee, author, deadline, at) {
     let body = "<div style=\"margin:0px; padding:0px; font-size:13px\">\n    \n    Dear <span>" + text_escape(assignee["partner.name"]) + "</span>,\n    <br><br>\n    <p>\n        <span>" + text_escape(author["partner.name"]) + "</span>\n        has just assigned you the following activity on document\n        \"" + text_escape(res_name) + "\" (Task):\n        </p><ul>\n            <li>\n                <span>" + text_escape(summary) + "</span>\n                - deadline: <span>" + us_date(deadline) + "</span>\n            </li>\n        </ul>\n    \n</div>";
-    #{
-        model: "project.task",
-        res_id: task_id,
-        message_type: "user_notification",
-        subtype_id: 2,
-        is_internal: true,
-        subject: "\"" + res_name + ": " + summary + "\" assigned to you",
-        body: body,
-        email_layout_xmlid: "mail.mail_notification_layout",
-        author_id: author.partner_id,
-        email_from: email_from(author),
-        reply_to: email_from(author),
-        record_company_id: author.company_id,
-        email_add_signature: true,
-        message_id: notify_message_id(),
-        date: seconds(at),
-    }
+    let msg = user_notice("project.task", task_id, body, (), author, at);
+    msg.subject = "\"" + res_name + ": " + summary + "\" assigned to you";
+    msg
 }
 
 // The done message's body (template mail.message_activity_done), as messages 5216-5219.

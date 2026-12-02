@@ -3,6 +3,7 @@
 // assignees-and-tags.md, description.md, stage-bar.md.
 
 import type { NewTag } from "./tags";
+import type { SaveStatus } from "./useRecordForm";
 
 export type FormValues = {
   name: string;
@@ -30,11 +31,8 @@ export const EMPTY: FormValues = {
   description: "",
 };
 
-export type SaveState =
-  | { kind: "saved" }
-  | { kind: "pending" } // changed, waiting for the 1 s pause
-  | { kind: "saving" }
-  | { kind: "error"; message: string; field?: Field; badId?: string };
+// The form's save status (lib/useRecordForm.ts).
+export type SaveState = SaveStatus<Field>;
 
 const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
 

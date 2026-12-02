@@ -542,6 +542,69 @@
       "name_local": "Cancelled",
       "sequence": 30,
       "fold": true
+    },
+    {
+      "id": "2:1",
+      "project_id": 2,
+      "type_id": 1,
+      "label": "New",
+      "name_local": "New",
+      "sequence": 1,
+      "fold": false
+    },
+    {
+      "id": "2:2",
+      "project_id": 2,
+      "type_id": 2,
+      "label": "In Progress",
+      "name_local": "In Progress",
+      "sequence": 10,
+      "fold": false
+    },
+    {
+      "id": "2:3",
+      "project_id": 2,
+      "type_id": 3,
+      "label": "Done",
+      "name_local": "Done",
+      "sequence": 20,
+      "fold": false
+    },
+    {
+      "id": "2:4",
+      "project_id": 2,
+      "type_id": 4,
+      "label": "Cancelled",
+      "name_local": "Cancelled",
+      "sequence": 30,
+      "fold": true
+    },
+    {
+      "id": "13:1",
+      "project_id": 13,
+      "type_id": 1,
+      "label": "New",
+      "name_local": "New",
+      "sequence": 1,
+      "fold": false
+    },
+    {
+      "id": "13:2",
+      "project_id": 13,
+      "type_id": 2,
+      "label": "In Progress",
+      "name_local": "In Progress",
+      "sequence": 10,
+      "fold": false
+    },
+    {
+      "id": "13:3",
+      "project_id": 13,
+      "type_id": 3,
+      "label": "Done",
+      "name_local": "Done",
+      "sequence": 20,
+      "fold": false
     }
   ],
   "board_task": [
@@ -593,6 +656,68 @@
       "project_id": 1,
       "stage_id": 2,
       "state": "01_in_progress"
+    }
+  ],
+  "sale_line": [
+    {
+      "id": 71,
+      "order_id": 35,
+      "order_name": "S00035",
+      "order_date": "2026-11-09T00:45:11Z",
+      "order_partner_id": 10,
+      "order_commercial_partner_id": 10,
+      "invoice_commercial_partner_id": 10,
+      "shipping_commercial_partner_id": 10,
+      "customer_name": "Acme Corporation",
+      "sequence": 2,
+      "name": "",
+      "product_label": "Senior Architect (Invoice on Timesheets)",
+      "is_service": true,
+      "is_expense": null,
+      "state": "sale",
+      "remaining_hours": 0,
+      "company_id": 1,
+      "display_type": null
+    },
+    {
+      "id": 78,
+      "order_id": 36,
+      "order_name": "S00036",
+      "order_date": "2026-10-26T00:45:11Z",
+      "order_partner_id": 12,
+      "order_commercial_partner_id": 12,
+      "invoice_commercial_partner_id": 12,
+      "shipping_commercial_partner_id": 12,
+      "customer_name": "Ready Mat",
+      "sequence": 1,
+      "name": "",
+      "product_label": "Customer Care (Prepaid Hours)",
+      "is_service": true,
+      "is_expense": null,
+      "state": "sale",
+      "remaining_hours": 134,
+      "company_id": 1,
+      "display_type": null
+    },
+    {
+      "id": 86,
+      "order_id": 38,
+      "order_name": "S00038",
+      "order_date": "2026-11-28T00:45:11Z",
+      "order_partner_id": 10,
+      "order_commercial_partner_id": 10,
+      "invoice_commercial_partner_id": 10,
+      "shipping_commercial_partner_id": 10,
+      "customer_name": "Acme Corporation",
+      "sequence": 1,
+      "name": "",
+      "product_label": "Elevator Installation",
+      "is_service": true,
+      "is_expense": null,
+      "state": "sale",
+      "remaining_hours": 15,
+      "company_id": 1,
+      "display_type": null
     }
   ]
 }

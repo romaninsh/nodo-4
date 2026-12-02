@@ -1,7 +1,9 @@
 import { type ReactNode, type RefObject } from "react";
 import { observer, useCollection } from "@vantage-ui/client/react";
-import { LogOut, Plus, Search } from "lucide-react";
+import { ChevronDown, LogOut, Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { AreaSwitcher } from "@/components/AreaSwitcher";
 import { useMedia } from "@/lib/useMedia";
@@ -15,6 +17,7 @@ export const ProjectShell = observer(
     uid,
     title,
     onNew,
+    onNewPage,
     search,
     onSearch,
     searchPlaceholder,
@@ -27,6 +30,7 @@ export const ProjectShell = observer(
     uid: number;
     title: ReactNode;
     onNew?: () => void;
+    onNewPage?: () => void;
     search: string;
     onSearch: (v: string) => void;
     searchPlaceholder: string;
@@ -51,9 +55,24 @@ export const ProjectShell = observer(
         <header className="flex flex-wrap items-center gap-2 border-b bg-card px-3 py-2">
           <AreaSwitcher current="project" show phone={phone} />
           {onNew && (
-            <Button size="sm" className="max-md:h-11" onClick={onNew}>
-              <Plus className="size-4" /> New
-            </Button>
+            <span className="flex items-center">
+              <Button size="sm" className={cn("max-md:h-11", onNewPage && "rounded-r-none")} onClick={onNew}>
+                <Plus className="size-4" /> New
+              </Button>
+              {/* P02 (Q-F1): New stays the quick add; the menu opens a blank full page. */}
+              {onNewPage && (
+                <DropdownMenu modal={false}>
+                  <DropdownMenuTrigger asChild>
+                    <Button size="sm" className="rounded-l-none border-l border-primary-foreground/30 px-1.5 max-md:h-11" aria-label="More ways to add">
+                      <ChevronDown className="size-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="z-[60]">
+                    <DropdownMenuItem onSelect={onNewPage}>New task on its own page</DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
+            </span>
           )}
           <h1 className="flex min-w-0 items-center gap-1 text-lg font-semibold">{title}</h1>
           <label className="relative min-w-40 flex-1 md:max-w-md">

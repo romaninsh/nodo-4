@@ -80,6 +80,9 @@ invariants:
       - { type: action, name: create_todo, when: 'session.uid != ()' }
       - { type: action, name: save_todo, when: 'session.uid != ()' }
       - { type: action, name: multi_edit, when: 'session.uid != ()' }
+      # P02, the full task form: each body checks Odoo's task rules itself (lib/task_access.rhai).
+      - { type: action, name: create_task, when: 'session.uid != ()' }
+      - { type: action, name: duplicate_task, when: 'session.uid != ()' }
 hook:
   normalise: |
     if session != () && session.uid != () {

@@ -1,17 +1,16 @@
 # yaml-language-server: $schema=./action-schema-1.json
-# The task screen's Save (chunk 09, the user's Q-V7): the fields a to-do also edits (title,
-# stars, assignees, tags, deadline, description) on a project task, saved the way Odoo saves a
-# task: only the changed fields, the row stamped, assignee rows with their personal stage,
-# followers and notices for new assignees, new tags, a description version, and ONE tracking
-# note (Title, Priority, Assignees, Deadline in Odoo's order). P01: the side panel's stage bar
-# and state menu save here too, through the board's stage writer (lib/task/stage.rhai): the
-# message is then posted (Stage Changed, or the state's subtype), followers told, the stage's
-# email template and rating request queued as events, the tasks waiting on it updated.
-# Customer, project and the sales order item stay read-only. Who may save: Odoo's task
-# rules (lib/task_access.rhai): project users and managers on a task they can read.
-# Spec: agents/chunks/09-convert/notes/task-screen.md; mockups/task.html;
-# agents/chunks/P01-boards/notes/task-panel.md, move-task.md. Same helpers as save_todo
-# (lib/board.rhai). Returns #{ id, write_date, events }.
+# The task form's Save (chunk 09, P01 panel, P02 full form): only the changed fields, saved the
+# way Odoo saves a task: the form's own fields through lib/task/write.rhai `fields` (title,
+# stars, assignees with their personal column, followers and notices, tags, deadline,
+# description with its version); P02: the project (lib/task/move.rhai: company, customer, sales
+# order item, milestone, stage kept or reset, the new project's followers, the transfer notice,
+# sub-tasks along) and the customer (phone and sales order item follow); the stage bar and
+# state menu through the one stage writer (lib/task/write.rhai `write`). ONE tracking message
+# for the whole save, in Odoo's field order. Who may save: Odoo's task rules
+# (lib/task_access.rhai): project users and managers on a task they can read.
+# Spec: agents/chunks/09-convert/notes/task-screen.md; agents/chunks/P01-boards/notes/
+# task-panel.md, move-task.md; agents/chunks/P02-task-form/notes/change-project.md, customer.md.
+# Returns #{ id, write_date, events, next, moved }.
 kind: script
 label: Save task
 table: task
@@ -28,38 +27,64 @@ params:
   # P01: the panel's stage bar and state menu.
   stage_id: { type: int, required: false }
   state: { type: string, required: false }
+  # P02: another project (never none, Q-F2); another customer (0 clears it).
+  project_id: { type: int, required: false }
+  partner_id: { type: int, required: false }
 body: |
-  import "board" as b;
   import "odoo_mail" as m;
-  import "html_history" as h;
-  import "tags" as tg;
   import "mail/notify" as nt;
-  import "task/assignees" as asg;
   import "task/stage" as st;
   import "task_access" as acc;
   import "task/write" as wr;
+  import "task/move" as mv;
+  import "record_fields" as rf;
 
-  let me = session.uid;
-  if me == () { fail("Sign in first"); }
-  let tid = parse_int(`${row.id}`);
-  let t = table("task").get(tid);
-  if t == () || t.project_id == () { fail("You can't open this task"); }
-  let author = table("person").get(me);
   // Odoo's task rules (lib/task_access.rhai): project users and managers on a task they read.
-  acc::require_task_write(table("task_user"), table("follower"), t, author);
-  let rels = table("task_user").where("task_id", tid).list();
+  let c = acc::task_to_change(table("task"), table("task_user"), table("follower"), table("person"), row.id, session.uid);
+  let me = session.uid;
+  let tid = c.tid;
+  let t = c.t;
+  let author = c.author;
+  if t.active == false { fail("This task is archived: unarchive it to change it"); }
   let old_ids = [];
-  for r in rels { old_ids.push(parse_int(`${r.user_id}`)); }
+  for r in table("task_user").where("task_id", tid).list() { old_ids.push(parse_int(`${r.user_id}`)); }
+  let current_tags = [];
+  for l in table("task_tag").where("project_task_id", tid).list() { current_tags.push(parse_int(`${l.project_tags_id}`)); }
   let at = now();
 
-  let changes = [];
-  if args.name != () {
-    let c = b::apply_name(t, args.name);
-    if c != () && c.refuse != () { fail("Give the task a title"); }
-    changes.push(c);
+  let mail = nt::handles(table("message"), table("message_partner"), table("notification"), table("follower"), table("follower_subtype"), table("person"), table("outbox"), "save_task");
+  let w = wr::handles(mail, table("task"), table("task_stage"), table("project_column"), table("task_dependency"), table("project"), table("task_recurrence"), table("task_user"), table("personal_stage"), table("task_tag"), table("tag"));
+  w = mv::with_sales(w, table("partner"), table("sale_line"));
+
+  // P02: the project first, then the customer on the (new) project (Odoo applies the values
+  // together; an explicit customer wins over the project's).
+  let move = ();
+  let old_project = table("project").get(parse_int(`${t.project_id}`));
+  let project = old_project;
+  let after = t;
+  if args.project_id != () && `${args.project_id}` != "" {
+    let pid = parse_int(`${args.project_id}`);
+    if pid == 0 { fail("A task always belongs to a project: pick another one"); }
+    let picked = table("project").get(pid);
+    move = mv::project_change(w, t, picked, author, at);
+    if move != () { project = picked; after = move.task; }
   }
-  if args.priority != () { changes.push(b::apply_priority(t, `${args.priority}`)); }
-  if args.date_deadline != () {
+  let owner = ();
+  if args.partner_id != () && `${args.partner_id}` != "" {
+    let cid = parse_int(`${args.partner_id}`);
+    let customer = if cid == 0 { () } else { table("partner").get(cid) };
+    if cid != 0 && customer == () { fail("That customer doesn't exist"); }
+    owner = mv::customer_change(w, after, project, customer, at);
+    if owner != () {
+      after.partner_id = owner.patch.partner_id;
+      after.partner_name = if customer == () { () } else { customer.name };
+    }
+  }
+  let moves = mv::merge(if move == () { () } else { #{ patch: move.patch, lines: move.lines } }, owner);
+
+  // The form's own fields (lib/record_fields.rhai, shared with save_todo and create_task).
+  let deadline = rf::deadline_input(t, args.date_deadline);
+  if deadline != () {
     let tz = author["partner.tz"];
     let label = |d| {
       if d == () { return "None"; }
@@ -69,19 +94,19 @@ body: |
       }
       m::deadline_utc(d)
     };
-    let picked = if args.date_deadline == "" { () } else { b::valid_day(args.date_deadline) };
-    if args.date_deadline != "" && picked == () { fail(b::date_range_message()); }
-    let value = if picked == () { () } else { m::seconds(picked) };
-    let old = if t.date_deadline == () { () } else { m::seconds(date(t.date_deadline)) };
-    changes.push(b::apply_deadline(t, value, label.call(old), label.call(value)));
+    deadline.old_label = label.call(deadline.old);
+    deadline.new_label = label.call(deadline.value);
   }
-  // P01: the panel's stage bar and state menu, through the board's stage writer
-  // (lib/task/write.rhai): one tracking message for the whole save, as Odoo's form.
-  let stage_change = ();
-  let old_stage = ();
-  let new_stage = ();
+  let f = rf::fields(after, args, #{ author: author, people: table("person"), tags: table("tag"), old_ids: old_ids, current_tags: current_tags, lang: session.lang, at: at, deadline: deadline, title_refusal: "Give the task a title", check_company: true });
+
+  // P01: the panel's stage bar and state menu, through the stage writer: one tracking message
+  // for the whole save, as Odoo's form. A move to a project without the task's stage resets
+  // it to the project's first (lib/task/move.rhai) unless a stage of the new project is picked.
+  let stage_change = if move == () { () } else { move.stage_change };
+  let old_stage = if move == () { () } else { move.old_stage };
+  let new_stage = if move == () { () } else { move.new_stage };
   if args.stage_id != () && `${args.stage_id}` != "" {
-    new_stage = st::project_stage(table("project_column"), table("task_stage"), t.project_id, args.stage_id);
+    new_stage = st::project_stage(table("project_column"), table("task_stage"), project.id, args.stage_id);
     old_stage = if t.stage_id == () { () } else { table("task_stage").get(parse_int(`${t.stage_id}`)) };
     stage_change = st::stage_change(t, old_stage, new_stage, at);
   }
@@ -95,120 +120,30 @@ body: |
   }
   let flow = st::combine(t, stage_change, state_change);
 
-  let patch = #{};
-  let lines = [];
-  for c in changes {
-    if c == () { continue; }
-    if c.refuse != () { fail(c.refuse); }
-    for k in c.patch.keys() { patch[k] = c.patch[k]; }
-    lines.push(c.line);
+  let patch = f.patch;
+  // A task keeps its description and versions on its own row.
+  for k in f.text.keys() { patch[k] = f.text[k]; }
+  let lines = f.lines;
+  if moves != () {
+    for k in moves.patch.keys() { patch[k] = moves.patch[k]; }
+    for l in moves.lines { lines.push(l); }
   }
+  // A kept stage's re-stamped duration gives way to a stage change's.
+  if flow != () && flow.patch.duration_tracking != () { patch.remove("duration_tracking"); }
 
-  // Assignees.
-  let add = [];
-  let remove = [];
-  if args.user_ids != () {
-    let people = #{};
-    for id in old_ids { people[`${id}`] = table("person").get(id); }
-    for raw in args.user_ids {
-      let id = parse_int(`${raw}`);
-      if people[`${id}`] == () { people[`${id}`] = table("person").get(id); }
-    }
-    let c = b::apply_users(old_ids, args.user_ids, people);
-    if c.refuse != () { fail(c.refuse); }
-    // Odoo's Assignees field offers only active internal users of the task's company
-    // (project_task.py user_ids domain: company_id =? task.company_id OR company_ids in it;
-    // portal users only as project-sharing editors, which apply_users already refuses with all
-    // portal users). Odoo's write doesn't check it again, so a new assignee outside it is
-    // refused here rather than written; existing ones stay, as in Odoo.
-    for id in c.add {
-      let p = people[`${id}`];
-      let same = p.company_id != () && parse_int(`${p.company_id}`) == parse_int(`${t.company_id}`);
-      if t.company_id != () && !same && !acc::has_id(p.company_ids, t.company_id) {
-        fail(`${b::person_name(p)} can't be assigned: not in this task's company`);
-      }
-    }
-    remove = c.remove;
-    if c.line != () { lines.push(c.line); }
-    for id in c.add {
-      let u = people[`${id}`];
-      u.uid = id;
-      add.push(u);
-    }
-  }
-
-  // Tags.
-  let current_tags = [];
-  for l in table("task_tag").where("project_task_id", tid).list() { current_tags.push(parse_int(`${l.project_tags_id}`)); }
-  let target = [];
-  if args.tag_ids != () {
-    for raw in args.tag_ids {
-      let id = parse_int(`${raw}`);
-      if target.contains(id) { continue; }
-      if table("tag").get(id) == () { fail(`Tag ${id} doesn't exist`); }
-      target.push(id);
-    }
-  } else {
-    target = current_tags;
-  }
-  let create_tags = [];
-  let all_tags = table("tag").list();
-  for n in tg::clean_names(args.new_tags) {
-    let id = tg::find(all_tags, n.name, session.lang, ());
-    if id == () { create_tags.push(n); } else if !target.contains(id) { target.push(id); }
-  }
-  let link_add = [];
-  for id in target { if !current_tags.contains(id) { link_add.push(id); } }
-  let link_remove = [];
-  for id in current_tags { if !target.contains(id) { link_remove.push(id); } }
-
-  // Description: as save_todo (sanitised, a version when it changed, never dropping Odoo's
-  // formatting).
-  if args.description != () {
-    let clean = html::sanitize(`${args.description}`);
-    let stored = if t.description == () { "" } else { t.description };
-    let rich = |x| x.contains("o_checklist") || x.contains("style=");
-    if clean != stored && rich.call(stored) && !rich.call(clean) {
-      fail("This change would remove the description's checklists and formatting");
-    }
-    if clean != stored {
-      patch.description = clean;
-      let diff = h::make_patch(clean, stored);
-      if diff != "" {
-        let hist = if t.html_field_history == () { #{} } else { t.html_field_history };
-        hist.description = h::revision(t.html_field_history, diff, me, author["partner.name"], at);
-        patch.html_field_history = hist;
-      }
-    }
-  }
-
-  let changed = flow != () || patch.len() > 0 || add.len() > 0 || remove.len() > 0 || link_add.len() > 0 || link_remove.len() > 0 || create_tags.len() > 0;
+  let changed = flow != () || moves != () || rf::fields_changed(f);
   if !changed { return #{ id: tid, write_date: t.write_date }; }
 
-  // The task row: always written when anything changed (audit columns, live updates).
-  if old_ids.len() == 0 && add.len() > 0 { patch.date_assign = m::seconds(at); }
+  // The task row: always written when anything changed (audit columns, live updates). The
+  // task hook stamps write_uid itself; it is set here so a save of links alone still writes
+  // the row.
+  if old_ids.len() == 0 && f.add.len() > 0 { patch.date_assign = m::seconds(at); }
   patch.write_uid = me;
   table("task").patch(tid, patch);
-
-  for r in rels {
-    if remove.contains(parse_int(`${r.user_id}`)) { table("task_user").delete(r.id); }
-  }
-  for u in add {
-    asg::add_assignee(table("task_user"), table("personal_stage"), table("follower"), table("follower_subtype"), "project.task", tid, u, at);
-  }
-  for n in create_tags {
-    link_add.push(tg::create(table("tag"), n.name, session.lang, n.color));
-  }
-  if link_remove.len() > 0 {
-    for l in table("task_tag").where("project_task_id", tid).list() {
-      if link_remove.contains(parse_int(`${l.project_tags_id}`)) { table("task_tag").delete(l.id); }
-    }
-  }
-  for id in link_add { table("task_tag").insert(#{ project_task_id: tid, project_tags_id: id }); }
+  wr::apply_links(w, tid, f, session.lang, at);
 
   let title = if patch.name != () { patch.name } else { t.name };
-  let mail = nt::handles(table("message"), table("message_partner"), table("notification"), table("follower"), table("follower_subtype"), table("person"), table("outbox"), "save_task");
-  for u in add {
+  for u in f.add {
     if u.uid == me { continue; }
     nt::notify(mail, m::assigned(tid, title, u, author, at), [u], author, at);
   }
@@ -218,14 +153,21 @@ body: |
     if lines.len() > 0 { table("message").insert(m::tracking(tid, author, lines, (), (), at)); }
   } else {
     // A stage or state change: the save's ONE message is posted (Stage Changed, else the new
-    // state's subtype) with every line of the save, by the board's writer.
+    // state's subtype) with every line of the save, by the stage writer.
     for l in lines { flow.lines.push(l); }
-    let w = wr::handles(mail, table("task"), table("task_stage"), table("project_column"), table("task_dependency"), table("project"), table("task_recurrence"), table("task_user"), table("personal_stage"), table("task_tag"));
-    let task = t;
+    let task = after;
     task.name = title;
     let out = wr::write(w, task, flow, old_stage, new_stage, author, at);
     events = out.events;
     next = out.next;
   }
+  // P02: after a move, the new project's followers and the transfer notice; sub-tasks along.
+  let moved = ();
+  if move != () {
+    mv::follow_and_notify(w, tid, old_project, project, author, at);
+    for e in mv::carry_subtasks(w, tid, project, author, at) { events.push(e); }
+    let saved_stage = table("task").get(tid);
+    moved = #{ project_id: parse_int(`${project.id}`), project_name: project.label, stage_id: if saved_stage == () { () } else { saved_stage.stage_id } };
+  }
   let saved = table("task").get(tid);
-  #{ id: tid, write_date: if saved == () { () } else { saved.write_date }, events: events, next: next }
+  #{ id: tid, write_date: if saved == () { () } else { saved.write_date }, events: events, next: next, moved: moved }

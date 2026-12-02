@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Archive a project task at once (Q-F5: the page offers Undo): `active` false and the write
+# stamps (the task hook stamps them), nothing else and no message (Odoo's action_archive); the
+# sub-tasks shown under it (display_in_project false) go too (Q-F4), each one I may change
+# (refused whole otherwise: security review, P02).
+# Spec: agents/chunks/P02-task-form/notes/duplicate-archive-delete.md.
+# atomic: the task and its sub-tasks are archived together.
+kind: script
+label: Archive
+table: task
+atomic: true
+body: |
+  import "task_access" as acc;
+  import "task/move" as mv;
+  let c = acc::task_to_change(table("task"), table("task_user"), table("follower"), table("person"), row.id, session.uid);
+  if c.t.active == false { return #{ active: false }; }
+  let subtasks = [];
+  for s in mv::shown_under(table("task"), c.tid) { if s.active != false { subtasks.push(s); } }
+  acc::require_subtasks_change(table("task_user"), table("follower"), subtasks, c.author, "archived");
+  table("task").patch(c.tid, #{ active: false });
+  let done = [];
+  for s in subtasks {
+    let sid = parse_int(`${s.id}`);
+    table("task").patch(sid, #{ active: false });
+    done.push(sid);
+  }
+  // The sub-tasks it archived: Undo (unarchive_task subtask_ids) brings back exactly these.
+  #{ active: false, subtask_ids: done }

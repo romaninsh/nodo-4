@@ -130,6 +130,34 @@ fn content_at(current, history, revision_id) {
     if found { text } else { () }
 }
 
+// The Version History dialog's answer for a record `t` (description, html_field_history,
+// create_date) (P02: to-dos and tasks alike). Without `revision_id`: the list of versions
+// (newest first), the creation date and `creator_name`, and the version before the latest
+// change (so opening the dialog is one run). With it: that version, compared with the current
+// text when `compare`. Old versions are rebuilt from stored patches: cleaned before a page
+// shows them.
+fn version(t, revision_id, compare, creator_name) {
+    if revision_id == () {
+        let list = [];
+        if t.html_field_history != () && t.html_field_history.description != () {
+            for r in t.html_field_history.description {
+                list.push(#{ revision_id: r.revision_id, create_date: r.create_date, create_uid: r.create_uid, create_user_name: r.create_user_name });
+            }
+        }
+        let first = if list.len() == 0 { () } else { content_at(t.description, t.html_field_history, parse_int(`${list[0].revision_id}`)) };
+        return #{
+            revisions: list,
+            create_date: t.create_date,
+            create_user_name: creator_name,
+            first_html: if first == () { () } else { html::sanitize(first) },
+        };
+    }
+    let html = content_at(t.description, t.html_field_history, revision_id);
+    if html == () { fail("That version doesn't exist"); }
+    if compare == true { html = compare(if t.description == () { "" } else { t.description }, html); }
+    #{ html: html::sanitize(html) }
+}
+
 // Our comparison for the Version History dialog: `current` with the words of `old` that are
 // gone marked <del> and the new words marked <ins> (tags pass through from `current`).
 fn tokens(html) {

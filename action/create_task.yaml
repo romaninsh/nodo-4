@@ -1,0 +1,94 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# A new project task from the blank full page (P02, Q-F1: the task page's New and "New task" in
+# the board's menu), written as Odoo's form create wrote task 250: the task with the picked
+# stage (the project's first by default), the customer (the project's on a billable project,
+# or the one picked), phone, company, sales order item and access token; followers (me, the
+# project's, the assignees in their first personal column); "Task Created"; one assignment
+# notice per assignee but me; the stage's email template as an event (P03 sends it). No
+# tracking message and no description version on a create (Odoo's form create posts none).
+# The form's fields are checked by the same appliers as save_task (lib/task/write.rhai).
+# Spec: agents/chunks/P02-task-form/notes/new-task.md.
+# atomic: the task and all its rows land together.
+# Returns #{ id, events: [kinds] }.
+kind: script
+label: Create task
+atomic: true
+params:
+  project_id: { type: int }
+  stage_id: { type: int, required: false }
+  name: { type: string }
+  priority: { type: string, required: false }
+  state: { type: string, required: false }
+  user_ids: { type: array, required: false }
+  tag_ids: { type: array, required: false }
+  new_tags: { type: array, required: false }
+  # 0 or missing: the project's customer (billable projects).
+  partner_id: { type: int, required: false }
+  # ISO datetime.
+  date_deadline: { type: string, required: false }
+  description: { type: string, required: false }
+body: |
+  import "mail/notify" as nt;
+  import "tags" as tg;
+  import "task/create" as cr;
+  import "task/stage" as st;
+  import "task/write" as wr;
+  import "task/move" as mv;
+  import "task_access" as acc;
+  import "project" as prj;
+  import "sale_line" as sl;
+  import "record_fields" as rf;
+
+  let me = session.uid;
+  if me == () { fail("Sign in first"); }
+  let author = table("person").get(me);
+  acc::require_project_user(author);
+  if args.project_id == () || `${args.project_id}` == "0" { fail("Choose a project"); }
+  let project = table("project").get(parse_int(`${args.project_id}`));
+  // The project rule is lifted in this action: Odoo's list of projects I may use, checked here.
+  prj::require_usable(project, author);
+  let sid = if args.stage_id == () || `${args.stage_id}` == "" || `${args.stage_id}` == "0" { project.first_stage_id } else { args.stage_id };
+  if sid == () { fail("That project has no stages yet"); }
+  let stage = st::project_stage(table("project_column"), table("task_stage"), project.id, sid);
+  sid = parse_int(`${stage.id}`);
+  let title = if args.name == () { "" } else { `${args.name}` };
+  title.trim();
+  if title == "" { fail("Give the task a title"); }
+  let at = now();
+  let company_id = if project.company_id == () { () } else { parse_int(`${project.company_id}`) };
+
+  // The form's fields, checked as save_task checks them (a blank task as the "before").
+  let blank = #{ name: "", priority: "0", date_deadline: (), description: (), html_field_history: (), company_id: company_id, project_id: project.id };
+  // No tracking lines on a create: the labels are never shown.
+  let deadline = rf::deadline_input(blank, args.date_deadline);
+  if deadline != () { deadline.old_label = "None"; deadline.new_label = ""; }
+  let f = rf::fields(blank, args, #{ author: author, people: table("person"), tags: table("tag"), old_ids: [], current_tags: [], lang: session.lang, at: at, deadline: deadline, title_refusal: "Give the task a title", check_company: true, create: true });
+
+  // Customer: the one picked (billable projects only), else the project's.
+  let w0 = mv::with_sales(#{ partners: (), sale_lines: () }, table("partner"), table("sale_line"));
+  let customer = ();
+  if args.partner_id != () && `${args.partner_id}` != "0" && `${args.partner_id}` != "" {
+    customer = table("partner").get(parse_int(`${args.partner_id}`));
+    if customer == () { fail("That customer doesn't exist"); }
+    // Only its refusals count here (billable project, the customer's company): the item comes
+    // from task_sale_line below.
+    mv::customer_change(w0, #{ partner_id: (), company_id: company_id, sale_line_id: () }, project, customer, at);
+  } else {
+    let cid = sl::task_customer(project);
+    customer = if cid == () { () } else { table("partner").get(cid) };
+  }
+  let line = sl::task_sale_line(project, customer, company_id, table("sale_line"));
+  let row = cr::new_task_row(project, sid, title, if f.patch.priority == () { "0" } else { f.patch.priority }, customer, line, at);
+  if customer != () && customer.phone != () { row.partner_phone = customer.phone; }
+  for k in f.patch.keys() { if k != "name" && k != "priority" { row[k] = f.patch[k]; } }
+  for k in f.text.keys() { row[k] = f.text[k]; }
+  if args.state != () && `${args.state}` != "" && `${args.state}` != "01_in_progress" {
+    if !st::menu_states().contains(`${args.state}`) { fail("Pick In Progress, Changes Requested, Approved, Cancelled or Done"); }
+    row.state = `${args.state}`;
+  }
+
+  let mail = nt::handles(table("message"), table("message_partner"), table("notification"), table("follower"), table("follower_subtype"), table("person"), table("outbox"), "create_task");
+  let w = wr::handles(mail, table("task"), table("task_stage"), table("project_column"), table("task_dependency"), table("project"), table("task_recurrence"), table("task_user"), table("personal_stage"), table("task_tag"), table("tag"));
+  let tag_ids = f.link_add;
+  for n in f.create_tags { tag_ids.push(tg::create(table("tag"), n.name, session.lang, n.color)); }
+  cr::create_task(w, project, row, f.add, tag_ids, author, at)

@@ -40,3 +40,7 @@ invariants:
       # Chunk 04, activities: bodies check "I am an assignee" and that the activity is this to-do's.
       - { type: action, name: schedule_activity, when: 'session.uid != ()' }
       - { type: action, name: edit_activity, when: 'session.uid != ()' }
+      # P02, the full task form: each body checks Odoo's task rules itself (lib/task_access.rhai).
+      - { type: action, name: create_task, when: 'session.uid != ()' }
+      - { type: action, name: duplicate_task, when: 'session.uid != ()' }
+      - { type: action, name: delete_task, when: 'session.uid != ()' }

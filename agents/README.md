@@ -323,8 +323,26 @@ Records added or changed in the Odoo demo while studying features (and by our pr
   Its copy 251 (Duplicate: followers 761-763, messages 5410-5411, notification 367, mail_mail
   326) archived, unarchived and deleted in Odoo: all its rows gone. Screenshots in
   agents/chunks/P02-task-form/shots/
+- P02 implementer (2026-12-02 04:27-04:31), by nodo's web in its own isolated tab as Mitchell
+  (closed after): project.task 252 "ImplP02: throwaway form task" created from the blank page in
+  Office Design (Task Created 5412, outbox stage_template event), moved to R&D (5413), to AGR
+  (5414: Acme, line 71), customer Ready Mat (5415: line 78 / order 36); its copy 253 (Duplicate,
+  "Task Created" note) archived, Undo, deleted from the page; a card-menu copy 255 deleted from
+  the panel; then 252 deleted. Rows of 252-255 (task, messages, followers, assignee rows) all
+  gone ✓. To-do 254 "ImplP02 panel check" created, renamed (Ctrl+S / Alt+S, message 5418) and
+  deleted from the to-do panel (to-do panel behaviour check), gone ✓. nodo's SQLite outbox got
+  the stage_template events of 252's create (pending, nothing sent)
 
 ## Decisions
+- **Rule exceptions (the user, 2026-12-02, P02 review #1):** keep the write-only table rules
+  (no Step A). The raw-SQL root rules (task, todo, todo_detail, todo_text, project, activity,
+  mail_mail, partner, datasource/odoo.yaml) share one list,
+  `lib/access/body_checked_actions.yaml`, via `exceptions: !include`: a new body-checked action
+  is one line there (the loader accepts the file under `lib/`).
+- **Write-only rules stay (the user, 2026-12-02, P02 architecture review):** keep the "written by
+  nodo's actions only" table rules as defence in depth (not Step A). Stop the exception growth with
+  ONE shared list of body-checked actions included where needed (Step B). The task-rule redesign as
+  relations (Step C) is a spike in its own PR before P04.
 - **Autonomous run (the user, 2026-12-02 night, after merging P01 #20):** carry on with P02 and the
   rest of Project, then CRM, one part and one PR at a time, as planned; questions still get
   answered. Reuse rule stays; architect at the vantage-rebuild 7b milestones. If commit signing

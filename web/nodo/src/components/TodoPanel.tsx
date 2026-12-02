@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { plainError } from "@/lib/errors";
-import { useBlocker, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 import { observer, useCollection, useRecord } from "@vantage-ui/client/react";
 import { useMedia } from "@/lib/useMedia";
 import { Chatter } from "@/components/chatter/Chatter";
@@ -25,7 +25,9 @@ function saveDraft(id: string | undefined, d: Draft) {
 import { cn } from "@/lib/utils";
 import { stageName } from "@/lib/columns";
 import { idList } from "@/lib/format";
-import { EMPTY, changed, unsaved, fieldOf, revisionsOf, same, toArgs, type Edits, type Field, type FormValues, type Revision, type SaveState } from "@/lib/todoForm";
+import { EMPTY, fieldOf, revisionsOf, same, toArgs, type Edits, type FormValues, type Revision } from "@/lib/todoForm";
+import { useRecordForm } from "@/lib/useRecordForm";
+import { useVersionHistory } from "@/lib/useVersionHistory";
 import { TodoFormView, TodoGone, TodoLoading } from "@/components/form/TodoFormView";
 import { VersionHistory, versionsOf } from "@/components/form/VersionHistory";
 import { SaveChangesPrompt } from "@/components/form/SaveChangesPrompt";
@@ -138,19 +140,7 @@ export const TodoPanel = observer(({ id, uid, order, onOpenId, onClose, focus: f
     }
   }, [rid, d, notices.items, emailNotices.items]);
 
-  // edits: what the user changed and the server hasn't confirmed; echo: what it confirmed,
-  // shown until its own copy arrives (no flicker back to the old value).
-  // `edits` lives in a ref too, so a save right after a change (Remove me, Esc) sends it.
-  const [edits, setEditsState] = useState<Edits>({});
-  const editsRef = useRef<Edits>({});
-  const setEdits = (next: Edits | ((cur: Edits) => Edits)) => {
-    editsRef.current = typeof next === "function" ? next(editsRef.current) : next;
-    setEditsState(editsRef.current);
-  };
-  const [echo, setEcho] = useState<Edits>({});
-  const [save, setSave] = useState<SaveState>({ kind: "saved" });
   const [confirmingSelf, setConfirmingSelf] = useState(false);
-  const [prompt, setPrompt] = useState<{ then: () => void; cancel?: () => void } | undefined>();
   // The chatter (chunk 03): an unsent message is kept as a draft per to-do in local storage and
   // restored when the panel reopens (the UX review's fix; it no longer asks on leaving). The
   // chatter's place is remembered (Alt+D), open by default; a right-hand column at 1400 px and
@@ -169,11 +159,66 @@ export const TodoPanel = observer(({ id, uid, order, onOpenId, onClose, focus: f
     });
   const wide = useMedia("(min-width: 1400px)");
   const phoneScreen = useMedia("(max-width: 559px)");
-  const [history, setHistory] = useState(false);
   const [savedDescription, setSavedDescription] = useState(false); // a version was made here
   const [editorKey, setEditorKey] = useState(0);
-  const flying = useRef<Promise<boolean> | null>(null);
-  const again = useRef(false);
+  // Assignees already on it stay shown even when they couldn't be picked now.
+  const allPeople = people.items.map(personOption);
+  const peopleRef = useRef(allPeople);
+  peopleRef.current = allPeople;
+
+  // The form's values, edits, echo, Save, Discard, keys and leave prompt (lib/useRecordForm.ts).
+  const hasContent = (v: FormValues) =>
+    !!(v.name.trim() || v.description || v.tag_ids.length || v.new_tags.length || v.date_deadline || v.priority !== "0" || v.done || v.user_ids.some((x) => x !== me));
+  const form = useRecordForm<FormValues>({
+    server,
+    same,
+    fresh: isNew,
+    hasContent,
+    readOnly: follower,
+    block: "pop",
+    echoOf: { new_tags: "tag_ids" },
+    onDiscard: () => {
+      setConfirmingSelf(false);
+      setEditorKey((k) => k + 1);
+    },
+    // One save: the changed fields only (every field on a new to-do).
+    submit: async (send, v) => {
+      const fresh = isNew;
+      if (fresh && !v.name.trim()) return { ok: false, message: "Give the to-do a title", field: "name" }; // created on Save, the title is required then (Q-F4)
+      let message = "";
+      let newId: string | undefined;
+      if (fresh) {
+        const args = toArgs({ ...v, stage_id: v.stage_id ?? undefined, description: v.description || undefined } as Edits);
+        if (!v.date_deadline) delete args.date_deadline;
+        const run = db.run.create_todo.start(args as never);
+        const out = await run.done;
+        if (out.ok) newId = String((out.value as { id: number | string }).id);
+        else message = plainError(run.error?.message, "That didn't work");
+      } else {
+        const model = db.todos.ref(rid!).value;
+        if (!model) message = "This to-do isn't on your board any more";
+        else {
+          const run = model.$run.save_todo.start(toArgs(send) as never);
+          const out = await run.done;
+          if (!out.ok) message = plainError(run.error?.message, "That didn't work");
+        }
+      }
+      if (message) return { ok: false, message, ...fieldOf(message, peopleRef.current) };
+      if (send.description !== undefined && !fresh) setSavedDescription(true);
+      if (newId) {
+        setCreated(newId);
+        onOpenId(newId);
+      }
+      // Remove me (Q-F2) was confirmed and is part of this save: the to-do leaves my board.
+      if (send.user_ids && !fresh && !send.user_ids.includes(me)) {
+        toast(`Removed you from "${v.name}"`);
+        onClose();
+      }
+      return { ok: true };
+    },
+  });
+  const { save, setSave, change, discard, leave } = form;
+  const current = form.current;
 
   // Another to-do in the panel (pager, duplicate): start clean.
   const shown = useRef(rid);
@@ -183,11 +228,8 @@ export const TodoPanel = observer(({ id, uid, order, onOpenId, onClose, focus: f
     shown.current = rid;
     draftOf.current = rid;
     if (fromNew) return; // the new to-do just got its id: keep what is on screen
-    setEdits({});
-    setEcho({});
-    setSave({ kind: "saved" });
+    form.reset();
     setConfirmingSelf(false);
-    setPrompt(undefined);
     setSavedDescription(false);
     setHistory(false);
     setEditorKey((k) => k + 1);
@@ -200,159 +242,10 @@ export const TodoPanel = observer(({ id, uid, order, onOpenId, onClose, focus: f
     if (focusFromLink) setFocusTitle((n) => n + 1);
   }, [rid, focusFromLink]);
 
-  // A saved value stays on screen until the server's copy changes (ours arriving, or a
-  // newer one). Records read by id don't always follow changes live (a to-do that left the
-  // board's filter, the description: FEEDBACK.md), so there is no timeout.
-  const echoBase = useRef<Partial<Record<Field, unknown>>>({});
-  useEffect(() => {
-    const keys = Object.keys(echo) as Field[];
-    if (!keys.length) return;
-    const left: Edits = {};
-    for (const k of keys) {
-      const base = k === "new_tags" ? echoBase.current.tag_ids : echoBase.current[k];
-      const field = k === "new_tags" ? "tag_ids" : k;
-      const moved = !same(field, base, server[field]);
-      if (!moved) (left as Record<string, unknown>)[k] = echo[k];
-    }
-    if (Object.keys(left).length !== keys.length) setEcho(left);
-  }, [echo, server]);
-
-  const values: FormValues = { ...server, ...echo, ...edits };
-  void edits;
+  const values: FormValues = form.values;
   const peopleOpts = colleagueOptions(people.items);
-  // Assignees already on it stay shown even when they couldn't be picked now.
-  const allPeople = people.items.map(personOption);
-
-  // Latest state for the timers and key handlers.
-  const live = useRef({ server, isNew, rid, echo, follower });
-  live.current = { server, isNew, rid, echo, follower };
-  const current = (): FormValues => ({ ...live.current.server, ...live.current.echo, ...editsRef.current });
-
-  // One save: the changed fields only. Returns whether everything is saved.
-  const flush = useCallback(async (): Promise<boolean> => {
-    if (flying.current) {
-      again.current = true;
-      await flying.current;
-      return flush();
-    }
-    const { server: s, isNew: fresh, rid: r, follower: readOnly } = live.current;
-    if (readOnly) return true; // a follower changes nothing here (Q-S1)
-    const e = editsRef.current;
-    const v = current();
-    // Compared with what is shown as saved (the server's copy may lag behind our last save).
-    const send = fresh ? e : changed({ ...s, ...live.current.echo }, e);
-    if (!Object.keys(send).length) {
-      if (Object.keys(e).length) setEdits({});
-      setSave({ kind: "saved" });
-      return true;
-    }
-    if (fresh && !v.name.trim()) {
-      // Created on Save, and the title is required then (Q-F4).
-      setSave({ kind: "error", message: "Give the to-do a title", field: "name" });
-      return false;
-    }
-    setSave({ kind: "saving" });
-    const job = (async () => {
-      let ok: boolean;
-      let message = "";
-      let newId: string | undefined;
-      if (fresh) {
-        const args = toArgs({ ...v, stage_id: v.stage_id ?? undefined, description: v.description || undefined } as Edits);
-        if (!v.date_deadline) delete args.date_deadline;
-        const run = db.run.create_todo.start(args as never);
-        const out = await run.done;
-        ok = out.ok;
-        if (out.ok) newId = String((out.value as { id: number | string }).id);
-        else message = plainError(run.error?.message, "That didn't work");
-      } else {
-        const model = db.todos.ref(r!).value;
-        if (!model) {
-          ok = false;
-          message = "This to-do isn't on your board any more";
-        } else {
-          const run = model.$run.save_todo.start(toArgs(send) as never);
-          const out = await run.done;
-          ok = out.ok;
-          if (!out.ok) message = plainError(run.error?.message, "That didn't work");
-        }
-      }
-      if (ok) {
-        // Keep what the user typed meanwhile; what was sent becomes an echo.
-        setEdits((cur) => {
-          const left: Edits = {};
-          for (const k of Object.keys(cur) as Field[]) if (!same(k, cur[k], (send as Edits)[k])) (left as Record<string, unknown>)[k] = cur[k];
-          return left;
-        });
-        for (const k of Object.keys(send) as Field[]) echoBase.current[k] = live.current.server[k];
-        if ((send as Edits).new_tags) echoBase.current.tag_ids = live.current.server.tag_ids;
-        setEcho((cur) => ({ ...cur, ...(send as Edits) }));
-        if ((send as Edits).description !== undefined && !fresh) setSavedDescription(true);
-        if (newId) {
-          setCreated(newId);
-          onOpenId(newId);
-        }
-        setSave({ kind: "saved" });
-        // Remove me (Q-F2) was confirmed and is part of this save: the to-do leaves my board.
-        const sentUsers = (send as Edits).user_ids;
-        if (sentUsers && !fresh && !sentUsers.includes(me)) {
-          toast(`Removed you from "${v.name}"`);
-          onClose();
-        }
-      } else {
-        setSave({ kind: "error", message, ...fieldOf(message, allPeople) });
-      }
-      return ok;
-    })();
-    flying.current = job;
-    const ok = await job;
-    flying.current = null;
-    if (again.current) {
-      again.current = false;
-      return flush();
-    }
-    return ok;
-  }, [db, onOpenId, onClose, allPeople, me, toast]);
-
-  const flushRef = useRef(flush);
-  flushRef.current = flush;
-
-  function change(patch: Partial<FormValues>) {
-    setEdits((cur) => ({ ...cur, ...patch }));
-    setSave((s) => (s.kind === "saving" ? s : { kind: "pending" }));
-  }
-
-  function discard() {
-    setEdits({});
-    setSave({ kind: "saved" });
-    setConfirmingSelf(false);
-    setEditorKey((k) => k + 1);
-  }
-
-  const hasContent = (v: FormValues) =>
-    !!(v.name.trim() || v.description || v.tag_ids.length || v.new_tags.length || v.date_deadline || v.priority !== "0" || v.done || v.user_ids.some((x) => x !== me));
-
-  // Changes Save would send. A new to-do counts once anything was typed.
-  const isDirty = (): boolean => {
-    const v = current();
-    if (live.current.isNew) return hasContent(v);
-    return unsaved({ ...live.current.server, ...live.current.echo }, editsRef.current);
-  };
-  const dirty = isDirty();
-
-  // Leaving (Esc, ×, the board, paging, New, Duplicate) never saves silently: with changes it
-  // asks first. An unsent chatter message stays as the to-do's draft, so it doesn't ask for it.
-  const leave = useCallback((then: () => void) => {
-    if (isDirty()) setPrompt({ then });
-    else then();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // The browser's Back (and Forward) asks too: the router holds the move until the answer.
-  const blocker = useBlocker(({ historyAction }) => historyAction === "POP" && isDirty());
-  useEffect(() => {
-    if (blocker.state === "blocked") setPrompt({ then: () => blocker.proceed?.(), cancel: () => blocker.reset?.() });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [blocker.state]);
+  const dirty = form.dirty;
+  const flushRef = form.flushRef;
   const close = useCallback(() => leave(onClose), [leave, onClose]);
 
   // Pager over the board's order (asks first when there are changes).
@@ -366,7 +259,7 @@ export const TodoPanel = observer(({ id, uid, order, onOpenId, onClose, focus: f
   );
   const pager = index >= 0 ? { index, total: order.length, onPrev: () => void go(-1), onNext: () => void go(1) } : undefined;
 
-  // Keys: Esc closes (asking first), Alt+S or Ctrl/Cmd+S saves, Alt+J discards, Alt+N / Alt+P pager.
+  // Keys: Esc closes (asking first), Alt+N / Alt+P pager (Save and Discard keys: useRecordForm).
   // The board's own keys stay off while the panel is open (it is a dialog).
   const panelRef = useRef<HTMLDivElement>(null);
   const overlayOpen = useRef(false);
@@ -382,12 +275,6 @@ export const TodoPanel = observer(({ id, uid, order, onOpenId, onClose, focus: f
         if (overlayOpen.current || e.defaultPrevented) return;
         e.preventDefault();
         void close();
-      } else if ((e.altKey || e.ctrlKey || e.metaKey) && e.code === "KeyS") {
-        e.preventDefault();
-        void flushRef.current();
-      } else if (e.altKey && e.code === "KeyJ") {
-        e.preventDefault();
-        discard();
       } else if (e.altKey && e.code === "KeyN") {
         e.preventDefault();
         void go(1);
@@ -409,18 +296,6 @@ export const TodoPanel = observer(({ id, uid, order, onOpenId, onClose, focus: f
       window.removeEventListener("keydown", onKey);
     };
   }, [close, go]);
-
-  // Reloading or closing the tab with changes: the browser's own "Leave site?" prompt.
-  useEffect(() => {
-    const h = (e: BeforeUnloadEvent) => {
-      if (!isDirty()) return;
-      e.preventDefault();
-      e.returnValue = "";
-    };
-    window.addEventListener("beforeunload", h);
-    return () => window.removeEventListener("beforeunload", h);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   // Phone: swipe left / right moves through the pager.
   const touch = useRef<{ x: number; y: number } | undefined>(undefined);
@@ -463,41 +338,19 @@ export const TodoPanel = observer(({ id, uid, order, onOpenId, onClose, focus: f
   async function remove() {
     if (!t) return;
     if (!(await confirm({ title: "Delete to-do", body: deleteText(t.name), confirm: "Delete", cancel: "Keep it", danger: true }))) return;
-    setEdits({});
+    form.setEdits({});
     const out = await t.delete_todo();
     if (out.ok) onClose();
     else setSave({ kind: "error", message: plainError(out.error.message) });
   }
   // The version list, read fresh when Version history opens (see the echo note above).
-  const [versionList, setVersionList] = useState<
-    { revisions: Revision[]; created: string | null; createdBy: string; first?: { revision: number; html: string } } | undefined
-  >();
-  async function openHistory() {
-    if (!t) return;
-    setVersionList(undefined);
-    setHistory(true);
-    const run = t.$run.description_version.start({} as never);
-    const out = await run.done;
-    if (out.ok) {
-      const v = out.value as { revisions: Revision[]; create_date: string | null; create_user_name: string | null; first_html: string | null };
-      const revs = v.revisions ?? [];
-      setVersionList({
-        revisions: revs,
-        created: v.create_date ?? null,
-        createdBy: v.create_user_name ?? "",
-        first: revs.length && v.first_html != null ? { revision: Number(revs[0]!.revision_id), html: v.first_html } : undefined,
-      });
-    } else {
-      setHistory(false);
-      setSave({ kind: "error", message: plainError(run.error?.message, "That didn't work") });
-    }
-  }
-  async function loadVersion(revision: number, compare: boolean) {
-    if (!t) return { error: "This to-do isn't on your board any more" };
-    const run = t.$run.description_version.start({ revision_id: revision, compare });
-    const out = await run.done;
-    return out.ok ? { html: (out.value as { html: string }).html } : { error: plainError(run.error?.message, "That didn't work") };
-  }
+  const versions = useVersionHistory((a) => t?.$run.description_version.start(a as never), (message) => setSave({ kind: "error", message }), "This to-do isn't on your board any more");
+  const openHistory = versions.openHistory;
+  const versionList = versions.list;
+  const history = versions.open;
+  const setHistory = (open: boolean) => {
+    if (!open) versions.close();
+  };
 
   const chatterOn = !isNew && !!rid && (chatterOpen || phoneScreen);
   const chatter = chatterOn ? <Chatter todoId={rid!} uid={uid} draft={draft} onDraft={setDraft} phone={phoneScreen} follower={follower} /> : undefined;
@@ -594,26 +447,7 @@ export const TodoPanel = observer(({ id, uid, order, onOpenId, onClose, focus: f
           />
         )}
       </div>
-      <SaveChangesPrompt
-        open={!!prompt}
-        saving={save.kind === "saving"}
-        onKeepEditing={() => {
-          prompt?.cancel?.();
-          setPrompt(undefined);
-        }}
-        onDiscard={() => {
-          const then = prompt?.then;
-          setPrompt(undefined);
-          discard();
-          then?.();
-        }}
-        onSave={async () => {
-          const p = prompt;
-          setPrompt(undefined);
-          if (await flushRef.current()) p?.then();
-          else p?.cancel?.();
-        }}
-      />
+      <SaveChangesPrompt {...form.promptProps()} />
       {converting && t && rid && (
         <ConvertDialog
           todoId={rid}
@@ -638,7 +472,7 @@ export const TodoPanel = observer(({ id, uid, order, onOpenId, onClose, focus: f
           versions={versionsOf(versionList.revisions, versionList.created, versionList.createdBy)}
           preloaded={versionList.first}
           current={values.description}
-          load={loadVersion}
+          load={versions.loadVersion}
           onRestore={(html) => {
             change({ description: html });
             setEditorKey((k) => k + 1);

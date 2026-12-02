@@ -45,3 +45,7 @@ invariants:
       - { type: action, name: edit_activity, when: 'session.uid != ()' }
       - { type: action, name: mark_activity_done, when: 'session.uid != ()' }
       - { type: action, name: create_todo_from_anywhere, when: 'session.uid != ()' }
+      # P02, the full task form: each body checks Odoo's task rules itself (lib/task_access.rhai).
+      - { type: action, name: create_task, when: 'session.uid != ()' }
+      - { type: action, name: duplicate_task, when: 'session.uid != ()' }
+      - { type: action, name: delete_task, when: 'session.uid != ()' }

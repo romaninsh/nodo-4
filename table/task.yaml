@@ -6,7 +6,8 @@
 datasource: odoo
 table: project_task
 title: Task
-deny: { actions: [delete, delete_all] }
+# A task is deleted only by delete_task (the rule below refuses every other delete).
+deny: { actions: [delete_all] }
 columns:
   - { name: id, type: int, flags: [id, auto] }
   - { name: name, type: string, label: Title, flags: [title, mandatory, searchable] }
@@ -134,6 +135,79 @@ columns:
     type: json
     expr: >-
       sql::expr("(SELECT coalesce(jsonb_agg(r.user_id ORDER BY r.user_id), '[]'::jsonb) FROM project_task_user_rel r WHERE r.task_id = project_task.id)")
+  # ---- P02, the full task page (agents/chunks/P02-task-form/notes/task-page.md "Data"):
+  # read-only rows shown for later parts, and what the project allows.
+  - name: allow_milestones
+    type: bool
+    expr: >-
+      sql::expr("coalesce((SELECT pp.allow_milestones FROM project_project pp WHERE pp.id = project_task.project_id), false)")
+  - name: allow_timesheets
+    type: bool
+    expr: >-
+      sql::expr("coalesce((SELECT pp.allow_timesheets FROM project_project pp WHERE pp.id = project_task.project_id), false)")
+  - name: allow_task_dependencies
+    type: bool
+    expr: >-
+      sql::expr("coalesce((SELECT pp.allow_task_dependencies FROM project_project pp WHERE pp.id = project_task.project_id), false)")
+  - name: allow_billable
+    type: bool
+    expr: >-
+      sql::expr("coalesce((SELECT pp.allow_billable FROM project_project pp WHERE pp.id = project_task.project_id), false)")
+  - name: sale_order_name
+    type: string
+    expr: >-
+      sql::expr("(SELECT o.name FROM sale_order o WHERE o.id = project_task.sale_order_id)")
+  - name: parent_name
+    type: string
+    expr: >-
+      sql::expr("(SELECT p.name FROM project_task p WHERE p.id = project_task.parent_id)")
+  - name: company_name
+    type: string
+    expr: >-
+      sql::expr("(SELECT c.name FROM res_company c WHERE c.id = project_task.company_id)")
+  # Open tasks waiting on this one ("Blocks n tasks").
+  - name: dependent_count
+    type: int
+    expr: >-
+      sql::expr("(SELECT count(*) FROM task_dependencies_rel d JOIN project_task w ON w.id = d.task_id WHERE d.depends_on_id = project_task.id AND w.active AND w.state NOT IN ('1_done', '1_canceled'))")
+  - name: blocked_by_count
+    type: int
+    expr: >-
+      sql::expr("(SELECT count(*) FROM task_dependencies_rel d WHERE d.task_id = project_task.id)")
+  # "every 2 weeks until Dec 31, 2026" / "every week" (the repeat settings, read-only until P11).
+  - name: recurrence_label
+    type: string
+    expr: >-
+      sql::expr("(SELECT 'every ' || CASE WHEN r.repeat_interval = 1 THEN r.repeat_unit ELSE r.repeat_interval || ' ' || r.repeat_unit || 's' END || CASE WHEN r.repeat_type = 'until' AND r.repeat_until IS NOT NULL THEN ' until ' || to_char(r.repeat_until, 'Mon FMDD, YYYY') ELSE '' END FROM project_task_recurrence r WHERE r.id = project_task.recurrence_id AND project_task.recurring_task)")
+  - name: recurring_count
+    type: int
+    expr: >-
+      sql::expr("(SELECT count(*) FROM project_task o WHERE o.recurrence_id = project_task.recurrence_id AND project_task.recurrence_id IS NOT NULL)")
+  # Time logged on it (account_analytic_line): locks project and customer (Q-F3), refuses a
+  # delete; the Time tab's hours.
+  - name: has_timesheets
+    type: bool
+    expr: >-
+      sql::expr("EXISTS (SELECT 1 FROM account_analytic_line l WHERE l.task_id = project_task.id)")
+  - name: has_files
+    type: bool
+    expr: >-
+      sql::expr("EXISTS (SELECT 1 FROM ir_attachment a WHERE a.res_model = 'project.task' AND a.res_id = project_task.id)")
+  # The Sub-tasks and Blocked By tabs (read-only until P08 / P10), in Odoo's order: active
+  # sub-tasks [{id, name, state, stage, deadline, users}] and blockers [{id, name, state,
+  # stage, project, deadline}]. One query with the task, no list per tab.
+  - name: subtask_rows
+    type: json
+    expr: >-
+      sql::expr("(SELECT coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'name', c.name, 'state', c.state, 'stage', (SELECT st.name->>'en_US' FROM project_task_type st WHERE st.id = c.stage_id), 'deadline', c.date_deadline, 'users', (SELECT string_agg(p.name, ', ' ORDER BY p.name) FROM project_task_user_rel r JOIN res_users u ON u.id = r.user_id JOIN res_partner p ON p.id = u.partner_id WHERE r.task_id = c.id)) ORDER BY c.priority DESC, c.sequence, c.id), '[]'::jsonb) FROM project_task c WHERE c.parent_id = project_task.id AND c.active)")
+  - name: blocker_rows
+    type: json
+    expr: >-
+      sql::expr("(SELECT coalesce(jsonb_agg(jsonb_build_object('id', b.id, 'name', b.name, 'state', b.state, 'stage', (SELECT st.name->>'en_US' FROM project_task_type st WHERE st.id = b.stage_id), 'project', (SELECT pp.name->>'en_US' FROM project_project pp WHERE pp.id = b.project_id), 'deadline', b.date_deadline) ORDER BY b.priority DESC, b.sequence, b.id), '[]'::jsonb) FROM task_dependencies_rel d JOIN project_task b ON b.id = d.depends_on_id WHERE d.task_id = project_task.id)")
+  - name: user_names
+    type: string
+    expr: >-
+      sql::expr("(SELECT string_agg(p.name, ', ' ORDER BY p.name) FROM project_task_user_rel r JOIN res_users u ON u.id = r.user_id JOIN res_partner p ON p.id = u.partner_id WHERE r.task_id = project_task.id)")
   # May I change it (Odoo: project users and managers on a task they can read; other employees
   # read only)? For the screen; save_task checks it again. The group is the session's (sign-in;
   # a session row keeps it as 1).
@@ -172,17 +246,8 @@ invariants:
       table.before_insert(|record| throw "Tasks are changed through the task screen only");
       table.before_update(|record| throw "Tasks are changed through the task screen only");
       table.before_delete(|id| throw "Tasks are changed through the task screen only");
-    exceptions:
-      # Each body checks Odoo's rules itself (lib/task_access.rhai): the SQL above can't run in
-      # scenario tests. convert_to_task also reads the to-do it turns into a task.
-      - { type: action, name: convert_to_task, when: 'session.uid != ()' }
-      - { type: action, name: save_task, when: 'session.uid != ()' }
-      # P01, the project board (each body checks Odoo's task rules: lib/task_access.rhai).
-      - { type: action, name: move_task, when: 'session.uid != ()' }
-      - { type: action, name: set_task_state, when: 'session.uid != ()' }
-      - { type: action, name: set_task_priority, when: 'session.uid != ()' }
-      - { type: action, name: set_task_color, when: 'session.uid != ()' }
-      - { type: action, name: quick_add_task, when: 'session.uid != ()' }
+    # Body-checked actions, one shared list for every root rule (P02 review #1 Step B).
+    exceptions: !include ../lib/access/body_checked_actions.yaml
 hook:
   # Only project tasks, or the to-do convert_to_task turns into one (it sets the project).
   validate: |

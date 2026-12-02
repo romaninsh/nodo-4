@@ -1,0 +1,29 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Unarchive a project task (the page's banner, the Archive toast's Undo): `active` true and the
+# write stamps (the task hook's); no message and no cascade, as Odoo's action_unarchive. The
+# Archive toast's Undo passes the sub-tasks that archive took along (`subtask_ids`), so Undo
+# puts back what it did (each one I may change).
+# Spec: agents/chunks/P02-task-form/notes/duplicate-archive-delete.md.
+kind: script
+label: Unarchive
+table: task
+atomic: true
+params:
+  subtask_ids: { type: array, required: false }
+body: |
+  import "task_access" as acc;
+  import "task/move" as mv;
+  let c = acc::task_to_change(table("task"), table("task_user"), table("follower"), table("person"), row.id, session.uid);
+  if c.t.active == true { return #{ active: true }; }
+  let back = [];
+  if args.subtask_ids != () {
+    let wanted = [];
+    for x in args.subtask_ids { wanted.push(parse_int(`${x}`)); }
+    for s in mv::shown_under(table("task"), c.tid) {
+      if s.active != true && wanted.contains(parse_int(`${s.id}`)) { back.push(s); }
+    }
+  }
+  acc::require_subtasks_change(table("task_user"), table("follower"), back, c.author, "unarchived");
+  table("task").patch(c.tid, #{ active: true });
+  for s in back { table("task").patch(parse_int(`${s.id}`), #{ active: true }); }
+  #{ active: true }
