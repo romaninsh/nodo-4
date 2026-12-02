@@ -15,7 +15,7 @@ import { WorkList, type SortKey } from "@/components/work/WorkList";
 import { WorkPanels } from "@/components/work/WorkPanels";
 import { ViewSwitch, WorkToolbar } from "@/components/work/WorkToolbar";
 import { useCardLookups } from "@/lib/useCardLookups";
-import { addTask, workKeys, workTaskActions, workTodoActions } from "@/lib/cardActions";
+import { addTask, taskActions, workKeys, workTodoActions } from "@/lib/cardActions";
 import { stateSegments } from "@/lib/task";
 import { eventsToast } from "@/lib/project";
 import { WORK_DEFAULT, groupCards, isPristine, loadSubtasks, saveSubtasks, workWhere, type Group, type WorkFilters, type WorkGroup } from "@/lib/workCards";
@@ -87,7 +87,7 @@ const AllTasksCore = observer(({ uid, view: routeView, panel: panelKind, onSigne
     onError: setError,
     freshIds: fresh,
   };
-  const actionsFor = (c: WorkCards) => ({ todo: workTodoActions(db, c), task: workTaskActions(db, c) });
+  const actionsFor = (c: WorkCards) => ({ todo: workTodoActions(db, c), task: taskActions(c) });
   const findCard = (id: string) => rows.find((c) => c.id === id) ?? db.work_cards.ref(id).value ?? undefined;
   const groups: Group<WorkCards>[] = groupCards(rows, group, look.nameById);
   const loading = !page.settled && rows.length === 0;

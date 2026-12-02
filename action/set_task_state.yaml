@@ -5,14 +5,14 @@
 # waits on an open task (projects with dependencies); ONE tracking message with the new state's
 # subtype; closing the newest task of a recurrence creates its next occurrence
 # (recurrence-next.md); the tasks waiting on it are freed or put back to Waiting (Q-B3).
-# A row action of the board's cards (`board_task`); the body works on the task's `task` row.
+# A row action of the cards (`work_card`, the project board's and My Tasks'); the body works on the task's `task` row.
 # Spec: agents/chunks/P01-boards/notes/card-actions.md, recurrence-next.md.
 # atomic: the task, its next occurrence, its dependants, the messages, notifications and
 # events land together.
 # Returns #{ state, dependants, next: #{ id, deadline } | () }.
 kind: script
 label: Set state
-table: board_task
+table: work_card
 atomic: true
 params:
   state: { type: string }

@@ -8,9 +8,8 @@ entities:
       columns: [name, priority, state, active, sequence, color, date_deadline, date_last_stage_update, tag_ids, tag_names, assignee_ids, board_rank]
       filter: [state, active, name, tag_names, date_deadline, date_last_stage_update, priority]
       default_sort: board_rank
-      row_actions: [toggle_done, move_card, set_priority, set_color, rename, set_deadline, archive, unarchive, duplicate, delete_todo, save_todo, description_version, convert_to_task,
-        delete_attachment,
-        schedule_activity, edit_activity, cancel_activity, restore_activity, mark_activity_done]
+      # The chatter's, files' and activities' actions are top-level since P05 (`actions:` below).
+      row_actions: [toggle_done, move_card, set_priority, set_color, rename, set_deadline, archive, unarchive, duplicate, delete_todo, save_todo, description_version, convert_to_task]
     api: { sortable: [board_rank, state, priority, date_deadline, sequence, name] }
   # The form's own read: one to-do's description and its versions, by id only (the board's
   # `todos` collection doesn't carry descriptions). Writes go through todos.save_todo.
@@ -18,19 +17,11 @@ entities:
     observe: todo_detail
     deny: { actions: [insert, update, delete] }
     # Chunk 05 (Q-S1): a follower who isn't an assignee opens the to-do here by its link,
-    # read-only, and may post, react, bookmark, mark read and unfollow (Odoo's
-    # _mail_post_access = 'read'). Those six run on this record for everyone (assignees
-    # too); every other action stays on `todos` (assignees only).
+    # read-only. Chunk 09: the same record serves a project task's chatter for anyone Odoo's
+    # task rules let read it, and a converted to-do's old link (project_id). Its chatter
+    # actions are top-level since P05 (model + res_id).
     params:
       columns: [name, description, revisions, create_date, priority, state, active, date_deadline, tag_ids, tag_names, assignee_ids, project_id, project_name]
-      # Chunk 09: send_again, on my own message whose email failed (the author, as Odoo's Retry).
-      # Chunk 09: the same record serves a project task's chatter for anyone Odoo's task rules let
-      # read it (the task screen), and a converted to-do's old link (project_id).
-      # Chunk 09 (follow-up): Follow, followers and preferences, editing, deleting and pinning
-      # messages run here too, so they work on project tasks (each body checks Odoo's rules).
-      row_actions: [post_message, react, toggle_bookmark, mark_read, mark_unread, unfollow, send_again,
-        follow, add_followers, remove_follower, set_follower_subtypes,
-        edit_message, delete_message, pin_message, unpin_message]
     api: { list: false }
   # Chunk 09: the projects "Convert to Task" offers (Odoo's list and order, per person).
   # P01: the projects overview's rows (projects-overview.md) and the star.
@@ -51,6 +42,16 @@ entities:
       default_sort: rank
       row_actions: [toggle_favorite]
     api: { sortable: [rank, overview_rank, label, date] }
+  # P05: a project's own page (/project/:id/about): its details read-only and what its chatter
+  # offers me, read by id under Odoo's project read rule (archived ones too).
+  - name: project_records
+    observe: project_record
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [label, privacy_visibility, active, is_template, allow_task_dependencies, partner_id, partner_name, user_id,
+        manager_name, date_start, date, description, member_ids, project_tag_ids, label_tasks_local, task_count,
+        is_followed, my_followed_task_count, can_post, last_update_status]
+    api: { list: false }
   # Chunk 09: the first task screen (/task/:id), read by id as Odoo's task rules allow; its
   # Save is save_task, its chatter runs on todo_detail. P01: the side panel reads it too.
   - name: tasks
@@ -90,28 +91,11 @@ entities:
       filter: [active, company_id, is_company, name]
       default_sort: name
     api: { sortable: [name] }
-  # P01: a project's board (project-board.md "Data"): its cards, filtered and ordered by the
-  # server (board_rank = Odoo's order), one query per board.
-  - name: board_tasks
-    observe: board_task
-    deny: { actions: [insert, update, delete] }
-    params:
-      columns: [name, priority, state, active, sequence, color, stage_id, project_id, partner_id, partner_name,
-        milestone_name, milestone_deadline, milestone_late, allow_milestones, date_deadline, subtask_count,
-        closed_subtask_count, remaining_hours, allocated_hours, allow_timesheets, tag_ids, assignee_ids,
-        parent_id, display_in_project, board_rank, is_blocked, recurring_task, can_edit, date_last_stage_update,
-        # P03: the card's smiley.
-        rating_avg, rating_active]
-      filter: [project_id, stage_id, state, active, name, display_in_project, priority, date_deadline,
-        has_template_ancestor, is_mine, unassigned]
-      default_sort: board_rank
-      # The card's one-click actions run on the card itself (P01 review #4).
-      row_actions: [move_task, set_task_state, set_task_priority, set_task_color]
-    api: { sortable: [board_rank, priority, date_deadline, sequence, name] }
-  # P04: My Tasks and All Tasks (my-tasks-board.md, all-tasks.md "Data"): cards of both kinds,
-  # my to-dos and the project tasks I may read, ordered the project way (my_rank). The card's
-  # clicks run on the kind's own entity (todos.*, board_tasks.*); the move between my columns
-  # is this entity's row action (one window: NOTES.md, P04 performance).
+  # P04: the cards of every board (my-tasks-board.md, all-tasks.md "Data"; P05 groundwork #1):
+  # my to-dos and the project tasks I may read, ordered the project way (my_rank). A project's
+  # board filters by project_id (P01's board_tasks folded in). A project card's one-click
+  # actions and the move between my columns are row actions here; a to-do card's clicks run on
+  # todos.* (one window: NOTES.md, P04 performance).
   - name: work_cards
     observe: work_card
     deny: { actions: [insert, update, delete] }
@@ -120,11 +104,13 @@ entities:
         stage_id, stage_name, my_stage_id, partner_id, partner_name, milestone_name, milestone_deadline, milestone_late,
         allow_milestones, date_deadline, subtask_count, closed_subtask_count, remaining_hours, allocated_hours,
         allow_timesheets, tag_ids, assignee_ids, display_in_project, is_mine, can_edit, rating_avg,
-        rating_active, activity_state, next_activity, my_rank]
+        rating_active, activity_state, next_activity, my_rank, is_blocked, recurring_task,
+        date_last_stage_update]
       filter: [kind, is_mine, my_stage_id, state, active, name, priority, date_deadline, project_id, display_in_project,
-        is_favorite_project, closed, unassigned, is_followed, tag_names, project_name, search_text]
+        is_favorite_project, closed, unassigned, is_followed, tag_names, project_name, search_text, stage_id,
+        has_template_ancestor]
       default_sort: my_rank
-      row_actions: [move_my_card]
+      row_actions: [move_my_card, move_task, set_task_state, set_task_priority, set_task_color]
     api: { sortable: [my_rank, name, project_name, date_deadline, priority, stage_name, state] }
   # P01: a project board's columns (its stages, Odoo's order, the email / rating cues).
   - name: project_columns
@@ -158,7 +144,7 @@ entities:
     params:
       columns: [activity_state, next_icon, next_title]
   # Chunk 04, activities (agents/chunks/04-activities/notes/*.md), read-only; every write is a
-  # `todos` row action above or the top-level create_todo_from_anywhere.
+  # top-level action (schedule_activity... with model + res_id since P05, create_todo_from_anywhere).
   - name: activity_types
     observe: activity_type
     deny: { actions: [insert, update, delete] }
@@ -172,17 +158,10 @@ entities:
     observe: activity
     deny: { actions: [insert, update, delete] }
     params:
-      columns: [res_id, activity_type_id, activity_type.label, activity_type.icon, summary, note, date_deadline, user_id, user_tz, create_uid, create_date, active]
-      filter: [res_id, active, user_id]
-      default_sort: date_deadline
-    api: { sortable: [date_deadline, id] }
-  # P01: a project task's planned activities, read-only, in its chatter (panel and page).
-  - name: task_activities
-    observe: task_activity
-    deny: { actions: [insert, update, delete] }
-    params:
-      columns: [res_id, activity_type_id, activity_type.label, activity_type.icon, summary, note, date_deadline, user_id, user_tz, create_uid, create_date, active]
-      filter: [res_id, active]
+      # P05: the activities of any record with a chatter (to-dos, project tasks, projects), by
+      # (res_model, res_id); P01's read-only task_activities folded in.
+      columns: [res_model, res_id, activity_type_id, activity_type.label, activity_type.icon, summary, note, date_deadline, user_id, user_tz, create_uid, create_date, active]
+      filter: [res_model, res_id, active, user_id]
       default_sort: date_deadline
     api: { sortable: [date_deadline, id] }
   - name: activity_cells
@@ -254,29 +233,30 @@ entities:
     params:
       columns: [res_id, message_id, shared_by_uid, unread]
       filter: [res_id, unread]
-  # The chatter (chunk 03), read-only; every write is a `todos` row action above.
+  # The chatter (chunk 03), read-only; every write is a top-level action (model + res_id, P05).
+  # A record is (model, res_id): a to-do or task ("project.task") or a project.
   # Spec: agents/chunks/03-chatter/notes/message-list.md.
   - name: messages
     observe: message
     deny: { actions: [insert, update, delete] }
     params:
-      columns: [res_id, message_type, subtype_id, subtype_label, author_id, author_name, body, date, is_internal, pinned_at, edited, attachment_ids, parent_id]
-      filter: [res_id, message_type, subtype_id, pinned_at]
+      columns: [model, res_id, message_type, subtype_id, subtype_label, author_id, author_name, body, date, is_internal, pinned_at, edited, attachment_ids, parent_id]
+      filter: [model, res_id, message_type, subtype_id, pinned_at]
       default_sort: { column: date, direction: desc }
   # The web's message list: the same rows without follower and assignment notices.
   - name: chatter
     observe: chatter_message
     deny: { actions: [insert, update, delete] }
     params:
-      columns: [res_id, message_type, subtype_id, subtype_label, author_id, author_name, body, date, is_internal, pinned_at, edited, attachment_ids, parent_id]
-      filter: [res_id, message_type, subtype_id, pinned_at, body]
+      columns: [model, res_id, message_type, subtype_id, subtype_label, author_id, author_name, body, date, is_internal, pinned_at, edited, attachment_ids, parent_id]
+      filter: [model, res_id, message_type, subtype_id, pinned_at, body]
       default_sort: { column: date, direction: desc }
     api: { sortable: [date, id, pinned_at] }
   - name: subtypes
     observe: subtype
     deny: { actions: [insert, update, delete] }
     params:
-      columns: [label, description, res_model, internal, default, hidden, sequence]
+      columns: [label, description, res_model, internal, default, hidden, sequence, parent_id, xml_name]
       default_sort: sequence
     # Not `instant` (P04): only the chatter reads it (sorted, when a chatter opens); instant sent
     # 88 rows (15 KB) to every board on connect.
@@ -285,8 +265,8 @@ entities:
     observe: follower
     deny: { actions: [insert, update, delete] }
     params:
-      columns: [res_id, partner_id, partner.name]
-      filter: [res_id]
+      columns: [res_model, res_id, partner_id, partner.name]
+      filter: [res_model, res_id]
   - name: follower_subtypes
     observe: follower_subtype
     deny: { actions: [insert, update, delete] }
@@ -297,8 +277,8 @@ entities:
     observe: attachment
     deny: { actions: [insert, update, delete] }
     params:
-      columns: [name, res_id, mimetype, file_size, create_uid, create_date]
-      filter: [res_id]
+      columns: [name, res_model, res_id, mimetype, file_size, create_uid, create_date]
+      filter: [res_model, res_id]
   - name: message_files
     observe: message_attachment
     deny: { actions: [insert, update, delete] }
@@ -317,7 +297,12 @@ entities:
     params:
       columns: [mail_message_id, res_partner_id]
       filter: [mail_message_id]
-actions: [sign_in, sign_out, quick_add, multi_edit, ensure_my_columns, create_todo, create_todo_from_anywhere, add_column, quick_add_task, create_task]
+actions: [sign_in, sign_out, quick_add, multi_edit, ensure_my_columns, create_todo, create_todo_from_anywhere, add_column, quick_add_task, create_task,
+  # P05: the chatter, files and activities of any record (model + res_id: a to-do or task, a
+  # project), one set (record-table.md, Q-H7); each body checks Odoo's rules for the record.
+  post_message, edit_message, delete_message, react, pin_message, unpin_message, toggle_bookmark, mark_read, mark_unread,
+  send_again, follow, unfollow, add_followers, remove_follower, set_follower_subtypes, delete_attachment,
+  schedule_activity, edit_activity, mark_activity_done, cancel_activity, restore_activity]
 auth:
   local:
     session:

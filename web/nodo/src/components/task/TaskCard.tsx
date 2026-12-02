@@ -16,7 +16,7 @@ import { showsCardSmiley } from "@/lib/rating";
 import { TaskStateButton } from "./TaskStateButton";
 import { CardRating } from "@/components/rating/Rating";
 
-// What a project card shows (API entity board_tasks), as plain values so the gallery can draw
+// What a project card shows (API entity work_cards), as plain values so the gallery can draw
 // it from sample data.
 export type TaskCardData = {
   id: string;

@@ -1,24 +1,17 @@
 # yaml-language-server: $schema=./action-schema-1.json
-# Bookmark a message of this to-do for me, or remove my bookmark.
+# Bookmark a message of a record's chatter (`model` + `res_id`) for me, or remove my bookmark.
 # Spec: agents/chunks/03-chatter/notes/send-and-log.md.
 kind: script
 label: Bookmark
-# Runs on `todo_detail` (chunk 05, Q-S1): the one record both assignees and followers read.
-table: todo_detail
 params:
+  model: { type: string }
+  res_id: { type: int }
   message_id: { type: int }
 body: |
-  import "task_access" as acc;
-  let me = session.uid;
-  if me == () { fail("Sign in first"); }
-  let tid = parse_int(`${row.id}`);
-  // Q-S1 (chunk 05): an assignee, or a follower who opened the to-do by its link.
-  // Chunk 09: an assignee or follower of the to-do, or anyone Odoo's task rules let read the
-  // project task (lib/task_access.rhai).
-  let ctx = acc::chatter_context(table("todo_detail"), table("todo_user"), table("follower"), table("person"), "project.task", tid, me);
-  acc::require_chatter(ctx, "see");
+  import "mail/records" as rec;
+  let ctx = rec::require(rec::chatter(rec::handles(table("todo_detail"), table("todo_user"), table("follower"), table("person"), table("project")), args.model, args.res_id, session.uid), "see");
   let author = ctx.person;
-  let msg = acc::message_on(table("message"), args.message_id, "project.task", tid);
+  let msg = rec::message_on(table("message"), ctx, args.message_id);
   let mine = table("bookmark").where("mail_message_id", msg.id).where("res_partner_id", author.partner_id).first();
   if mine != () {
     table("bookmark").delete(mine.id);

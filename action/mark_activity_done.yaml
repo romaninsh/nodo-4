@@ -1,34 +1,35 @@
 # yaml-language-server: $schema=./action-schema-1.json
-# Mark an activity done (Done / Done & schedule next): the done message on the to-do (subtype
-# Activities), inbox notifications for followers of that subtype, then the activity archived
-# as Odoo 20 keeps it: active false, date_done today (UTC), feedback. With `schedule_next`
-# the answer carries the next activity's defaults for the dialog; nothing more is written.
-# The to-do row is not written. Spec: agents/chunks/04-activities/notes/mark-done.md.
+# Mark an activity of a record (`model` + `res_id`) done (Done / Done & schedule next): the
+# done message on the record (subtype Activities), notifications for followers of that subtype,
+# then the activity archived as Odoo 20 keeps it: active false, date_done today (UTC),
+# feedback. With `schedule_next` the answer carries the next activity's defaults for the
+# dialog; nothing more is written. The record's row is not written. Who may: as edit_activity.
+# Spec: agents/chunks/04-activities/notes/mark-done.md; P05 notes/activities-and-files.md.
 # atomic: the message, its notifications and the archived activity land together.
 kind: script
 label: Mark done
-table: todo
 atomic: true
 params:
+  model: { type: string }
+  res_id: { type: int }
   activity_id: { type: int, required: false }
   feedback: { type: string, required: false }
   schedule_next: { type: bool, required: false }
 body: |
-  import "task_access" as acc;
+  import "mail/records" as rec;
   import "odoo_mail" as m;
   import "mail/followers" as fl;
   import "mail/notify" as nt;
   import "board" as b;
   let mail = nt::handles(table("message"), table("message_partner"), table("notification"), table("follower"), table("follower_subtype"), table("person"), table("outbox"), "mark_activity_done");
   let me = session.uid;
-  if me == () { fail("Sign in first"); }
-  let tid = parse_int(`${row.id}`);
-  let t = acc::require_todo(table("todo_user"), table("todo"), tid, me);
-  let author = table("person").get(me);
+  let ctx = rec::chatter(rec::handles(table("todo_detail"), table("todo_user"), table("follower"), table("person"), table("project")), args.model, args.res_id, me);
+  let tid = ctx.res_id;
+  let author = ctx.person;
   let at = now();
 
-  let a = if args.activity_id == () { () } else { table("activity").get(args.activity_id) };
-  if a == () || a.res_model != "project.task" || `${a.res_id}` != `${tid}` { fail("That activity is not on this to-do"); }
+  let a = rec::activity_on(table("activity"), ctx, args.activity_id);
+  rec::require_activity_change(ctx, a, me);
   if a.active == false { fail("This activity is already done"); }
   let aid = parse_int(`${a.id}`);
   let ty = if a.activity_type_id == () { () } else { table("activity_type").get(a.activity_type_id) };
@@ -39,11 +40,11 @@ body: |
     let p = table("person").get(a.user_id);
     originally = if p == () { `User ${a.user_id}` } else { b::person_name(p) };
   }
-  let parent = b::post_parent(table("message").where("model", "project.task").where("res_id", tid).list());
-  let mid = table("message").insert(m::activity_done(tid, a, if ty == () { () } else { ty.icon }, args.feedback, originally, author, parent, at));
+  let parent = b::post_parent(table("message").where("model", ctx.model).where("res_id", tid).list());
+  let mid = table("message").insert(m::activity_done(ctx.model, tid, a, if ty == () { () } else { ty.icon }, args.feedback, originally, author, parent, at));
   // Followers of "Activities" who are internal users, minus me; inbox only.
-  nt::followers(mail, mid, #{ model: "project.task", res_id: tid },
-    fl::subtype_recipients(table("follower"), table("follower_subtype"), table("person"), "project.task", tid, 3, author.partner_id), author, at);
+  nt::followers(mail, mid, #{ model: ctx.model, res_id: tid },
+    fl::subtype_recipients(table("follower"), table("follower_subtype"), table("person"), ctx.model, tid, 3, author.partner_id), author, at);
   let fb = if args.feedback == () { "" } else { `${args.feedback}` };
   let fb_check = fb;
   fb_check.trim();

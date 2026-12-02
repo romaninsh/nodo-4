@@ -1,16 +1,20 @@
 # yaml-language-server: $schema=./action-schema-1.json
-# "Add Followers": colleagues only (Q-C3). Each picked person not yet following gets a
-# follower row with the default subtypes; with `notify`, the added people get one "You’ve
-# been added as a follower" notice (recipient rows and inbox notifications, never email,
-# Q-C1). People who already follow are skipped and not notified.
-# Spec: agents/chunks/03-chatter/notes/followers.md.
+# "Add Followers" on a record (`model` + `res_id`): colleagues only (Q-C3). Each picked person
+# not yet following gets a follower row: on a project, the project defaults (Messages; no task
+# follows added); on a project task, their preferences on its project mapped to task subtypes
+# when they follow it (Odoo's project.task.message_subscribe, P05), else the defaults. With
+# `notify`, the added people get one "You’ve been added as a follower" notice (by their
+# preference, plus nodo's event). People who already follow are skipped and not notified.
+# Who may: write on the record (a to-do's assignees, a project task's project users, a
+# project's managers).
+# Spec: agents/chunks/03-chatter/notes/followers.md; P05 notes/follow-a-project.md rule 2.
 # atomic: followers, their subtypes and the notice land together.
 kind: script
 label: Add Followers
-# Chunk 09: on `todo_detail`, the record to-dos and project tasks share.
-table: todo_detail
 atomic: true
 params:
+  model: { type: string }
+  res_id: { type: int }
   # res_users ids.
   user_ids: { type: array, required: false }
   notify: { type: bool, required: false }
@@ -19,17 +23,11 @@ body: |
   import "odoo_mail" as m;
   import "mail/followers" as fl;
   import "mail/notify" as nt;
-  let me = session.uid;
-  if me == () { fail("Sign in first"); }
-  let tid = parse_int(`${row.id}`);
-  // A to-do: its assignees only (chunk 03). Chunk 09: a project task as Odoo's mail lets its
-  // readers (lib/task_access.rhai:chatter_may); the row rules are lifted, so asked here.
-  import "task_access" as acc;
+  import "mail/records" as rec;
   let mail = nt::handles(table("message"), table("message_partner"), table("notification"), table("follower"), table("follower_subtype"), table("person"), table("outbox"), "add_followers");
-  let ctx = acc::chatter_context(table("todo_detail"), table("todo_user"), table("follower"), table("person"), "project.task", tid, me);
-  acc::require_chatter(ctx, "write");
-  let t = ctx.t;
+  let ctx = rec::require(rec::chatter(rec::handles(table("todo_detail"), table("todo_user"), table("follower"), table("person"), table("project")), args.model, args.res_id, session.uid), "write");
   let author = ctx.person;
+  let what = rec::what(ctx);
 
   if args.user_ids == () || args.user_ids.len() == 0 { fail("Pick someone to add"); }
   let people = [];
@@ -39,8 +37,8 @@ body: |
     if seen.contains(uid) { continue; }
     seen.push(uid);
     let p = table("person").get(uid);
-    if p == () { fail(`User ${uid} can't follow this to-do`); }
-    if !m::colleague(p) { fail(`${p["partner.name"]} can't follow this to-do`); }
+    if p == () { fail(`User ${uid} can't follow this ${what}`); }
+    if !m::colleague(p) { fail(`${p["partner.name"]} can't follow this ${what}`); }
     people.push(p);
   }
 
@@ -49,8 +47,8 @@ body: |
   let added = [];
   for p in people {
     let pid = parse_int(`${p.partner_id}`);
-    added += fl::subscribe(table("follower"), table("follower_subtype"), "project.task", tid, [pid],
-      fl::default_subtypes(subtypes, "project.task", p.share != true));
+    let ids = fl::subscribe_subtypes(table("follower"), table("follower_subtype"), subtypes, ctx.model, ctx.t, pid, p.share != true);
+    added += fl::subscribe(table("follower"), table("follower_subtype"), ctx.model, ctx.res_id, [pid], ids);
   }
 
   let notice = ();
@@ -58,6 +56,6 @@ body: |
     let text = if args.message == () { "" } else { `${args.message}` };
     let to = [];
     for pid in added { to.push(#{ partner_id: pid }); }
-    notice = nt::notify(mail, m::invite(tid, t.name, text, author, at), to, author, at);
+    notice = nt::notify(mail, m::invite(ctx.model, ctx.res_id, ctx.label, text, author, at), to, author, at);
   }
   #{ added: added.len(), message_id: notice }

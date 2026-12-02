@@ -10,10 +10,9 @@ import { ConfirmProvider } from "./components/Confirm";
 import { ToastProvider } from "./components/Toast";
 import "./index.css";
 
-// The cast: client 0.5.2's generator writes `foreignKey: null` (with `keys`) for a relation
-// joined on another column, which its own SchemaMeta type doesn't allow (0.7.4 does). Those
-// relations are the access rules' (message → todo_detail, …); the web never traverses them.
-const db = createVantage<Schema>({ schema: schema as never, token: () => auth.token() });
+// Client 0.7.4 (the dev container's, pinned in package.json since P05) types the generated
+// schema as it is; no cast.
+const db = createVantage<Schema>({ schema, token: () => auth.token() });
 
 // A data router, so the form panel can hold the browser's Back while it has unsaved changes
 // (useBlocker). App keeps its own <Routes> under the one catch-all route.

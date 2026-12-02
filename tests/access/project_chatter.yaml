@@ -1,0 +1,143 @@
+# P05, a project's page and chatter: who reads a project (Odoo's project READ rule, not the
+# "usable" one), its messages, followers and activities. Writes go through the chatter's
+# actions only (their body checks: tests/scenarios/project_chatter.yaml).
+# Projects: 1 Office Design (portal), 2 Research & Development (invited team only: Mitchell),
+# 3 Renovations (all employees), 4 Home Make Over (portal, archived). Messages: 1217 "Project
+# created" on 3; 5442 a note on 2; 1216 an activity notice on 2. Followers: 791 Mitchell on 3 (786 until P05's end-to-end check left and
+# followed it again),
+# 63 Mitchell on 2. Activities 25 and 121 on 2.
+app: nodo
+table: project_record
+cases:
+  - name: Mitchell, a project manager, reads the team-only project
+    as: users.admin
+    record: { id: 2 }
+    read: { visible: true }
+
+  - name: Marc reads a portal project
+    as: users.demo
+    record: { id: 1 }
+    read: { visible: true }
+
+  - name: Marc reads a project open to all employees
+    as: users.demo
+    record: { id: 3 }
+    read: { visible: true }
+
+  - name: Marc can't read a team-only project he isn't a member of
+    as: users.demo
+    record: { id: 2 }
+    read: { visible: false }
+
+  - name: An archived project still has its page (Odoo reads it)
+    as: users.admin
+    record: { id: 4 }
+    read: { visible: true }
+
+  - name: Nobody changes a project through its page
+    as: users.admin
+    record: { id: 3 }
+    patch: { description: "probe" }
+    expect: refused
+
+  # The chatter of a project follows the same rule.
+  - name: Marc reads Renovations' "Project created"
+    table: chatter_message
+    as: users.demo
+    record: { id: 1217 }
+    read: { visible: true }
+
+  - name: Marc can't read a note on the team-only project
+    table: chatter_message
+    as: users.demo
+    record: { id: 5442 }
+    read: { visible: false }
+
+  - name: Mitchell reads the note on the team-only project
+    table: chatter_message
+    as: users.admin
+    record: { id: 5442 }
+    read: { visible: true }
+
+  - name: An activity notice is never in the chatter list
+    table: chatter_message
+    as: users.admin
+    record: { id: 1216 }
+    read: { visible: false }
+
+  - name: Marc lists Renovations' messages
+    table: message
+    as: users.demo
+    list: { count: 1, where: { model: project.project, res_id: 3 } }
+
+  - name: Marc lists none of the team-only project's messages
+    table: message
+    as: users.demo
+    list: { count: 0, where: { model: project.project, res_id: 2 } }
+
+  - name: Nobody posts on a project directly
+    table: message
+    as: users.admin
+    insert: { model: project.project, res_id: 3, message_type: comment, body: "<p>probe</p>" }
+    expect: refused
+
+  - name: Marc sees who follows Renovations
+    table: follower
+    as: users.demo
+    record: { id: 791 }
+    read: { visible: true }
+
+  - name: Marc can't see who follows the team-only project
+    table: follower
+    as: users.demo
+    record: { id: 63 }
+    read: { visible: false }
+
+  - name: Nobody follows a project directly
+    table: follower
+    as: users.demo
+    insert: { res_model: project.project, res_id: 3, partner_id: 6 }
+    expect: refused
+
+  - name: Mitchell reads the team-only project's activity
+    table: activity
+    as: users.admin
+    record: { id: 25 }
+    read: { visible: true }
+
+  - name: Marc can't read the team-only project's activity
+    table: activity
+    as: users.demo
+    record: { id: 25 }
+    read: { visible: false }
+
+  # P05 review #5: the other chatter tables on project rows. The demo has no file on a project,
+  # so the attachment cases are the write side and an empty list; a child table reaches the
+  # rule through its parent.
+  - name: Nobody attaches a file to a project directly
+    table: attachment
+    as: users.admin
+    insert: { name: probe.txt, res_model: project.project, res_id: 3 }
+    expect: refused
+
+  - name: Marc lists no file of the team-only project
+    table: attachment
+    as: users.demo
+    list: { count: 0, where: { res_model: project.project, res_id: 2 } }
+
+  - name: Marc reads a Renovations follower's preferences (through the follower)
+    table: follower_subtype
+    as: users.demo
+    record: { id: "791:1" }
+    read: { visible: true }
+
+  - name: Marc can't read the team-only project follower's preferences
+    table: follower_subtype
+    as: users.demo
+    record: { id: "63:1" }
+    read: { visible: false }
+
+# Not here: Monica (an employee without To-do) can't sign in to nodo at all (identities.yaml
+# `refused`, Q11), so her reach on projects is checked as scenario steps
+# (project_chatter.yaml task-reader-and-activities) and by the rule's SQL, the same for every
+# person without the project manager group.

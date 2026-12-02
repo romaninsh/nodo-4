@@ -1,28 +1,33 @@
 # yaml-language-server: $schema=./action-schema-1.json
-# Remove a follower of this to-do (the × in the followers menu), with its subtype rows. Any
-# assignee may, as in Odoo; an assignee removed as a follower stays an assignee.
-# Spec: agents/chunks/03-chatter/notes/followers.md.
-# atomic: the subtype rows and the follower go together.
+# Remove a follower of a record (`model` + `res_id`; the × in the followers menu), with its
+# subtype rows. Myself: anyone who reads the record (a to-do: its assignees); someone else:
+# write on the record (a to-do's assignees, a project task's project users, a project's
+# managers). On a project, the person is also removed from every ACTIVE task of the project
+# (Odoo's project.message_unsubscribe; the web asks first, P05 Q-H2). An assignee removed as a
+# follower stays an assignee.
+# Spec: agents/chunks/03-chatter/notes/followers.md; P05 notes/follow-a-project.md rule 4.
+# atomic: the subtype rows and the followers go together.
 kind: script
 label: Remove this follower
-# Chunk 09: on `todo_detail`, the record to-dos and project tasks share.
-table: todo_detail
 atomic: true
 params:
+  model: { type: string }
+  res_id: { type: int }
   follower_id: { type: int }
 body: |
-  let me = session.uid;
-  if me == () { fail("Sign in first"); }
-  let tid = parse_int(`${row.id}`);
-  // A to-do: its assignees only (chunk 03). Chunk 09: a project task as Odoo's mail lets its
-  // readers (lib/task_access.rhai:chatter_may); the row rules are lifted, so asked here.
-  import "task_access" as acc;
-  let ctx = acc::chatter_context(table("todo_detail"), table("todo_user"), table("follower"), table("person"), "project.task", tid, me);
-  acc::require_chatter(ctx, "read");
-  let me_p = ctx.person;
-  let f = acc::follower_on(table("follower"), args.follower_id, "project.task", tid);
-  // Someone else: Odoo's message_unsubscribe of others needs write access on the task.
-  if parse_int(`${f.partner_id}`) != me_p.partner_id { acc::require_chatter(ctx, "write"); }
-  for s in table("follower_subtype").where("mail_followers_id", f.id).list() { table("follower_subtype").delete(s.id); }
-  table("follower").delete(f.id);
-  #{ removed: f.id }
+  import "mail/followers" as fl;
+  import "mail/records" as rec;
+  let ctx = rec::require(rec::chatter(rec::handles(table("todo_detail"), table("todo_user"), table("follower"), table("person"), table("project")), args.model, args.res_id, session.uid), "read");
+  let f = rec::follower_on(table("follower"), ctx, args.follower_id);
+  // Someone else: Odoo's message_unsubscribe of others needs write access on the record.
+  if parse_int(`${f.partner_id}`) != ctx.person.partner_id { rec::require(ctx, "write"); }
+  let pid = parse_int(`${f.partner_id}`);
+  fl::remove_follower(table("follower"), table("follower_subtype"), f.id);
+  let tasks = 0;
+  if ctx.kind == "project" {
+    for tf in fl::project_tasks_followed(table("follower"), table("task"), ctx.res_id, pid) {
+      fl::remove_follower(table("follower"), table("follower_subtype"), tf.id);
+      tasks += 1;
+    }
+  }
+  #{ removed: f.id, tasks: tasks }

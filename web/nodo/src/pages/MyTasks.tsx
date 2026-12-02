@@ -20,7 +20,7 @@ import { ProjectPicker } from "@/components/work/ProjectPicker";
 import { ViewSwitch, WorkToolbar } from "@/components/work/WorkToolbar";
 import { useCardLookups } from "@/lib/useCardLookups";
 import { useMyColumns, type MyColumn } from "@/lib/useMyColumns";
-import { addTask, moveMyCard, workKeys, workTaskActions, workTodoActions } from "@/lib/cardActions";
+import { addTask, moveMyCard, taskActions, workKeys, workTodoActions } from "@/lib/cardActions";
 import { stageName } from "@/lib/columns";
 import { stateSegments } from "@/lib/task";
 import { eventsToast } from "@/lib/project";
@@ -118,7 +118,7 @@ const MyTasksCore = observer(({ uid, view: routeView, panel: panelKind, onSigned
   const mine = useMyColumns(columns as MyColumn[], byStage, setError);
   const stageCols = columns.filter((c) => c.stage);
   const findCard = (id: string) => items.find((c) => c.id === id) ?? db.work_cards.ref(id).value ?? undefined;
-  const actionsFor = (c: WorkCards) => ({ todo: workTodoActions(db, c), task: workTaskActions(db, c) });
+  const actionsFor = (c: WorkCards) => ({ todo: workTodoActions(db, c), task: taskActions(c) });
 
   const open = (id: string, opts?: { focus?: boolean }) => {
     const c = findCard(id);

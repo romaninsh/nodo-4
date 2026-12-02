@@ -52,6 +52,8 @@
 - { type: action, name: edit_activity, when: 'session.uid != ()' }
 - { type: action, name: cancel_activity, when: 'session.uid != ()' }
 - { type: action, name: restore_activity, when: 'session.uid != ()' }
+# (P05 review #2: cancel_activity and restore_activity also write nodo's activity_undo, which
+# has no rule: it is in no API.)
 - { type: action, name: mark_activity_done, when: 'session.uid != ()' }
 - { type: action, name: create_todo_from_anywhere, when: 'session.uid != ()' }
 

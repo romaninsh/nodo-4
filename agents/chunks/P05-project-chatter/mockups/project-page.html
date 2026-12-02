@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>P05 wireframe: project page with its chatter</title>
+<style>
+  body { font: 14px system-ui, sans-serif; margin: 0; color: #222; background: #fafafa; }
+  .frame { border: 2px dashed #999; margin: 16px; background: #fff; }
+  .cap { font-weight: 600; margin: 24px 16px 4px; }
+  header { display: flex; gap: 12px; align-items: center; padding: 8px 12px; border-bottom: 1px solid #ddd; background: #714b67; color: #fff; }
+  header .areas { opacity: .8 } header .grow { flex: 1 }
+  .bar { display: flex; gap: 10px; align-items: center; padding: 8px 12px; border-bottom: 1px solid #ddd; }
+  .bar .grow { flex: 1 }
+  button { font: inherit; padding: 4px 10px; border: 1px solid #bbb; background: #f4f4f4; border-radius: 4px; }
+  button.primary { background: #714b67; color: #fff; border-color: #714b67; }
+  button[disabled] { opacity: .45; }
+  .cols { display: grid; grid-template-columns: 1fr 420px; }
+  .left { padding: 16px 20px; border-right: 1px solid #ddd; }
+  .right { padding: 12px; }
+  h1 { font-size: 24px; margin: 0 0 12px; }
+  dl { display: grid; grid-template-columns: 150px 1fr; gap: 6px 12px; margin: 0 0 16px; }
+  dt { color: #666; }
+  .tag { display: inline-block; padding: 1px 8px; border-radius: 10px; background: #fde2c8; font-size: 12px; }
+  .desc { border: 1px solid #eee; padding: 10px; min-height: 80px; color: #444; }
+  .msg { display: flex; gap: 8px; margin: 10px 0; }
+  .av { width: 28px; height: 28px; border-radius: 50%; background: #ccc; display: grid; place-items: center; font-size: 11px; }
+  .note { color: #666; font-size: 12px; }
+  .sep { text-align: center; color: #888; font-size: 12px; margin: 8px 0; }
+  .menu { border: 1px solid #ccc; box-shadow: 0 2px 8px #0002; width: 260px; background: #fff; position: absolute; right: 24px; top: 120px; }
+  .menu div { padding: 6px 10px; } .menu hr { margin: 0; border: 0; border-top: 1px solid #eee; }
+  .dialog { width: 380px; border: 1px solid #aaa; margin: 16px; padding: 12px 16px; background: #fff; box-shadow: 0 4px 16px #0003; }
+  .dialog label { display: block; padding: 3px 0; }
+  .hint { color: #555; background: #f6f2f5; padding: 6px 8px; border-radius: 4px; margin: 6px 0 10px; }
+  .phone { width: 390px; }
+  .phone .cols { grid-template-columns: 1fr; }
+  .phone .left { border-right: 0; border-bottom: 1px solid #ddd; }
+</style>
+</head>
+<body>
+
+<p class="cap">1. Project page, as a project manager (Mitchell), /project/2/about, 1440 wide</p>
+<div class="frame" style="position:relative">
+  <header><b>nodo</b><span class="areas">To-do · <u>Project</u></span><span>Projects · My Tasks · All Tasks</span><span class="grow"></span><span>Mitchell Admin ▾</span></header>
+  <div class="bar">
+    <span><a href="#">Projects</a> / <b>Research &amp; Development</b></span>
+    <span>★</span>
+    <span class="grow"></span>
+    <button>Tasks 11</button>
+    <button>✓ Following</button>
+    <button title="Followers">👤 1</button>
+  </div>
+  <div class="cols">
+    <div class="left">
+      <h1>Research &amp; Development</h1>
+      <dl>
+        <dt>Customer</dt><dd>—</dd>
+        <dt>Project manager</dt><dd>(MA) Mitchell Admin</dd>
+        <dt>Planned dates</dt><dd>—</dd>
+        <dt>Tags</dt><dd><span class="tag">Internal</span></dd>
+        <dt>Who can see it</dt><dd>Invited team members only</dd>
+        <dt>Team members</dt><dd>(MA) Mitchell Admin</dd>
+        <dt>Status</dt><dd>On hold · last update 3 days ago</dd>
+      </dl>
+      <div class="desc"><i>No description.</i></div>
+    </div>
+    <div class="right">
+      <div style="display:flex;gap:6px;align-items:center">
+        <button class="primary">Send message</button><button>Log note</button><button>Activity</button>
+        <span class="grow" style="flex:1"></span><span>🔍</span><span>📎 0</span>
+      </div>
+      <p class="note" style="margin-top:10px"><b>Planned activities</b></p>
+      <div class="msg"><div class="av">MA</div><div><b style="color:green">Due in 5 days:</b> To-Do “AnalystP05: project activity” for Mitchell Admin<br><span class="note">✓ Done · ✎ Edit · ✕ Cancel</span></div></div>
+      <div class="msg"><div class="av">MA</div><div><b style="color:green">Due in 9 days:</b> Call “Examine project status” for Mitchell Admin</div></div>
+      <div class="sep">— Today —</div>
+      <div class="msg"><div class="av">MA</div><div><b>Mitchell Admin</b> <span class="note">1:02 PM</span><br>AnalystP05: message on the project</div></div>
+      <div class="msg"><div class="av">MA</div><div><b>Mitchell Admin</b> <span class="note">1:02 PM · note</span><br>AnalystP05: note on the project</div></div>
+      <div class="sep">— Nov 28, 2026 —</div>
+      <div class="msg"><div class="av">OB</div><div><b>OdooBot</b> <span class="note">12:44 AM</span><br>Project created</div></div>
+    </div>
+  </div>
+  <div class="menu">
+    <div><b>Unfollow</b> <span style="float:right">🔔</span></div><hr>
+    <div>Add followers</div><hr>
+    <div>(MD) Marc Demo <span style="float:right">✎ ✕</span></div>
+  </div>
+</div>
+
+<p class="cap">2. The same page as a project user (Marc) on Renovations: read and follow only</p>
+<div class="frame">
+  <div class="bar"><span><a href="#">Projects</a> / <b>Renovations</b></span><span class="grow"></span><button>Tasks 4</button><button>Follow</button><button>👤 1</button></div>
+  <div class="cols">
+    <div class="left"><h1>Renovations</h1><dl><dt>Project manager</dt><dd>(MA) Mitchell Admin</dd><dt>Who can see it</dt><dd>All internal users</dd></dl></div>
+    <div class="right">
+      <button disabled title="Only project managers can post on this project">Send message</button>
+      <button disabled title="Only project managers can post on this project">Log note</button>
+      <button disabled title="Only project managers can post on this project">Activity</button>
+      <p class="note">Hover: “Only project managers can post on this project”. The followers menu has
+      Follow and my own preferences, no “Add followers”, no ✎ / ✕ on others.</p>
+      <div class="msg"><div class="av">OB</div><div><b>OdooBot</b><br>Project created</div></div>
+    </div>
+  </div>
+</div>
+
+<p class="cap">3. My notification preferences on a project (the existing dialog, project subtypes and our hint)</p>
+<div class="dialog">
+  <b>Notification preferences</b>
+  <div class="hint">These also apply to the 4 tasks of Renovations you follow, and to new tasks
+  you'll follow in it.</div>
+  <label><input type="checkbox" checked> Messages</label>
+  <label><input type="checkbox"> Important notification</label>
+  <label><input type="checkbox"> Notes</label>
+  <label><input type="checkbox"> Activities</label>
+  <label><input type="checkbox"> Task created</label>
+  <label><input type="checkbox"> Task stage changed</label>
+  <label><input type="checkbox"> Task in progress</label>
+  <label><input type="checkbox"> Changes requested</label>
+  <label><input type="checkbox"> Task approved</label>
+  <label><input type="checkbox"> Task cancelled</label>
+  <label><input type="checkbox"> Task done</label>
+  <p class="note">(“Task waiting” only when the project uses task dependencies.)</p>
+  <hr><label><input type="checkbox"> All notifications</label>
+  <p><button class="primary">Save</button> <button>Discard</button></p>
+</div>
+
+<p class="cap">4. Unfollow a project (ours, Q-H2 option b)</p>
+<div class="dialog">
+  <b>Stop following Renovations?</b>
+  <p>You'll also stop following its 4 tasks.</p>
+  <p><button class="primary">Unfollow</button> <button>Keep following</button></p>
+</div>
+
+<p class="cap">5. A task's preferences: the hint links to the project (Q-H4 leaves “Update All” out)</p>
+<div class="dialog">
+  <b>Notification preferences</b>
+  <label><input type="checkbox" checked> Messages</label>
+  <label><input type="checkbox"> Stage changed</label>
+  <p class="note">…</p>
+  <div class="hint">To choose what you hear about new tasks, change your notification preferences
+  on <a href="#">Renovations</a>.</div>
+  <p><button class="primary">Save</button> <button>Discard</button></p>
+</div>
+
+<p class="cap">6. Phone (390 wide): fields, then the chatter</p>
+<div class="frame phone">
+  <div class="bar"><span>‹ <b>Research &amp; Development</b></span><span class="grow"></span><button>✓</button><button>👤 1</button></div>
+  <div class="cols">
+    <div class="left"><dl><dt>Manager</dt><dd>Mitchell Admin</dd><dt>Who can see it</dt><dd>Invited team only</dd></dl></div>
+    <div class="right"><button class="primary">Send message</button> <button>Log note</button> <button>Activity</button>
+      <div class="msg"><div class="av">MA</div><div><b>Mitchell Admin</b><br>AnalystP05: message on the project</div></div></div>
+  </div>
+</div>
+
+<p class="cap">Empty and error states</p>
+<ul>
+  <li>A project I can't read (Marc on /project/2/about): the page says “You can't open this project” with a link back to Projects (as the task page).</li>
+  <li>No messages yet: the chatter shows “No messages yet”.</li>
+  <li>A refused action (another tab changed rights): the toast shows the server's sentence.</li>
+</ul>
+</body>
+</html>

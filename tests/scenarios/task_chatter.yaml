@@ -36,12 +36,12 @@ scenarios:
     clock: 2026-11-29T11:00:00Z
     steps:
       - step: Marc unfollows Office Design's task
-        do: { record: $office, action: unfollow }
+        do: { action: unfollow, args: { model: "project.task", res_id: 227 } }
         assert:
           - 'office_followers.where("partner_id", 6).count() == 0'
           - 'table("follower_subtype").where("mail_followers_id", 697).count() == 0'
       - step: Marc follows it again
-        do: { record: $office, action: follow }
+        do: { action: follow, args: { model: "project.task", res_id: 227 } }
         assert:
           - 'office_followers.where("partner_id", 6).count() == 1'
           # Odoo's default subtypes for project.task: Discussions only (as follower 697 had)
@@ -50,7 +50,7 @@ scenarios:
           # following writes no message (Odoo doesn't)
           - office_messages.count() == 4
       - step: Marc adds Sam as a follower and notifies him
-        do: { record: $office, action: add_followers, args: { user_ids: [8], notify: true, message: "Please check the sizes" } }
+        do: { action: add_followers, args: { model: "project.task", res_id: 227, user_ids: [8], notify: true, message: "Please check the sizes" } }
         assert:
           - 'office_followers.where("partner_id", 9).count() == 1'
           - 'office_messages.where("message_type", "user_notification").count() == 1'
@@ -58,34 +58,34 @@ scenarios:
           - 'office_messages.where("message_type", "user_notification").first().author_id == 6'
           - 'table("notification").where("res_partner_id", 9).count() == 1'
       - step: Marc changes Joel's notification preferences
-        do: { record: $office, action: set_follower_subtypes, args: { follower_id: 698, subtype_ids: [1, 2] } }
+        do: { action: set_follower_subtypes, args: { model: "project.task", res_id: 227, follower_id: 698, subtype_ids: [1, 2] } }
         assert:
           - 'table("follower_subtype").where("mail_followers_id", 698).count() == 2'
       - step: Marc removes Joel from the followers
-        do: { record: $office, action: remove_follower, args: { follower_id: 698 } }
+        do: { action: remove_follower, args: { model: "project.task", res_id: 227, follower_id: 698 } }
         assert:
           - 'office_followers.where("partner_id", 8).count() == 0'
           - 'table("follower_subtype").where("mail_followers_id", 698).count() == 0'
       - step: Marc edits his own note
         clock: +1m
-        do: { record: $office, action: edit_message, args: { message_id: $marcs_note, body: "Marc: checked the room sizes, all fine" } }
+        do: { action: edit_message, args: { model: "project.task", res_id: 227, message_id: $marcs_note, body: "Marc: checked the room sizes, all fine" } }
         assert:
           - 'marcs_note.body == "<p>Marc: checked the room sizes, all fine<span class=\"o-mail-Message-edited\" data-o-datetime=\"2026-11-29 11:01:00\"></span></p>"'
           - marcs_note.write_uid == 5
       - step: Marc pins Mitchell's note (any reader may pin, as Odoo's set_message_pin)
         clock: +1m
-        do: { record: $office, action: pin_message, args: { message_id: $mitchells_note } }
+        do: { action: pin_message, args: { model: "project.task", res_id: 227, message_id: $mitchells_note } }
         assert:
           - 'mitchells_note.pinned_at == date("2026-11-29T11:02:00Z")'
           # a pin doesn't write the row's dates
           - 'mitchells_note.write_date == date("2026-11-29T06:05:00Z")'
       - step: Marc unpins it
-        do: { record: $office, action: unpin_message, args: { message_id: $mitchells_note } }
+        do: { action: unpin_message, args: { model: "project.task", res_id: 227, message_id: $mitchells_note } }
         assert:
           - mitchells_note.pinned_at == ()
       - step: Marc deletes his own note
         clock: +1m
-        do: { record: $office, action: delete_message, args: { message_id: $marcs_note } }
+        do: { action: delete_message, args: { model: "project.task", res_id: 227, message_id: $marcs_note } }
         assert:
           - 'marcs_note.body == "<span class=\"o-mail-Message-edited\" data-o-datetime=\"2026-11-29 11:03:00\"></span>"'
           - marcs_note.subject == ()
@@ -95,13 +95,13 @@ scenarios:
   marc-edits-mitchells-note:
     steps:
       - step: Marc tries to edit Mitchell's note
-        do: { record: $office, action: edit_message, args: { message_id: $mitchells_note, body: "Changed" } }
+        do: { action: edit_message, args: { model: "project.task", res_id: 227, message_id: $mitchells_note, body: "Changed" } }
         fails: "You can only edit your own messages"
 
   marc-deletes-mitchells-note:
     steps:
       - step: Marc tries to delete Mitchell's note
-        do: { record: $office, action: delete_message, args: { message_id: $mitchells_note } }
+        do: { action: delete_message, args: { model: "project.task", res_id: 227, message_id: $mitchells_note } }
         fails: "You can only delete your own messages"
 
   # Monica reads Office Design's tasks (portal project) but isn't a Project user: read only.
@@ -111,29 +111,29 @@ scenarios:
     clock: 2026-11-29T11:00:00Z
     steps:
       - step: Monica changes her own notification preferences
-        do: { record: $office, action: set_follower_subtypes, args: { follower_id: 702, subtype_ids: [1, 2] } }
+        do: { action: set_follower_subtypes, args: { model: "project.task", res_id: 227, follower_id: 702, subtype_ids: [1, 2] } }
         assert:
           - 'table("follower_subtype").where("mail_followers_id", 702).count() == 2'
       - step: Monica pins Mitchell's note
         clock: +1m
-        do: { record: $office, action: pin_message, args: { message_id: $mitchells_note } }
+        do: { action: pin_message, args: { model: "project.task", res_id: 227, message_id: $mitchells_note } }
         assert:
           - 'mitchells_note.pinned_at == date("2026-11-29T11:01:00Z")'
       - step: Monica tries to remove Marc from the followers
-        do: { record: $office, action: remove_follower, args: { follower_id: 697 } }
+        do: { action: remove_follower, args: { model: "project.task", res_id: 227, follower_id: 697 } }
         fails: "Only project users can change this task's followers"
       - step: Monica tries to change Marc's preferences
-        do: { record: $office, action: set_follower_subtypes, args: { follower_id: 697, subtype_ids: [1, 2] } }
+        do: { action: set_follower_subtypes, args: { model: "project.task", res_id: 227, follower_id: 697, subtype_ids: [1, 2] } }
         fails: "Only project users can change this task's followers"
       - step: Monica tries to add Sam
-        do: { record: $office, action: add_followers, args: { user_ids: [8] } }
+        do: { action: add_followers, args: { model: "project.task", res_id: 227, user_ids: [8] } }
         fails: "Only project users can change this task's followers"
       - step: Monica unfollows it
-        do: { record: $office, action: unfollow }
+        do: { action: unfollow, args: { model: "project.task", res_id: 227 } }
         assert:
           - 'office_followers.where("partner_id", 7).count() == 0'
       - step: Monica follows it again (read access is enough to follow oneself)
-        do: { record: $office, action: follow }
+        do: { action: follow, args: { model: "project.task", res_id: 227 } }
         assert:
           - 'office_followers.where("partner_id", 7).count() == 1'
 
@@ -142,13 +142,13 @@ scenarios:
     session: { app: nodo, uid: 5, name: "Marc Demo" }
     steps:
       - step: Marc tries to follow it
-        do: { record: $rnd_other, action: follow }
+        do: { action: follow, args: { model: "project.task", res_id: 60 } }
         fails: "You can't open this task"
       - step: Marc tries to pin its message
-        do: { record: $rnd_other, action: pin_message, args: { message_id: 5401 } }
+        do: { action: pin_message, args: { model: "project.task", res_id: 60, message_id: 5401 } }
         fails: "You can't open this task"
       - step: Marc tries to post on it
-        do: { record: $rnd_other, action: post_message, args: { body: "Hello" } }
+        do: { action: post_message, args: { model: "project.task", res_id: 60, body: "Hello" } }
         fails: "You can't open this task"
 
   # To-do privacy is unchanged: Mitchell's own to-do stays his.
@@ -156,10 +156,10 @@ scenarios:
     session: { app: nodo, uid: 5, name: "Marc Demo" }
     steps:
       - step: Marc tries to follow Mitchell's to-do
-        do: { record: $my_todo, action: follow }
+        do: { action: follow, args: { model: "project.task", res_id: 240 } }
         fails: "You are not on this to-do"
       - step: Marc tries to pin a message of Mitchell's to-do
-        do: { record: $my_todo, action: pin_message, args: { message_id: 5402 } }
+        do: { action: pin_message, args: { model: "project.task", res_id: 240, message_id: 5402 } }
         fails: "You are not on this to-do"
 
   # Templates are never read here, as the SQL rule on `task` (security review of PR #8).
@@ -170,10 +170,10 @@ scenarios:
         do: { record: $template_task, action: save_task, args: { priority: "1" } }
         fails: "You can't open this task"
       - step: Mitchell tries to follow a template task's chatter
-        do: { record: $template, action: follow }
+        do: { action: follow, args: { model: "project.task", res_id: 47 } }
         fails: "You can't open this task"
       - step: Mitchell tries to post on it
-        do: { record: $template, action: post_message, args: { body: "Hello" } }
+        do: { action: post_message, args: { model: "project.task", res_id: 47, body: "Hello" } }
         fails: "You can't open this task"
 
   # save_task's new assignees pass Odoo's Assignees filter: active internal users of the task's

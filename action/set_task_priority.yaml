@@ -4,11 +4,11 @@
 # star clears it. Who may: Odoo's task rules (lib/task_access.rhai).
 # Spec: agents/chunks/P01-boards/notes/card-actions.md.
 # atomic: the value and its tracking message land together.
-# A row action of the board's cards (`board_task`); the body works on the `task` row.
+# A row action of the cards (`work_card`, the project board's and My Tasks'); the body works on the `task` row.
 # Returns #{ priority }.
 kind: script
 label: Set priority
-table: board_task
+table: work_card
 atomic: true
 params:
   priority: { type: string }

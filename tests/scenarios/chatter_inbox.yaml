@@ -18,7 +18,7 @@ scenarios:
       - step: Mitchell reads Marc's note that mentioned him
         before: |
           set("notification", 950, #{ author_id: 6, mail_message_id: 5200, res_partner_id: 3, notification_type: "inbox", notification_status: "sent", is_read: false })
-        do: { record: $chat_detail, action: mark_read, args: { message_id: 5200 } }
+        do: { action: mark_read, args: { model: "project.task", res_id: 195, message_id: 5200 } }
         assert:
           - result.marked == 1
           - mine.first().is_read == true
@@ -28,7 +28,7 @@ scenarios:
         what_if: [nothing-to-read]
       - step: Mitchell marks it unread again
         clock: +5m
-        do: { record: $chat_detail, action: mark_unread, args: { message_id: 5200 } }
+        do: { action: mark_unread, args: { model: "project.task", res_id: 195, message_id: 5200 } }
         assert:
           - result.marked == 1
           - mine.first().is_read == false
@@ -44,7 +44,7 @@ scenarios:
       - step: Mitchell marks unread a message he was notified about by email
         before: |
           set("notification", 951, #{ author_id: 6, mail_message_id: 5201, res_partner_id: 3, notification_type: "email", notification_status: "exception", failure_type: "mail_smtp", is_read: true, read_date: date("2026-11-28T12:08:40Z") })
-        do: { record: $chat_detail, action: mark_unread, args: { message_id: 5201 } }
+        do: { action: mark_unread, args: { model: "project.task", res_id: 195, message_id: 5201 } }
         assert:
           - result.marked == 0
           - 'table("notification").get(951).is_read == true'
@@ -60,14 +60,14 @@ scenarios:
       - step: Mitchell opens a to-do whose notice reached him by email
         before: |
           set("notification", 952, #{ author_id: 6, mail_message_id: 5201, res_partner_id: 3, notification_type: "email", notification_status: "ready", is_read: true, read_date: date("2026-11-28T12:08:40Z") })
-        do: { record: $chat_detail, action: mark_read, args: { message_id: 5201 } }
+        do: { action: mark_read, args: { model: "project.task", res_id: 195, message_id: 5201 } }
         assert:
           - result.marked == 1
           - 'table("notice_seen").where("partner_id", 3).where("message_id", 5201).count() == 1'
           - 'table("notification").get(952).read_date == date("2026-11-28T12:08:40Z")'
           - 'table("notification").get(952).notification_status == "ready"'
       - step: Opening it again records nothing more
-        do: { record: $chat_detail, action: mark_read, args: { message_id: 5201 } }
+        do: { action: mark_read, args: { model: "project.task", res_id: 195, message_id: 5201 } }
         assert:
           - result.marked == 0
           - 'table("notice_seen").count() == 1'
@@ -76,7 +76,7 @@ scenarios:
   nothing-to-read:
     steps:
       - step: Mitchell marks his own note as read
-        do: { record: $chat_detail, action: mark_read, args: { message_id: 5202 } }
+        do: { action: mark_read, args: { model: "project.task", res_id: 195, message_id: 5202 } }
         assert:
           - result.marked == 0
           - sams.first().is_read == false

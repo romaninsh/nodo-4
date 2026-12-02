@@ -88,28 +88,28 @@ cases:
 
   # The board's row actions on a task Marc can read (a portal project's).
   - name: Marc is offered the move on Office Design's task
-    table: board_task
+    table: work_card
     as: users.demo
     record: { id: 232 }
     action: move_task
     expect: offered
 
   - name: Marc is offered the state menu
-    table: board_task
+    table: work_card
     as: users.demo
     record: { id: 232 }
     action: set_task_state
     expect: offered
 
   - name: Mitchell is offered the stars
-    table: board_task
+    table: work_card
     as: users.admin
     record: { id: 232 }
     action: set_task_priority
     expect: offered
 
   - name: Mitchell is offered the colour
-    table: board_task
+    table: work_card
     as: users.admin
     record: { id: 232 }
     action: set_task_color
@@ -122,21 +122,21 @@ cases:
     patch: { stage_id: 3 }
     expect: refused
 
-  # The board's cards (board_task) follow `task`'s rule through their `row` relation.
+  # The board's cards (work_card) follow todo_detail's rule (Odoo's task rules for a task) through `detail`.
   - name: Marc sees Office Design's card on its board
-    table: board_task
+    table: work_card
     as: users.demo
     record: { id: 232 }
     read: { visible: true }
 
   - name: Marc doesn't get a card of a team-members-only project he isn't on
-    table: board_task
+    table: work_card
     as: users.demo
     record: { id: 60 }
     read: { visible: false }
 
   - name: Nobody writes a board card
-    table: board_task
+    table: work_card
     as: users.admin
     record: { id: 232 }
     patch: { name: "Card probe" }

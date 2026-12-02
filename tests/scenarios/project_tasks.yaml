@@ -119,18 +119,8 @@ scenarios:
           - 'table("todo_user").get(120) != ()'
           - 'table("todo_tag").where("project_task_id", 200).count() == 1'
 
-  # Chunk 04: activities go on to-dos only.
-  project-task-activity-refused:
-    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
-    steps:
-      - step: A client sends schedule_activity for the project task
-        do: { record: $pt, action: schedule_activity, args: { activity_type_id: 4, summary: "x" } }
-        fails: "Only to-dos can be changed here, not project tasks"
-      - step: A client sends Add a To-Do's activity straight onto the project task
-        as: desktop
-        do: |
-          table("activity").insert(#{ res_model: "project.task", res_id: 200, activity_type_id: 4, user_id: 2, summary: "x", date_deadline: date("2026-12-01") })
-        fails: "Only to-dos can be changed here, not project tasks"
+  # (Chunk 04's "activities go on to-dos only" ended in P05: activities on project tasks and
+  # projects are planned by the chatter's actions under Odoo's rules, project_chatter.yaml.)
 
   # Even with full access (the desktop), the tables refuse a direct write.
   project-task-direct-write-refused:

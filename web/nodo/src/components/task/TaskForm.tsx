@@ -702,7 +702,7 @@ export const TaskForm = observer(({ id, projectId, newColumns, uid, panel }: { i
             <p className="mx-4 mt-6 border-t-2 pt-3 text-sm text-muted-foreground">Messages and followers appear once the task is saved.</p>
           ) : (
             <div className="mt-4 border-t-2">
-              <Chatter todoId={id!} uid={uid} draft={draft} onDraft={setDraft} phone={phone} task={{ canWrite: canEdit }} />
+              <Chatter resId={id!} uid={uid} draft={draft} onDraft={setDraft} phone={phone} task={{ canWrite: canEdit, projectId: t?.project_id != null ? String(t.project_id) : undefined, projectName: t?.project_name ?? undefined }} />
             </div>
           )}
         </div>

@@ -1,10 +1,10 @@
 // A card's one-click actions by kind, one place (P04, shared-pieces.md "Card actions by kind").
 // The To-do card and the task card call these instead of a model's methods, so the same card
 // works on its own board (the model is at hand) and on My Tasks / All Tasks, where the row is a
-// `work_cards` card: there the click runs on the kind's own entity (todos.*, board_tasks.*),
-// read by id once and kept by the client, and the move between my columns is the card's own
-// `move_my_card` (the user's Q-M1).
-import type { BoardTasks, Todos, WorkCards } from "../vantage.gen";
+// `work_cards` card. A project task card's actions are the card's own (work_cards row actions on
+// every board, P05 groundwork #1); a to-do card's run on `todos.*`, read by id once and kept by
+// the client; the move between my columns is the card's own `move_my_card` (the user's Q-M1).
+import type { Todos, WorkCards } from "../vantage.gen";
 import type { useDb } from "../db";
 import { plainError } from "./errors";
 import { clickDone, openCardColours } from "@/components/board/cardParts";
@@ -53,8 +53,8 @@ export function todoActions(t: Todos): TodoActions {
   };
 }
 
-// On a project's board: the card's own model.
-export function taskActions(t: BoardTasks): TaskActions {
+// A project task card on any board: the card's own model.
+export function taskActions(t: WorkCards): TaskActions {
   return {
     state: (state) => runOn(t, "set_task_state", { state }),
     priority: (priority, exact) => runOn(t, "set_task_priority", exact ? { priority, exact } : { priority }),
@@ -113,18 +113,5 @@ export function workKeys(actionsFor: (c: WorkCards) => { todo: TodoActions; task
       });
     },
     colour: (c: WorkCards) => openCardColours(c.id),
-  };
-}
-
-export function workTaskActions(db: Db, card: WorkCards): TaskActions {
-  const on = async (name: string, args: unknown) => {
-    const ref = db.board_tasks.ref(card.id);
-    const m = ref.value ?? (await ref.load());
-    return m ? runOn(m, name, args) : gone("task");
-  };
-  return {
-    state: (state) => on("set_task_state", { state }),
-    priority: (priority, exact) => on("set_task_priority", exact ? { priority, exact } : { priority }),
-    colour: (color) => on("set_task_color", { color }),
   };
 }

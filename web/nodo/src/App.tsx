@@ -4,7 +4,7 @@ import { observer, useConnection } from "@vantage-ui/client/react";
 import { auth } from "./auth";
 import { SignIn } from "./pages/SignIn";
 import { Shell } from "./pages/Shell";
-import { ALL_TASKS, MY_TASKS, PROJECT_HOME, TODO_HOME, lastArea, newTaskPath, projectPath, projectTaskPanelPath, taskPath, viewPath, workPanelPath, workPath } from "./lib/routes";
+import { ALL_TASKS, MY_TASKS, PROJECT_HOME, TODO_HOME, lastArea, newTaskPath, projectAboutPath, projectPath, projectTaskPanelPath, taskPath, viewPath, workPanelPath, workPath } from "./lib/routes";
 const MyTasks = lazy(() => import("./pages/MyTasks").then((m) => ({ default: m.MyTasks })));
 const AllTasks = lazy(() => import("./pages/AllTasks").then((m) => ({ default: m.AllTasks })));
 const TaskPage = lazy(() => import("./pages/TaskPage").then((m) => ({ default: m.TaskPage })));
@@ -13,6 +13,7 @@ const ProjectsPage = lazy(() => import("./pages/ProjectsPage").then((m) => ({ de
 import { ProjectOnly } from "./pages/ProjectOnly";
 import { AREAS } from "./components/AreaSwitcher";
 const ProjectBoard = lazy(() => import("./pages/ProjectBoard").then((m) => ({ default: m.ProjectBoard })));
+const ProjectPage = lazy(() => import("./pages/ProjectPage").then((m) => ({ default: m.ProjectPage })));
 const Gallery = lazy(() => import("./pages/Gallery").then((m) => ({ default: m.Gallery })));
 
 // Where the form panel was opened from (board or list, with their filters), so closing it
@@ -67,6 +68,8 @@ export const App = observer(() => {
       {/* P01: the projects overview and a project's board (with a task's side panel). */}
       <Route path={PROJECT_HOME} element={project(<ProjectsPage uid={uid} onSignedOut={refresh} />)} />
       <Route path={projectPath(":projectId")} element={project(<ProjectBoard uid={uid} onSignedOut={refresh} />)} />
+      {/* P05 (Q-H1): a project's own page, its details and its chatter. */}
+      <Route path={projectAboutPath(":projectId")} element={project(<ProjectPage uid={uid} onSignedOut={refresh} />)} />
       {/* P02 (Q-F1): a blank task page in a project (a static "new" wins over :taskId). */}
       <Route path={newTaskPath(":projectId")} element={project(<TaskPage uid={uid} creating />)} />
       <Route path={projectTaskPanelPath(":projectId", ":taskId")} element={project(<ProjectBoard uid={uid} onSignedOut={refresh} />)} />

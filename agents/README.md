@@ -371,6 +371,29 @@ Records added or changed in the Odoo demo while studying features (and by our pr
   message), star Medium (tracking message); to-do 262 "ImplP04: second private quick add"
   (Inbox, date_assign set as Odoo's 257). Task 103 dragged within This Week: snapped back,
   nothing written. All three left open
+- P05 analyst (2026-12-02 12:58-13:06), through Odoo's UI as Mitchell in an isolated tab
+  (closed after; its viewport was set to 1440×900): R&D (project 2) my preferences Messages →
+  + Task Created + Task Stage Changed → back to Messages: follower 63 and Mitchell's task
+  followers 195-219, 692, 696, 781, 783 got subtypes replaced twice (now {1} as before; write
+  stamps 13:01-13:03; archived 61's 221 untouched); task 263 "AnalystP05: new task in followed
+  R&D" (quick add in R&D's first column: follower 785, now {1}; messages 5440 Task Created,
+  5441 auto acknowledgement "Dear customer"); on project 2: note 5442, message 5443, activity
+  121 "AnalystP05: project activity" (To-Do, Mitchell, Dec 7). Renovations (project 3):
+  Unfollow removed follower 64 and Mitchell's task followers 223, 226, 228, 230 (tasks 62-65;
+  archived 66's 232 kept); then Follow again on the project (786) and on tasks 62-65 (787-790),
+  all {1} as before. Left in place: 263, 5442, 5443, 121. Screenshots in
+  agents/chunks/P05-project-chatter/shots/
+- P05 implementer (2026-12-02 13:44-13:48), by nodo's web in its own isolated tab (closed after):
+  as Mitchell on R&D (project 2) note 5444 and message 5445 (rows as Odoo's 5442/5443: no
+  subject, parent the newest, company 1; no notification, he is the only follower); on
+  Renovations (project 3) my preferences Messages → + Task Created + Task Stage Changed (786
+  {1,40,41}, task followers 787-790 {1,29,30}; archived 66's 232 untouched) → back to Messages;
+  then Unfollow (asked "You'll also stop following its 4 tasks"): 786-790 removed, 232 and
+  Marc's/OdooBot's kept, no message; then Follow on the project (791 {1}) and on tasks 62-65
+  from their task pages (792-795 {1}) — the same state as before with new follower ids.
+  Task 256 "ImplP03: rating check" star Medium and back from Office Design's board (work_card
+  row action): tracking messages 5446, 5447, priority back to 0. As Marc: Renovations' page
+  (posting greyed out), R&D's page refused. Screenshots in shots/nodo-*.png (git-ignored)
 
 
 ## Decisions

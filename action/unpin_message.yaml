@@ -1,21 +1,15 @@
 # yaml-language-server: $schema=./action-schema-1.json
-# Unpin a message of this to-do: pinned_at cleared, write_date kept (see pin_message).
-# Spec: agents/chunks/03-chatter/notes/send-and-log.md.
+# Unpin a message of a record's chatter (`model` + `res_id`): pinned_at cleared, write_date
+# kept (see pin_message). Spec: agents/chunks/03-chatter/notes/send-and-log.md.
 kind: script
 label: Unpin
-# Chunk 09: on `todo_detail`, the record to-dos and project tasks share.
-table: todo_detail
 params:
+  model: { type: string }
+  res_id: { type: int }
   message_id: { type: int }
 body: |
-  let me = session.uid;
-  if me == () { fail("Sign in first"); }
-  let tid = parse_int(`${row.id}`);
-  // A to-do: its assignees only (chunk 03). Chunk 09: a project task as Odoo's mail lets its
-  // readers (lib/task_access.rhai:chatter_may); the row rules are lifted, so asked here.
-  import "task_access" as acc;
-  let ctx = acc::chatter_context(table("todo_detail"), table("todo_user"), table("follower"), table("person"), "project.task", tid, me);
-  acc::require_chatter(ctx, "read");
-  let msg = acc::message_on(table("message"), args.message_id, "project.task", tid);
+  import "mail/records" as rec;
+  let ctx = rec::require(rec::chatter(rec::handles(table("todo_detail"), table("todo_user"), table("follower"), table("person"), table("project")), args.model, args.res_id, session.uid), "read");
+  let msg = rec::message_on(table("message"), ctx, args.message_id);
   if msg.pinned_at != () { table("message").patch(msg.id, #{ pinned_at: () }); }
   #{ id: msg.id }

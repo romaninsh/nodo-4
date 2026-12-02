@@ -20,9 +20,9 @@ vars:
   t30: { record: task, id: 30 }
   t232: { record: task, id: 232 }
   t233: { record: task, id: 233 }
-  c30: { record: board_task, id: 30 }
-  c232: { record: board_task, id: 232 }
-  c233: { record: board_task, id: 233 }
+  c30: { record: work_card, id: 30 }
+  c232: { record: work_card, id: 232 }
+  c233: { record: work_card, id: 233 }
 
 scenarios:
 

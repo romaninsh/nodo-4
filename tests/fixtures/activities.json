@@ -570,5 +570,35 @@
    "create_date": "2026-11-27T09:00:00Z",
    "write_date": "2026-11-27T09:00:00Z"
   }
+ ],
+ "odoo_model": [
+  {
+   "id": 2146,
+   "model": "project.task"
+  },
+  {
+   "id": 2149,
+   "model": "project.project"
+  }
+ ],
+ "todo_detail": [
+  {
+   "id": 205,
+   "name": "Analyst4: wizard to-do",
+   "active": true,
+   "project_id": null,
+   "parent_id": null,
+   "is_template": false,
+   "company_id": null
+  },
+  {
+   "id": 95,
+   "name": "Marc's private errand",
+   "active": true,
+   "project_id": null,
+   "parent_id": null,
+   "is_template": false,
+   "company_id": null
+  }
  ]
 }

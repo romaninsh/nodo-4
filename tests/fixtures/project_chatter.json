@@ -1,0 +1,828 @@
+{
+ "project": [
+  {
+   "id": 1,
+   "name": {
+    "en_US": "Office Design"
+   },
+   "label": "Office Design",
+   "company_id": null,
+   "privacy_visibility": "portal",
+   "active": true,
+   "is_template": null,
+   "is_internal": false,
+   "member_ids": [],
+   "user_id": 5,
+   "allow_task_dependencies": true,
+   "write_uid": 2,
+   "write_date": "2026-11-28T00:44:21Z"
+  },
+  {
+   "id": 2,
+   "name": {
+    "en_US": "Research & Development"
+   },
+   "label": "Research & Development",
+   "company_id": null,
+   "privacy_visibility": "followers",
+   "active": true,
+   "is_template": null,
+   "is_internal": false,
+   "member_ids": [
+    2
+   ],
+   "user_id": 2,
+   "allow_task_dependencies": false,
+   "write_uid": 2,
+   "write_date": "2026-11-28T00:44:21Z"
+  },
+  {
+   "id": 3,
+   "name": {
+    "en_US": "Renovations"
+   },
+   "label": "Renovations",
+   "company_id": null,
+   "privacy_visibility": "employees",
+   "active": true,
+   "is_template": null,
+   "is_internal": false,
+   "member_ids": [],
+   "user_id": 2,
+   "allow_task_dependencies": false,
+   "write_uid": 2,
+   "write_date": "2026-11-28T00:44:21Z"
+  }
+ ],
+ "task": [
+  {
+   "id": 62,
+   "name": "Entry Hall",
+   "priority": "0",
+   "state": "01_in_progress",
+   "active": true,
+   "project_id": 3,
+   "parent_id": null,
+   "is_template": false,
+   "company_id": null,
+   "project_privacy": "employees",
+   "project_member_ids": [],
+   "project_name": "Renovations",
+   "write_uid": 2,
+   "write_date": "2026-11-28T00:44:21Z",
+   "create_uid": 2,
+   "create_date": "2026-11-28T00:44:21Z",
+   "description": null,
+   "date_deadline": null
+  },
+  {
+   "id": 63,
+   "name": "Check Lift",
+   "priority": "0",
+   "state": "01_in_progress",
+   "active": true,
+   "project_id": 3,
+   "parent_id": null,
+   "is_template": false,
+   "company_id": null,
+   "project_privacy": "employees",
+   "project_member_ids": [],
+   "project_name": "Renovations",
+   "write_uid": 2,
+   "write_date": "2026-11-28T00:44:21Z",
+   "create_uid": 2,
+   "create_date": "2026-11-28T00:44:21Z",
+   "description": null,
+   "date_deadline": null
+  },
+  {
+   "id": 64,
+   "name": "Room 1: Paint",
+   "priority": "0",
+   "state": "1_done",
+   "active": true,
+   "project_id": 3,
+   "parent_id": null,
+   "is_template": false,
+   "company_id": null,
+   "project_privacy": "employees",
+   "project_member_ids": [],
+   "project_name": "Renovations",
+   "write_uid": 2,
+   "write_date": "2026-11-28T00:44:21Z",
+   "create_uid": 2,
+   "create_date": "2026-11-28T00:44:21Z",
+   "description": null,
+   "date_deadline": null
+  },
+  {
+   "id": 65,
+   "name": "Bathroom",
+   "priority": "0",
+   "state": "01_in_progress",
+   "active": true,
+   "project_id": 3,
+   "parent_id": null,
+   "is_template": false,
+   "company_id": null,
+   "project_privacy": "employees",
+   "project_member_ids": [],
+   "project_name": "Renovations",
+   "write_uid": 2,
+   "write_date": "2026-11-28T00:44:21Z",
+   "create_uid": 2,
+   "create_date": "2026-11-28T00:44:21Z",
+   "description": null,
+   "date_deadline": null
+  },
+  {
+   "id": 66,
+   "name": "Room 2: Paint",
+   "priority": "0",
+   "state": "01_in_progress",
+   "active": false,
+   "project_id": 3,
+   "parent_id": null,
+   "is_template": false,
+   "company_id": null,
+   "project_privacy": "employees",
+   "project_member_ids": [],
+   "project_name": "Renovations",
+   "write_uid": 2,
+   "write_date": "2026-11-28T00:44:21Z",
+   "create_uid": 2,
+   "create_date": "2026-11-28T00:44:21Z",
+   "description": null,
+   "date_deadline": null
+  },
+  {
+   "id": 250,
+   "name": "AnalystP02: new from form",
+   "priority": "0",
+   "state": "01_in_progress",
+   "active": true,
+   "project_id": 1,
+   "parent_id": null,
+   "is_template": false,
+   "company_id": null,
+   "project_privacy": "portal",
+   "project_member_ids": [],
+   "project_name": "Office Design",
+   "write_uid": 2,
+   "write_date": "2026-11-28T00:44:21Z",
+   "create_uid": 2,
+   "create_date": "2026-11-28T00:44:21Z",
+   "description": null,
+   "date_deadline": null
+  }
+ ],
+ "todo_detail": [
+  {
+   "id": 62,
+   "name": "Entry Hall",
+   "priority": "0",
+   "state": "01_in_progress",
+   "active": true,
+   "project_id": 3,
+   "parent_id": null,
+   "is_template": false,
+   "company_id": null,
+   "project_privacy": "employees",
+   "project_member_ids": [],
+   "project_name": "Renovations",
+   "write_uid": 2,
+   "write_date": "2026-11-28T00:44:21Z",
+   "create_uid": 2,
+   "create_date": "2026-11-28T00:44:21Z",
+   "description": null,
+   "date_deadline": null
+  },
+  {
+   "id": 63,
+   "name": "Check Lift",
+   "priority": "0",
+   "state": "01_in_progress",
+   "active": true,
+   "project_id": 3,
+   "parent_id": null,
+   "is_template": false,
+   "company_id": null,
+   "project_privacy": "employees",
+   "project_member_ids": [],
+   "project_name": "Renovations",
+   "write_uid": 2,
+   "write_date": "2026-11-28T00:44:21Z",
+   "create_uid": 2,
+   "create_date": "2026-11-28T00:44:21Z",
+   "description": null,
+   "date_deadline": null
+  },
+  {
+   "id": 64,
+   "name": "Room 1: Paint",
+   "priority": "0",
+   "state": "1_done",
+   "active": true,
+   "project_id": 3,
+   "parent_id": null,
+   "is_template": false,
+   "company_id": null,
+   "project_privacy": "employees",
+   "project_member_ids": [],
+   "project_name": "Renovations",
+   "write_uid": 2,
+   "write_date": "2026-11-28T00:44:21Z",
+   "create_uid": 2,
+   "create_date": "2026-11-28T00:44:21Z",
+   "description": null,
+   "date_deadline": null
+  },
+  {
+   "id": 65,
+   "name": "Bathroom",
+   "priority": "0",
+   "state": "01_in_progress",
+   "active": true,
+   "project_id": 3,
+   "parent_id": null,
+   "is_template": false,
+   "company_id": null,
+   "project_privacy": "employees",
+   "project_member_ids": [],
+   "project_name": "Renovations",
+   "write_uid": 2,
+   "write_date": "2026-11-28T00:44:21Z",
+   "create_uid": 2,
+   "create_date": "2026-11-28T00:44:21Z",
+   "description": null,
+   "date_deadline": null
+  },
+  {
+   "id": 66,
+   "name": "Room 2: Paint",
+   "priority": "0",
+   "state": "01_in_progress",
+   "active": false,
+   "project_id": 3,
+   "parent_id": null,
+   "is_template": false,
+   "company_id": null,
+   "project_privacy": "employees",
+   "project_member_ids": [],
+   "project_name": "Renovations",
+   "write_uid": 2,
+   "write_date": "2026-11-28T00:44:21Z",
+   "create_uid": 2,
+   "create_date": "2026-11-28T00:44:21Z",
+   "description": null,
+   "date_deadline": null
+  },
+  {
+   "id": 250,
+   "name": "AnalystP02: new from form",
+   "priority": "0",
+   "state": "01_in_progress",
+   "active": true,
+   "project_id": 1,
+   "parent_id": null,
+   "is_template": false,
+   "company_id": null,
+   "project_privacy": "portal",
+   "project_member_ids": [],
+   "project_name": "Office Design",
+   "write_uid": 2,
+   "write_date": "2026-11-28T00:44:21Z",
+   "create_uid": 2,
+   "create_date": "2026-11-28T00:44:21Z",
+   "description": null,
+   "date_deadline": null
+  }
+ ],
+ "follower": [
+  {
+   "id": 61,
+   "res_model": "project.project",
+   "res_id": 1,
+   "partner_id": 6,
+   "partner.name": "Marc Demo",
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-11-28T00:44:21Z",
+   "write_date": "2026-11-28T00:44:21Z"
+  },
+  {
+   "id": 62,
+   "res_model": "project.project",
+   "res_id": 1,
+   "partner_id": 3,
+   "partner.name": "Mitchell Admin",
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-11-28T00:44:21Z",
+   "write_date": "2026-11-28T00:44:21Z"
+  },
+  {
+   "id": 63,
+   "res_model": "project.project",
+   "res_id": 2,
+   "partner_id": 3,
+   "partner.name": "Mitchell Admin",
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-11-28T00:44:21Z",
+   "write_date": "2026-11-28T00:44:21Z"
+  },
+  {
+   "id": 786,
+   "res_model": "project.project",
+   "res_id": 3,
+   "partner_id": 3,
+   "partner.name": "Mitchell Admin",
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-11-28T00:44:21Z",
+   "write_date": "2026-11-28T00:44:21Z"
+  },
+  {
+   "id": 224,
+   "res_model": "project.task",
+   "res_id": 62,
+   "partner_id": 6,
+   "partner.name": "Marc Demo",
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-11-28T00:44:21Z",
+   "write_date": "2026-11-28T00:44:21Z"
+  },
+  {
+   "id": 225,
+   "res_model": "project.task",
+   "res_id": 62,
+   "partner_id": 2,
+   "partner.name": "OdooBot",
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-11-28T00:44:21Z",
+   "write_date": "2026-11-28T00:44:21Z"
+  },
+  {
+   "id": 787,
+   "res_model": "project.task",
+   "res_id": 62,
+   "partner_id": 3,
+   "partner.name": "Mitchell Admin",
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-11-28T00:44:21Z",
+   "write_date": "2026-11-28T00:44:21Z"
+  },
+  {
+   "id": 788,
+   "res_model": "project.task",
+   "res_id": 63,
+   "partner_id": 3,
+   "partner.name": "Mitchell Admin",
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-11-28T00:44:21Z",
+   "write_date": "2026-11-28T00:44:21Z"
+  },
+  {
+   "id": 789,
+   "res_model": "project.task",
+   "res_id": 64,
+   "partner_id": 3,
+   "partner.name": "Mitchell Admin",
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-11-28T00:44:21Z",
+   "write_date": "2026-11-28T00:44:21Z"
+  },
+  {
+   "id": 790,
+   "res_model": "project.task",
+   "res_id": 65,
+   "partner_id": 3,
+   "partner.name": "Mitchell Admin",
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-11-28T00:44:21Z",
+   "write_date": "2026-11-28T00:44:21Z"
+  },
+  {
+   "id": 232,
+   "res_model": "project.task",
+   "res_id": 66,
+   "partner_id": 3,
+   "partner.name": "Mitchell Admin",
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-11-28T00:44:21Z",
+   "write_date": "2026-11-28T00:44:21Z"
+  },
+  {
+   "id": 233,
+   "res_model": "project.task",
+   "res_id": 66,
+   "partner_id": 6,
+   "partner.name": "Marc Demo",
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-11-28T00:44:21Z",
+   "write_date": "2026-11-28T00:44:21Z"
+  },
+  {
+   "id": 758,
+   "res_model": "project.task",
+   "res_id": 250,
+   "partner_id": 3,
+   "partner.name": "Mitchell Admin",
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-11-28T00:44:21Z",
+   "write_date": "2026-11-28T00:44:21Z"
+  },
+  {
+   "id": 759,
+   "res_model": "project.task",
+   "res_id": 250,
+   "partner_id": 6,
+   "partner.name": "Marc Demo",
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-11-28T00:44:21Z",
+   "write_date": "2026-11-28T00:44:21Z"
+  },
+  {
+   "id": 760,
+   "res_model": "project.task",
+   "res_id": 250,
+   "partner_id": 8,
+   "partner.name": "Joel Willis",
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-11-28T00:44:21Z",
+   "write_date": "2026-11-28T00:44:21Z"
+  }
+ ],
+ "follower_subtype": [
+  {
+   "id": "61:1",
+   "mail_followers_id": 61,
+   "mail_message_subtype_id": 1
+  },
+  {
+   "id": "63:1",
+   "mail_followers_id": 63,
+   "mail_message_subtype_id": 1
+  },
+  {
+   "id": "786:1",
+   "mail_followers_id": 786,
+   "mail_message_subtype_id": 1
+  },
+  {
+   "id": "224:1",
+   "mail_followers_id": 224,
+   "mail_message_subtype_id": 1
+  },
+  {
+   "id": "225:1",
+   "mail_followers_id": 225,
+   "mail_message_subtype_id": 1
+  },
+  {
+   "id": "787:1",
+   "mail_followers_id": 787,
+   "mail_message_subtype_id": 1
+  },
+  {
+   "id": "788:1",
+   "mail_followers_id": 788,
+   "mail_message_subtype_id": 1
+  },
+  {
+   "id": "789:1",
+   "mail_followers_id": 789,
+   "mail_message_subtype_id": 1
+  },
+  {
+   "id": "790:1",
+   "mail_followers_id": 790,
+   "mail_message_subtype_id": 1
+  },
+  {
+   "id": "232:1",
+   "mail_followers_id": 232,
+   "mail_message_subtype_id": 1
+  },
+  {
+   "id": "233:1",
+   "mail_followers_id": 233,
+   "mail_message_subtype_id": 1
+  },
+  {
+   "id": "758:1",
+   "mail_followers_id": 758,
+   "mail_message_subtype_id": 1
+  },
+  {
+   "id": "759:1",
+   "mail_followers_id": 759,
+   "mail_message_subtype_id": 1
+  },
+  {
+   "id": "760:1",
+   "mail_followers_id": 760,
+   "mail_message_subtype_id": 1
+  }
+ ],
+ "message": [
+  {
+   "id": 1215,
+   "model": "project.project",
+   "res_id": 2,
+   "message_type": "notification",
+   "subtype_id": 2,
+   "author_id": 2,
+   "subject": null,
+   "body": "<p>Project created</p>",
+   "record_company_id": 1,
+   "parent_id": null,
+   "date": "2026-11-28T00:44:21Z",
+   "pinned_at": null,
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-11-28T00:44:21Z",
+   "write_date": "2026-11-28T00:44:21Z"
+  },
+  {
+   "id": 5442,
+   "model": "project.project",
+   "res_id": 2,
+   "message_type": "comment",
+   "subtype_id": 2,
+   "author_id": 3,
+   "subject": null,
+   "body": "<p>AnalystP05: note on the project</p>",
+   "record_company_id": 1,
+   "parent_id": 1215,
+   "date": "2026-12-02T13:02:08Z",
+   "pinned_at": null,
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-12-02T13:02:08Z",
+   "write_date": "2026-12-02T13:02:08Z"
+  },
+  {
+   "id": 5443,
+   "model": "project.project",
+   "res_id": 2,
+   "message_type": "comment",
+   "subtype_id": 1,
+   "author_id": 3,
+   "subject": null,
+   "body": "<p>AnalystP05: message on the project</p>",
+   "record_company_id": 1,
+   "parent_id": 5442,
+   "date": "2026-12-02T13:02:11Z",
+   "pinned_at": null,
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-12-02T13:02:11Z",
+   "write_date": "2026-12-02T13:02:11Z"
+  }
+ ],
+ "odoo_model": [
+  {
+   "id": 2146,
+   "model": "project.task"
+  },
+  {
+   "id": 2149,
+   "model": "project.project"
+  }
+ ],
+ "activity_type": [
+  {
+   "id": 4,
+   "name": {
+    "en_US": "To-Do"
+   },
+   "label": "To-Do",
+   "summary": {
+    "en_US": "To-Do"
+   },
+   "summary_label": "To-Do",
+   "sequence": 2,
+   "active": true,
+   "delay_count": 5,
+   "delay_unit": "days",
+   "delay_from": "previous_activity",
+   "icon": "check",
+   "category": "default",
+   "res_model": null,
+   "suggested_next_type_id": null,
+   "default_user_id": null,
+   "default_note": null
+  },
+  {
+   "id": 1,
+   "name": {
+    "en_US": "Email"
+   },
+   "label": "Email",
+   "summary": {
+    "en_US": "Email"
+   },
+   "summary_label": "Email",
+   "sequence": 3,
+   "active": true,
+   "delay_count": 0,
+   "delay_unit": "days",
+   "delay_from": "previous_activity",
+   "icon": "mail",
+   "category": "default",
+   "res_model": null,
+   "suggested_next_type_id": null,
+   "default_user_id": null,
+   "default_note": null
+  },
+  {
+   "id": 2,
+   "name": {
+    "en_US": "Call"
+   },
+   "label": "Call",
+   "summary": {
+    "en_US": "Call"
+   },
+   "summary_label": "Call",
+   "sequence": 6,
+   "active": true,
+   "delay_count": 2,
+   "delay_unit": "days",
+   "delay_from": "previous_activity",
+   "icon": "phone",
+   "category": "phonecall",
+   "res_model": null,
+   "suggested_next_type_id": null,
+   "default_user_id": null,
+   "default_note": null
+  },
+  {
+   "id": 3,
+   "name": {
+    "en_US": "Meeting"
+   },
+   "label": "Meeting",
+   "summary": {
+    "en_US": "Meeting"
+   },
+   "summary_label": "Meeting",
+   "sequence": 9,
+   "active": true,
+   "delay_count": 0,
+   "delay_unit": "days",
+   "delay_from": "previous_activity",
+   "icon": "calendar_today",
+   "category": "meeting",
+   "res_model": null,
+   "suggested_next_type_id": null,
+   "default_user_id": null,
+   "default_note": null
+  },
+  {
+   "id": 7,
+   "name": {
+    "en_US": "Contract to Renew"
+   },
+   "label": "Contract to Renew",
+   "summary": {
+    "en_US": "Contract to Renew"
+   },
+   "summary_label": "Contract to Renew",
+   "sequence": 10,
+   "active": true,
+   "delay_count": 0,
+   "delay_unit": "days",
+   "delay_from": "previous_activity",
+   "icon": "directions_car",
+   "category": "default",
+   "res_model": "fleet.vehicle.log.contract",
+   "suggested_next_type_id": null,
+   "default_user_id": null,
+   "default_note": null
+  },
+  {
+   "id": 5,
+   "name": {
+    "en_US": "Document"
+   },
+   "label": "Document",
+   "summary": {
+    "en_US": "Document"
+   },
+   "summary_label": "Document",
+   "sequence": 25,
+   "active": true,
+   "delay_count": 5,
+   "delay_unit": "days",
+   "delay_from": "previous_activity",
+   "icon": "upload",
+   "category": "upload_file",
+   "res_model": null,
+   "suggested_next_type_id": null,
+   "default_user_id": null,
+   "default_note": null
+  },
+  {
+   "id": 6,
+   "name": {
+    "en_US": "Exception"
+   },
+   "label": "Exception",
+   "summary": null,
+   "summary_label": null,
+   "sequence": 99,
+   "active": false,
+   "delay_count": 0,
+   "delay_unit": "days",
+   "delay_from": "previous_activity",
+   "icon": "warning",
+   "category": "default",
+   "res_model": null,
+   "suggested_next_type_id": null,
+   "default_user_id": null,
+   "default_note": null
+  }
+ ],
+ "activity": [
+  {
+   "id": 900,
+   "res_model_id": 2146,
+   "res_model": "project.task",
+   "res_id": 63,
+   "res_name": "Check Lift",
+   "activity_type_id": 4,
+   "user_id": 2,
+   "user_tz": null,
+   "summary": "Call the lift company",
+   "note": null,
+   "date_deadline": "2026-12-09",
+   "date_done": null,
+   "feedback": null,
+   "automated": false,
+   "technical_usage": "none",
+   "active": true,
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-12-01T09:00:00Z",
+   "write_date": "2026-12-01T09:00:00Z"
+  },
+  {
+   "id": 901,
+   "res_model_id": 2149,
+   "res_model": "project.project",
+   "res_id": 3,
+   "res_name": "Renovations",
+   "activity_type_id": 4,
+   "user_id": 5,
+   "user_tz": null,
+   "summary": "Marc: order the paint",
+   "note": null,
+   "date_deadline": "2026-12-09",
+   "date_done": null,
+   "feedback": null,
+   "automated": false,
+   "technical_usage": "none",
+   "active": true,
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-12-01T09:00:00Z",
+   "write_date": "2026-12-01T09:00:00Z"
+  },
+  {
+   "id": 902,
+   "res_model_id": 2149,
+   "res_model": "project.project",
+   "res_id": 3,
+   "res_name": "Renovations",
+   "activity_type_id": 4,
+   "user_id": 2,
+   "user_tz": null,
+   "summary": "Mitchell: budget check",
+   "note": null,
+   "date_deadline": "2026-12-09",
+   "date_done": null,
+   "feedback": null,
+   "automated": false,
+   "technical_usage": "none",
+   "active": true,
+   "create_uid": 2,
+   "write_uid": 2,
+   "create_date": "2026-12-01T09:00:00Z",
+   "write_date": "2026-12-01T09:00:00Z"
+  }
+ ]
+}

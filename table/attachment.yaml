@@ -23,17 +23,9 @@ columns:
   - { name: create_date, type: timestamp }
   - { name: write_uid, type: int }
   - { name: write_date, type: timestamp }
-references:
-  # The record it is attached to (res_id); todo_detail holds the one "may I read it" rule.
-  record: { table: todo_detail, kind: has_many, keys: { id: res_id } }
 invariants:
   res_id:
-    script: |
-      // The files of a record I may read: todo_detail's own rule applies inside the relation.
-      table.where("res_model", "project.task");
-      table.where(|t| t.ref("record").exists());
-      table.before_delete(|id| throw "Files are removed by the chatter's actions only");
-    exceptions:
-      - { type: action, name: delete_todo, when: 'session.uid != ()' }
-      - { type: action, name: delete_message, when: 'session.uid != ()' }
-      - { type: action, name: delete_attachment, when: 'session.uid != ()' }
+    # The files of a record I may read: a to-do or project task (todo_detail's rule), or a
+    # project (Odoo's project read rule), P05 Q-H6. Only body-checked actions remove them.
+    script: !include ../lib/access/chatter_rule.rhai
+    exceptions: !include ../lib/access/body_checked_actions.yaml

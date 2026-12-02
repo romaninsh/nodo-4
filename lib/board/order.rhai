@@ -25,8 +25,8 @@ fn todo_cmp(a, b) {
 }
 
 // The project card order (Odoo's project kanban, also My Tasks): priority desc, sequence,
-// state, deadline (none last), id desc. The same order as table/board_task.yaml and
-// table/work_card.yaml `board_rank` / `my_rank` (the boards' SQL sort): change them together.
+// state, deadline (none last), id desc. The same order as
+// table/work_card.yaml `my_rank` (the boards' SQL sort): change them together.
 fn task_cmp(a, b) {
     let pa = if a.priority == () { "0" } else { a.priority };
     let pb = if b.priority == () { "0" } else { b.priority };

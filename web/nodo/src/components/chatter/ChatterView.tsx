@@ -6,6 +6,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { cn } from "@/lib/utils";
 import { chatterPerms, fullDate, isEmpty, withDays, type ChatMessage, type SearchFilter } from "@/lib/chatter";
 import { useToast } from "@/components/Toast";
+import { todoPath } from "@/lib/routes";
 import { Composer } from "./Composer";
 import { FilesBox } from "./FilesBox";
 import { FollowerMenu } from "./Followers";
@@ -41,6 +42,7 @@ export function ChatterView({ data, actions, draft, onDraft, phone, demo, onActi
   const [searchText, setSearchText] = useState(data.search?.term ?? "");
   const searching = !!data.search;
   const perms = data.perms ?? chatterPerms(data.follower ? "follower" : "assignee");
+  const postOff = perms.post === false;
   const end = useRef<HTMLDivElement>(null);
 
   // Older messages when the end of the list comes into view.
@@ -96,7 +98,7 @@ export function ChatterView({ data, actions, draft, onDraft, phone, demo, onActi
     <MessageItem
       key={m.id}
       m={m}
-      todoId={data.todoId}
+      recordPath={data.recordPath ?? todoPath(data.todoId)}
       me={data.me}
       files={data.files}
       reactions={data.reactions[m.id] ?? []}
@@ -166,17 +168,25 @@ export function ChatterView({ data, actions, draft, onDraft, phone, demo, onActi
         <div className={cn("flex flex-nowrap items-center", compact ? "gap-1" : "gap-1.5")}>
           {/* In a narrow place (a phone, the 400 px column) the words are short and the
               disabled Activity button goes, so the icons stay on the same row. */}
-          <Button size="sm" className={cn(btn, compact && "px-3")} variant={draft.mode === "message" ? "default" : "outline"} onClick={() => toggleMode("message")} title="Send message" aria-label="Send message">
-            {compact ? "Send" : "Send message"}
-          </Button>
-          <Button size="sm" className={cn(btn, compact && "px-3")} variant={draft.mode === "note" ? "default" : "outline"} onClick={() => toggleMode("note")} title="Log note" aria-label="Log note">
-            {compact ? "Note" : "Log note"}
-          </Button>
-          {/* Chunk 04: opens Schedule Activity (Shift+A in Odoo). */}
-          {perms.activities && (
-            <Button size="sm" className={cn(btn, compact && "px-3")} variant="outline" disabled={!onActivity} onClick={onActivity} title="Schedule an activity" aria-label="Activity">
-              Activity
+          {/* P05 (Q-H5): where I may not post (a project I only read), the three buttons stay,
+              greyed out, with the reason on hover (a wrapper: a disabled button gets no hover). */}
+          <span title={postOff ? perms.postReason : undefined} className="inline-flex">
+            <Button size="sm" className={cn(btn, compact && "px-3")} variant={draft.mode === "message" ? "default" : "outline"} disabled={postOff} onClick={() => toggleMode("message")} title={postOff ? undefined : "Send message"} aria-label="Send message">
+              {compact ? "Send" : "Send message"}
             </Button>
+          </span>
+          <span title={postOff ? perms.postReason : undefined} className="inline-flex">
+            <Button size="sm" className={cn(btn, compact && "px-3")} variant={draft.mode === "note" ? "default" : "outline"} disabled={postOff} onClick={() => toggleMode("note")} title={postOff ? undefined : "Log note"} aria-label="Log note">
+              {compact ? "Note" : "Log note"}
+            </Button>
+          </span>
+          {/* Chunk 04: opens Schedule Activity (Shift+A in Odoo). */}
+          {(perms.activities || (postOff && !compact)) && (
+            <span title={postOff ? perms.postReason : undefined} className="inline-flex">
+              <Button size="sm" className={cn(btn, compact && "px-3")} variant="outline" disabled={!onActivity || !perms.activities} onClick={onActivity} title={postOff ? undefined : "Schedule an activity"} aria-label="Activity">
+                Activity
+              </Button>
+            </span>
           )}
           <span className="flex-1" />
           <Button variant="ghost" size="icon" className={phone ? "size-11" : "size-8"} aria-label="Search Messages" title="Search Messages" onClick={() => (setSearchText(""), actions.search({ term: "", filter: "all" }))}>
@@ -205,11 +215,14 @@ export function ChatterView({ data, actions, draft, onDraft, phone, demo, onActi
             defaultOpen={demo?.followers}
             perms={perms}
             noun={data.noun}
+            subtypeHint={data.subtypeHint}
           />
         </div>
       )}
 
-      {!searching && draft.mode && (
+      {postOff && <p className="mt-1 text-xs text-muted-foreground">{perms.postReason}</p>}
+
+      {!searching && draft.mode && !postOff && (
         <Composer
           draft={draft}
           onDraft={onDraft}

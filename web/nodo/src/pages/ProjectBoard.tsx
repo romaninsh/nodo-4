@@ -12,7 +12,8 @@ import { PROJECT_DEFAULT, eventsToast, nextOccurrenceText, projectDates, project
 import { PRIORITY_GROUPS, stateLabel as stateWord, stateSegments } from "@/lib/task";
 import { addTask } from "@/lib/cardActions";
 import { relativeTime } from "@/lib/projectTime";
-import { PROJECT_HOME, newTaskPath, projectPath, projectTaskPanelPath } from "@/lib/routes";
+import { PROJECT_HOME, newTaskPath, projectAboutPath, projectPath, projectTaskPanelPath } from "@/lib/routes";
+import { ActivityHub } from "@/components/activities/ActivityHub";
 import { useToast } from "@/components/Toast";
 import { useFavorite } from "@/lib/useFavorite";
 import { KeysHelp } from "@/components/Overlays";
@@ -26,14 +27,14 @@ import { openCardState } from "@/components/task/TaskStateButton";
 import { ProjectShell } from "@/components/project/ProjectShell";
 import { TagsProvider } from "@/components/tags/TagsProvider";
 import { toTagOption } from "@/components/tags/useTagOptions";
-import type { BoardTasks, ProjectColumns } from "../vantage.gen";
+import type { WorkCards, ProjectColumns } from "../vantage.gen";
 import { useDb } from "../db";
 
 // The side panel (and its editor) loads only when a card is opened.
 const TaskPanel = lazy(() => import("@/components/task/TaskPanel").then((m) => ({ default: m.TaskPanel })));
 
 type Group = "stage" | "priority" | "deadline";
-type TaskColumn = BoardColumn<BoardTasks> & { stage?: ProjectColumns; priority?: string };
+type TaskColumn = BoardColumn<WorkCards> & { stage?: ProjectColumns; priority?: string };
 const CHIPS: { key: keyof ProjectFilters; label: string }[] = [
   { key: "open", label: "Open" },
   { key: "mine", label: "My Tasks" },
@@ -44,9 +45,12 @@ const CHIPS: { key: keyof ProjectFilters; label: string }[] = [
 ];
 
 export const ProjectBoard = observer(({ uid, onSignedOut }: { uid: number; onSignedOut: () => void }) => (
-  <TagsProvider uid={uid}>
-    <ProjectBoardCore uid={uid} onSignedOut={onSignedOut} />
-  </TagsProvider>
+  // P05: the task panel's chatter plans and changes activities (the activity dialogs).
+  <ActivityHub uid={uid}>
+    <TagsProvider uid={uid}>
+      <ProjectBoardCore uid={uid} onSignedOut={onSignedOut} />
+    </TagsProvider>
+  </ActivityHub>
 ));
 
 // A project's board (/project/:projectId, P01, mockups/project-board.html): the header strip,
@@ -71,7 +75,7 @@ const ProjectBoardCore = observer(({ uid, onSignedOut }: { uid: number; onSigned
   const projectRef = useMemo(() => db.projects.ref(projectId), [db, projectId]);
   const project = useRecord(projectRef).value;
   const stages = useCollection(db.project_columns.where({ project_id: Number(projectId) }).sort("rank", "asc"));
-  const tasks = useCollection(db.board_tasks.where(projectWhere(projectId, filters)).sort("board_rank", "asc"));
+  const tasks = useCollection(db.work_cards.where(projectWhere(projectId, filters)).sort("my_rank", "asc"));
   const people = useCollection(db.people.sort("login", "asc"));
   const tags = useCollection(db.tags.sort("name_local", "asc"));
   const lookups: TaskCardLookups = {
@@ -86,7 +90,7 @@ const ProjectBoardCore = observer(({ uid, onSignedOut }: { uid: number; onSigned
   // Columns: the project's stages (Odoo's order), or the priority / deadline groups.
   const columns: TaskColumn[] = [];
   const items = tasks.items;
-  const top = (cards: BoardTasks[]) => [...cards.filter((t) => fresh.has(t.id)), ...cards.filter((t) => !fresh.has(t.id))];
+  const top = (cards: WorkCards[]) => [...cards.filter((t) => fresh.has(t.id)), ...cards.filter((t) => !fresh.has(t.id))];
   if (group === "stage") {
     for (const s of stages.items) {
       const cards = items.filter((t) => String(t.stage_id) === String(s.type_id));
@@ -110,10 +114,10 @@ const ProjectBoardCore = observer(({ uid, onSignedOut }: { uid: number; onSigned
   const stageCols = columns.filter((c) => c.stage);
   const findCard = (id: string) => items.find((t) => t.id === id);
 
-  // A card's own action (row actions of `board_tasks`, P01 review #4): run it, say a refusal in
+  // A card's own action (row actions of `work_cards`, P01 review #4): run it, say a refusal in
   // words. Returns the body's answer.
-  async function act<K extends keyof BoardTasks["$run"]>(id: string, name: K, args: Parameters<BoardTasks["$run"][K]["start"]>[0]): Promise<{ ok: boolean; value?: unknown; error?: { message: string } }> {
-    const t = findCard(id) ?? (await db.board_tasks.ref(id).load());
+  async function act<K extends keyof WorkCards["$run"]>(id: string, name: K, args: Parameters<WorkCards["$run"][K]["start"]>[0]): Promise<{ ok: boolean; value?: unknown; error?: { message: string } }> {
+    const t = findCard(id) ?? (await db.work_cards.ref(id).load());
     if (!t) {
       setError("This task isn't available any more");
       return { ok: false, error: { message: "This task isn't available any more" } };
@@ -127,7 +131,7 @@ const ProjectBoardCore = observer(({ uid, onSignedOut }: { uid: number; onSigned
     }
     return out;
   }
-  async function moveTo(card: BoardTasks, stage: ProjectColumns, afterId?: string) {
+  async function moveTo(card: WorkCards, stage: ProjectColumns, afterId?: string) {
     const out = await act(card.id, "move_task", { stage_id: Number(stage.type_id), after_id: afterId ? Number(afterId) : undefined, include_closed: filters.closed });
     if (out.ok) {
       const v = out.value as { events?: string[] } | undefined;
@@ -160,7 +164,7 @@ const ProjectBoardCore = observer(({ uid, onSignedOut }: { uid: number; onSigned
     navigate(projectTaskPanelPath(projectId, copy));
   }
 
-  const source: BoardSource<BoardTasks> = {
+  const source: BoardSource<WorkCards> = {
     columns,
     loading,
     noun: "task",
@@ -257,7 +261,10 @@ const ProjectBoardCore = observer(({ uid, onSignedOut }: { uid: number; onSigned
           <Link to={PROJECT_HOME} className="text-sm font-normal text-muted-foreground hover:underline">
             Projects /
           </Link>
-          <span className="truncate">{project?.label ?? "…"}</span>
+          {/* P05 (Q-H1): the project's name opens its page (details and discussion). */}
+          <Link to={projectAboutPath(projectId)} className="truncate hover:underline" title="About this project">
+            {project?.label ?? "…"}
+          </Link>
         </>
       }
       search={filters.title}
@@ -297,6 +304,9 @@ const ProjectBoardCore = observer(({ uid, onSignedOut }: { uid: number; onSigned
               <Avatar name={project.manager_name} />
             </span>
           )}
+          <Link to={projectAboutPath(projectId)} className="text-muted-foreground underline-offset-2 hover:underline">
+            About
+          </Link>
           {/* The smart-button row: P01 fills "Tasks"; later parts add milestones, updates, rating, time. */}
           <span className="ml-auto rounded border px-2 py-0.5 font-semibold" aria-current="page">
             {project.open_task_count ?? 0} {project.label_tasks_local ?? "Tasks"}

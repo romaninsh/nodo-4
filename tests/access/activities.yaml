@@ -1,7 +1,9 @@
-# Chunk 04, activities: read only on to-dos I am on (never on project tasks), written only
-# through the actions (schedule_activity, edit_activity, cancel_activity, mark_activity_done,
-# create_todo_from_anywhere, delete_todo). Activity 30 is on Mitchell's to-do 72; activity 28
-# is Marc's, on project task 34. Cell "72:1" is to-do 72's Email cell.
+# Chunk 04, activities: read on to-dos I am on and, since P05, on project tasks and projects I
+# may read; written only through the actions (schedule_activity, edit_activity,
+# cancel_activity, mark_activity_done, create_todo_from_anywhere, the deletes; top-level with
+# model + res_id, their checks in the scenarios). Activity 30 is on Mitchell's to-do 72;
+# activity 28 is Marc's, on project task 34 (Office Design, portal). Cell "72:1" is to-do 72's
+# Email cell.
 app: nodo
 table: activity
 cases:
@@ -15,10 +17,10 @@ cases:
     record: { id: 30 }
     read: { visible: false }
 
-  - name: Marc doesn't read activities on his project tasks
+  - name: Marc reads the activity on a project task he can read (P05)
     as: users.demo
     record: { id: 28 }
-    read: { visible: false }
+    read: { visible: true }
 
   - name: Nobody adds an activity directly
     as: users.admin
@@ -88,31 +90,3 @@ cases:
     as: users.admin
     record: { id: 140 }
     read: { visible: false }
-
-  - name: Mitchell is offered Schedule activity on his to-do
-    table: todo
-    as: users.admin
-    record: { id: 72 }
-    action: schedule_activity
-    expect: offered
-
-  - name: Mitchell is offered Mark done on his to-do
-    table: todo
-    as: users.admin
-    record: { id: 72 }
-    action: mark_activity_done
-    expect: offered
-
-  - name: Marc is offered Edit activity on his to-do
-    table: todo
-    as: users.demo
-    record: { id: 69 }
-    action: edit_activity
-    expect: offered
-
-  - name: Marc is offered Cancel activity on his to-do
-    table: todo
-    as: users.demo
-    record: { id: 69 }
-    action: cancel_activity
-    expect: offered

@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=./table-schema-1.json
-# mail_message: the chatter (we write project.task messages only).
+# mail_message: the chatter of to-dos, project tasks and projects (P05).
 datasource: odoo
 table: mail_message
 title: Message
@@ -38,8 +38,6 @@ columns:
   - { name: create_date, type: timestamp }
   - { name: write_date, type: timestamp }
 references:
-  # The record whose chatter it is (res_id); todo_detail holds the one "may I read it" rule.
-  record: { table: todo_detail, kind: has_many, keys: { id: res_id } }
   files: { table: message_attachment, kind: has_many, foreign_key: message_id }
   reactions: { table: reaction, kind: has_many, foreign_key: message_id }
   recipients: { table: message_partner, kind: has_many, foreign_key: mail_message_id }
@@ -49,53 +47,36 @@ postgres:
 invariants:
   res_id:
     script: |
-      // The chatter of a record I may read: todo_detail's own rule (my to-dos, and the project
-      // tasks Odoo's task rules let me read) applies inside the relation.
-      table.where("model", "project.task");
-      table.where(|t| t.ref("record").exists());
-      table.before_insert(|record| throw "Messages are written by the board's actions only");
-      table.before_update(|record| throw "Messages are written by the board's actions only");
-      table.before_delete(|id| throw "Messages are written by the board's actions only");
-    exceptions:
-      # P03: the admin's Send pending emails writes a stage email or rating request (its body
-      # checks the sender and that the record is there; the rows carry the save's author).
-      - { type: action, name: send_pending_emails, when: 'session.uid != ()' }
-      # Chunk 09: the conversion and the task screen's Save (each checks Odoo's rules in its body).
-      - { type: action, name: convert_to_task, when: 'session.uid != ()' }
-      - { type: action, name: save_task, when: 'session.uid != ()' }
-      # P01, the project board (each body checks Odoo's task rules: lib/task_access.rhai).
-      - { type: action, name: move_task, when: 'session.uid != ()' }
-      - { type: action, name: set_task_state, when: 'session.uid != ()' }
-      - { type: action, name: set_task_priority, when: 'session.uid != ()' }
-      - { type: action, name: quick_add_task, when: 'session.uid != ()' }
-      # The chatter (chunk 03): bodies check "I am an assignee" and that the row is this to-do's.
-      - { type: action, name: post_message, when: 'session.uid != ()' }
-      - { type: action, name: edit_message, when: 'session.uid != ()' }
-      - { type: action, name: delete_message, when: 'session.uid != ()' }
-      - { type: action, name: pin_message, when: 'session.uid != ()' }
-      - { type: action, name: unpin_message, when: 'session.uid != ()' }
-      # (Batch D: send_again, react, toggle_bookmark, mark_read and mark_unread only read
-      # messages; todo_detail, excepted for them, ends the relation, so they need none here.)
-      - { type: action, name: add_followers, when: 'session.uid != ()' }
-      - { type: action, name: quick_add, when: 'session.uid != ()' }
-      - { type: action, name: duplicate, when: 'session.uid != ()' }
-      - { type: action, name: delete_todo, when: 'session.uid != ()' }
-      - { type: action, name: save_todo, when: 'session.uid != ()' }
-      - { type: action, name: create_todo, when: 'session.uid != ()' }
-      - { type: action, name: toggle_done, when: 'session.uid != ()' }
-      - { type: action, name: set_priority, when: 'session.uid != ()' }
-      - { type: action, name: rename, when: 'session.uid != ()' }
-      - { type: action, name: set_deadline, when: 'session.uid != ()' }
-      - { type: action, name: multi_edit, when: 'session.uid != ()' }
-      # Chunk 04, activities: bodies check "I am an assignee" and that the activity is this to-do's.
-      - { type: action, name: schedule_activity, when: 'session.uid != ()' }
-      - { type: action, name: edit_activity, when: 'session.uid != ()' }
-      - { type: action, name: mark_activity_done, when: 'session.uid != ()' }
-      - { type: action, name: create_todo_from_anywhere, when: 'session.uid != ()' }
-      # P02, the full task form: each body checks Odoo's task rules itself (lib/task_access.rhai).
-      - { type: action, name: create_task, when: 'session.uid != ()' }
-      - { type: action, name: duplicate_task, when: 'session.uid != ()' }
-      - { type: action, name: delete_task, when: 'session.uid != ()' }
+      // The chatter of a record I may read: a to-do or project task (todo_detail's rule), or a
+      // project (Odoo's project read rule), P05 Q-H6. The same SQL as
+      // lib/access/chatter_rule.rhai (follower, attachment, activity) with `model` for
+      // `res_model`: change them together. chatter_message reaches this rule by a relation.
+      let me = session.uid;
+      let partner = session.partner_id;
+      let mine = "{";
+      for c in session.company_ids { if mine != "{" { mine += ","; } mine += `${c}`; }
+      mine += "}";
+      // A session row keeps the flag as 1 (SQLite); an MCP view or assumed session may pass true.
+      let manager = session.is_project_manager == true || session.is_project_manager == 1;
+      let tasks = "SELECT pt.id FROM project_task pt WHERE pt.is_template IS NOT TRUE AND ((pt.project_id IS NULL AND pt.parent_id IS NULL AND (pt.id IN (SELECT r.task_id FROM project_task_user_rel r WHERE r.user_id = {}) OR pt.id IN (SELECT f.res_id FROM mail_followers f WHERE f.res_model = 'project.task' AND f.partner_id = {}))) OR (pt.project_id IS NOT NULL AND (pt.company_id IS NULL OR pt.company_id = ANY(CAST({} AS integer[])))";
+      let params = [me, partner, mine];
+      if !manager {
+        tasks += " AND (pt.project_id IN (SELECT pp.id FROM project_project pp WHERE pp.privacy_visibility IN ('employees', 'portal')) OR pt.project_id IN (SELECT a.project_project_id FROM project_allowed_internal_users_rel a WHERE a.res_users_id = {}) OR pt.id IN (SELECT r2.task_id FROM project_task_user_rel r2 WHERE r2.user_id = {}) OR pt.id IN (SELECT f2.res_id FROM mail_followers f2 WHERE f2.res_model = 'project.task' AND f2.partner_id = {}))";
+        params += [me, me, partner];
+      }
+      tasks += "))";
+      let projects = "SELECT p.id FROM project_project p WHERE (p.company_id IS NULL OR p.company_id = ANY(CAST({} AS integer[])))";
+      params += [mine];
+      if !manager {
+        projects += " AND (p.privacy_visibility IN ('employees', 'portal') OR p.id IN (SELECT a2.project_project_id FROM project_allowed_internal_users_rel a2 WHERE a2.res_users_id = {}))";
+        params += [me];
+      }
+      table.with_condition(sql::expr("((model = 'project.task' AND res_id::integer IN (" + tasks + ")) OR (model = 'project.project' AND res_id::integer IN (" + projects + ")))", params));
+      table.before_insert(|record| throw "Messages are written by the chatter's and boards' actions only");
+      table.before_update(|record| throw "Messages are written by the chatter's and boards' actions only");
+      table.before_delete(|id| throw "Messages are written by the chatter's and boards' actions only");
+    # Body-checked actions, one shared list for every root rule (P02 review #1 Step B).
+    exceptions: !include ../lib/access/body_checked_actions.yaml
 hook:
   normalise: |
     // Audit columns; an insert that names them (backfill_created) keeps its own.

@@ -41,6 +41,7 @@ import { convertToast, convertedNote, type ConvertResult } from "@/lib/task";
 import { Button } from "@/components/ui/button";
 import { colleagueOptions, personOption } from "@/lib/people";
 import { taskPath } from "@/lib/routes";
+import { runOnRecord } from "@/lib/recordActions";
 
 
 type Props = {
@@ -119,7 +120,7 @@ export const TodoPanel = observer(({ id, uid, order, onOpenId, onClose, focus: f
   }, [rid, src, src?.name, src?.priority, src?.state, src?.date_deadline, src?.assignee_ids, src?.tag_ids, mine.items, d?.description, me]);
 
   // "New · shared by <name>" (Q-S2 A): opening the to-do marks my unread assignment notice on
-  // it read (mark_read on the panel's record), and the board hides the mark at once.
+  // it read (mark_read on the to-do, P05's top-level action), and the board hides the mark at once.
   // The board's own collection (the same query, so no second read).
   const notices = useCollection(db.shared_notices.where({ unread: true }));
   // P01: the same notices for people who read them by email (nodo's events).
@@ -136,7 +137,7 @@ export const TodoPanel = observer(({ id, uid, order, onOpenId, onClose, focus: f
       const key = `${rid}:${mid}`;
       if (marked.current.has(key) || mid == null) continue;
       marked.current.add(key);
-      void d.$run.mark_read.start({ message_id: Number(mid) }).done;
+      void runOnRecord(db, { model: "project.task", resId: rid }, "mark_read", { message_id: Number(mid) });
     }
   }, [rid, d, notices.items, emailNotices.items]);
 
@@ -353,7 +354,7 @@ export const TodoPanel = observer(({ id, uid, order, onOpenId, onClose, focus: f
   };
 
   const chatterOn = !isNew && !!rid && (chatterOpen || phoneScreen);
-  const chatter = chatterOn ? <Chatter todoId={rid!} uid={uid} draft={draft} onDraft={setDraft} phone={phoneScreen} follower={follower} /> : undefined;
+  const chatter = chatterOn ? <Chatter resId={rid!} uid={uid} draft={draft} onDraft={setDraft} phone={phoneScreen} follower={follower} /> : undefined;
 
   const revisions = revisionsOf(detail.value?.revisions);
   const detailGone = detail.status === "missing" || detail.status === "error";

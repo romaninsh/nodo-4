@@ -174,21 +174,8 @@ cases:
     record: { id: 1 }
     read: { visible: true }
 
-  # Send message runs on the panel's record (todo_detail) since chunk 05 (Q-S1).
-  - name: Mitchell is offered Send message on his own to-do
-    table: todo_detail
-    as: users.admin
-    record: { id: 195 }
-    action: post_message
-    expect: offered
-
-  - name: Marc is offered Follow on his own to-do
-    table: todo
-    as: users.demo
-    record: { id: 69 }
-    action: follow
-    expect: offered
-
+  # The chatter's actions are top-level since P05 (model + res_id), so "offered" cases on a
+  # table no longer apply; who may run them is checked in their bodies (scenarios).
   # Chunk 05 (Q-S1 A): Marc follows Mitchell's 213 without being on it (follower 669;
   # Mitchell 670). He reads its chatter, followers and notices, and writes nothing directly.
   - name: Marc, a follower only, reads the followers of the to-do
@@ -244,7 +231,7 @@ cases:
   - name: Marc reads the messages of a project task he follows
     table: message
     as: users.demo
-    list: { count: 2, where: { res_id: 13 } }
+    list: { count: 2, where: { model: project.task, res_id: 13 } }
 
   - name: Marc, a follower only, sees no activity state for it (that's the board's)
     table: todo_activity
@@ -378,34 +365,6 @@ cases:
     as: users.demo
     record: { id: 332 }
     read: { visible: true }
-
-  - name: Marc is offered Follow on the task's chatter
-    table: todo_detail
-    as: users.demo
-    record: { id: 227 }
-    action: follow
-    expect: offered
-
-  - name: Marc is offered Add Followers on the task's chatter
-    table: todo_detail
-    as: users.demo
-    record: { id: 227 }
-    action: add_followers
-    expect: offered
-
-  - name: Marc is offered Edit on the task's chatter
-    table: todo_detail
-    as: users.demo
-    record: { id: 227 }
-    action: edit_message
-    expect: offered
-
-  - name: Marc is offered Pin on the task's chatter
-    table: todo_detail
-    as: users.demo
-    record: { id: 227 }
-    action: pin_message
-    expect: offered
 
   # 60: Research & Development (team members only: Mitchell); Marc neither follows nor is on it.
   - name: Marc can't read the chatter of a task he can't open

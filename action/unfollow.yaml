@@ -1,27 +1,32 @@
 # yaml-language-server: $schema=./action-schema-1.json
-# Stop following this to-do: my follower row and its subtype rows go (Odoo's cascade, done
-# explicitly). Spec: agents/chunks/03-chatter/notes/followers.md.
-# atomic: the subtype rows and the follower go together.
+# Stop following a record (`model` + `res_id`): my follower row and its subtype rows go (Odoo's
+# cascade, done explicitly). On a project, Odoo's project.message_unsubscribe also unfollows
+# me from every ACTIVE task of the project (any state; archived ones kept), silently; the web
+# asks first, naming the count (P05 Q-H2). No message.
+# Who may: anyone who reads the record (a to-do: its assignees and followers, chunk 05).
+# Spec: agents/chunks/03-chatter/notes/followers.md; P05 notes/follow-a-project.md rule 4.
+# atomic: the subtype rows and the followers go together.
 kind: script
 label: Unfollow
-# Runs on `todo_detail` (chunk 05, Q-S1): the one record both assignees and followers read.
-table: todo_detail
 atomic: true
+params:
+  model: { type: string }
+  res_id: { type: int }
 body: |
-  import "task_access" as acc;
-  let me = session.uid;
-  if me == () { fail("Sign in first"); }
-  let tid = parse_int(`${row.id}`);
-  // Q-S1 (chunk 05): an assignee, or a follower who opened the to-do by its link.
-  // Chunk 09: an assignee or follower of the to-do, or anyone Odoo's task rules let read the
-  // project task (lib/task_access.rhai).
-  let ctx = acc::chatter_context(table("todo_detail"), table("todo_user"), table("follower"), table("person"), "project.task", tid, me);
-  acc::require_chatter(ctx, "see");
+  import "mail/followers" as fl;
+  import "mail/records" as rec;
+  let ctx = rec::require(rec::chatter(rec::handles(table("todo_detail"), table("todo_user"), table("follower"), table("person"), table("project")), args.model, args.res_id, session.uid), "see");
   let author = ctx.person;
   let n = 0;
-  for f in table("follower").where("res_model", "project.task").where("res_id", tid).where("partner_id", author.partner_id).list() {
-    for s in table("follower_subtype").where("mail_followers_id", f.id).list() { table("follower_subtype").delete(s.id); }
-    table("follower").delete(f.id);
+  for f in table("follower").where("res_model", ctx.model).where("res_id", ctx.res_id).where("partner_id", author.partner_id).list() {
+    fl::remove_follower(table("follower"), table("follower_subtype"), f.id);
     n += 1;
   }
-  #{ removed: n }
+  let tasks = 0;
+  if ctx.kind == "project" {
+    for f in fl::project_tasks_followed(table("follower"), table("task"), ctx.res_id, author.partner_id) {
+      fl::remove_follower(table("follower"), table("follower_subtype"), f.id);
+      tasks += 1;
+    }
+  }
+  #{ removed: n, tasks: tasks }

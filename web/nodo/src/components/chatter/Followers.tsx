@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Bell, Pencil, UserRound, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -25,7 +25,9 @@ type Props = {
   // follower: the list and Unfollow only (chunk 05, Q-S1); a project task's reader: Follow and
   // my own preferences, others only as a Project user (chunk 09).
   perms?: Pick<ChatterPerms, "follow" | "ownPrefs" | "manageFollowers">;
-  noun?: string; // "to-do" (default) or "task"
+  noun?: string; // "to-do" (default), "task" or "project"
+  // P05: a line under the preferences list (lib: ChatterData.subtypeHint).
+  subtypeHint?: (f: Follower, mine: boolean) => ReactNode;
 };
 
 // The person icon with the follower count, and its menu: Follow / Unfollow (with my bell),
@@ -134,7 +136,7 @@ export function FollowerMenu(p: Props) {
         </Popover>
       )}
       <AddFollowersDialog open={adding} onClose={() => setAdding(false)} colleagues={p.colleagues} followers={p.followers} onAdd={p.addFollowers} phone={p.phone} />
-      <SubtypeDialog follower={editing} subtypes={p.subtypes} onClose={() => setEditing(undefined)} onSave={p.setSubtypes} />
+      <SubtypeDialog follower={editing} subtypes={p.subtypes} onClose={() => setEditing(undefined)} onSave={p.setSubtypes} hint={editing && p.subtypeHint ? p.subtypeHint(editing, editing.partner_id === p.me.partner_id) : undefined} />
     </>
   );
 }
@@ -176,7 +178,7 @@ export function AddFollowersDialog({ open, onClose, colleagues, followers, onAdd
     <Dialog open={open} onOpenChange={(o) => !o && (reset(), onClose())}>
       <DialogContent className={cn(phone && "max-w-none")}>
         <DialogTitle className="text-lg font-semibold">Add followers to this document</DialogTitle>
-        <DialogDescription className="sr-only">Pick colleagues to follow this to-do.</DialogDescription>
+        <DialogDescription className="sr-only">Pick colleagues to follow it.</DialogDescription>
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
           <b className="mr-2 text-sm">Followers</b>
           {picked.map((id) => {
@@ -246,16 +248,17 @@ export function AddFollowersDialog({ open, onClose, colleagues, followers, onAdd
 
 // Notification Preferences: one box per offered subtype, "All Notifications", Update.
 // Unticking everything and Update removes the follower (Odoo).
-export function SubtypeDialog({ follower, subtypes, onClose, onSave }: {
+export function SubtypeDialog({ follower, subtypes, onClose, onSave, hint }: {
   follower?: Follower;
   subtypes: Subtype[];
   onClose: () => void;
   onSave: (id: string, ids: number[]) => Act;
+  hint?: ReactNode; // P05: what else the choice changes, or where to change it (Q-H3)
 }) {
-  return follower ? <SubtypeForm key={follower.id} follower={follower} subtypes={subtypes} onClose={onClose} onSave={onSave} /> : null;
+  return follower ? <SubtypeForm key={follower.id} follower={follower} subtypes={subtypes} onClose={onClose} onSave={onSave} hint={hint} /> : null;
 }
 
-function SubtypeForm({ follower, subtypes, onClose, onSave }: { follower: Follower; subtypes: Subtype[]; onClose: () => void; onSave: (id: string, ids: number[]) => Act }) {
+function SubtypeForm({ follower, subtypes, onClose, onSave, hint }: { follower: Follower; subtypes: Subtype[]; onClose: () => void; onSave: (id: string, ids: number[]) => Act; hint?: ReactNode }) {
   const [ticked, setTicked] = useState<number[]>(follower.subtypes);
   const [error, setError] = useState<string | undefined>();
   const all = subtypes.length > 0 && subtypes.every((s) => ticked.includes(s.id));
@@ -294,6 +297,7 @@ function SubtypeForm({ follower, subtypes, onClose, onSave }: { follower: Follow
             </label>
           </li>
         </ul>
+        {hint && <p className="mt-3 rounded-md bg-muted px-2 py-1.5 text-sm text-muted-foreground">{hint}</p>}
         {ticked.length === 0 && <p className="mt-2 text-sm text-amber-700">With nothing ticked, Update removes {follower.name} from the followers.</p>}
         {error && <p role="alert" className="mt-2 text-sm text-destructive">{error}</p>}
         <div className="mt-4 flex justify-end gap-2">

@@ -6,14 +6,14 @@
 # message, its followers told (Odoo's rows by their preference, and an event); the stage's
 # template and rating request as events for the processor (P03), nothing sent here. Then Odoo's
 # resequence of the target column. The assignees' personal columns are never touched.
-# A row action of the board's cards (`board_task`); the body works on the task's `task` row.
+# A row action of the cards (`work_card`, the project board's and My Tasks'); the body works on the task's `task` row.
 # Spec: agents/chunks/P01-boards/notes/move-task.md, events.md.
 # atomic: the task, the column's sequences, the message, its notifications and the events
 # land together or not at all.
 # Returns #{ stage_id, sequence, events: [kinds] } (the board's message, Q-B6).
 kind: script
 label: Move to stage
-table: board_task
+table: work_card
 atomic: true
 params:
   stage_id: { type: int }

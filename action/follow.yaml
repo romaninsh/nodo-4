@@ -1,25 +1,27 @@
 # yaml-language-server: $schema=./action-schema-1.json
-# Follow this to-do myself: a follower row (always a new one) with the default subtypes.
-# Nothing when I already follow. Spec: agents/chunks/03-chatter/notes/followers.md.
+# Follow a record myself (`model` + `res_id`): a follower row (always a new one). Its subtypes:
+# on a project, the project defaults (Messages); on a project task, my preferences on its
+# project mapped to task subtypes when I follow the project with some (Odoo's
+# project.task.message_subscribe, P05), else the task defaults. Nothing when I already follow.
+# Who may: anyone who reads the record (Odoo's message_subscribe of oneself needs read); a
+# to-do: its assignees (chunk 03).
+# Spec: agents/chunks/03-chatter/notes/followers.md; P05 notes/follow-a-project.md rule 1,
+# task-follow-from-project.md.
 # atomic: the follower and its subtype rows land together.
 kind: script
 label: Follow
-# Chunk 09: on `todo_detail`, the record to-dos and project tasks share. A to-do: its
-# assignees (chunk 03); a project task: anyone who can read it (Odoo's message_subscribe of
-# oneself needs read access only).
-table: todo_detail
 atomic: true
+params:
+  model: { type: string }
+  res_id: { type: int }
 body: |
   import "mail/followers" as fl;
-  import "task_access" as acc;
-  let me = session.uid;
-  if me == () { fail("Sign in first"); }
-  let tid = parse_int(`${row.id}`);
-  let ctx = acc::chatter_context(table("todo_detail"), table("todo_user"), table("follower"), table("person"), "project.task", tid, me);
-  acc::require_chatter(ctx, "read");
+  import "mail/records" as rec;
+  let ctx = rec::require(rec::chatter(rec::handles(table("todo_detail"), table("todo_user"), table("follower"), table("person"), table("project")), args.model, args.res_id, session.uid), "read");
   let author = ctx.person;
-  let have = fl::follower_of(table("follower"), "project.task", tid, author.partner_id);
+  let have = fl::follower_of(table("follower"), ctx.model, ctx.res_id, author.partner_id);
   if have != () { return #{ id: have.id, followed: false }; }
-  let fid = fl::add_follower(table("follower"), table("follower_subtype"), "project.task", tid, author.partner_id,
-    fl::default_subtypes(table("subtype").list(), "project.task", author.share != true), #{});
+  let subtypes = table("subtype").list();
+  let ids = fl::subscribe_subtypes(table("follower"), table("follower_subtype"), subtypes, ctx.model, ctx.t, author.partner_id, author.share != true);
+  let fid = fl::add_follower(table("follower"), table("follower_subtype"), ctx.model, ctx.res_id, author.partner_id, ids, #{});
   #{ id: fid, followed: true }

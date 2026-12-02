@@ -26,9 +26,10 @@ export function ProjectShell({
   title?: ReactNode;
   onNew?: () => void;
   onNewPage?: () => void;
-  search: string;
-  onSearch: (v: string) => void;
-  searchPlaceholder: string;
+  // No search on a page without a list (P05's project page).
+  search?: string;
+  onSearch?: (v: string) => void;
+  searchPlaceholder?: string;
   searchRef?: RefObject<HTMLInputElement | null>;
   extras?: ReactNode;
   error?: string;
@@ -46,10 +47,12 @@ export function ProjectShell({
         newPageLabel="New task on its own page"
         title={title ? <h1 className="flex min-w-0 items-center gap-1 text-lg font-semibold">{title}</h1> : undefined}
         search={
-          <label className="relative min-w-40 flex-1 md:max-w-md">
-            <Search className="pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input ref={searchRef as RefObject<HTMLInputElement>} value={search} onChange={(e) => onSearch(e.target.value)} placeholder={searchPlaceholder} aria-label={searchPlaceholder} className="h-9 pl-8 max-md:h-11" />
-          </label>
+          onSearch ? (
+            <label className="relative min-w-40 flex-1 md:max-w-md">
+              <Search className="pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input ref={searchRef as RefObject<HTMLInputElement>} value={search ?? ""} onChange={(e) => onSearch(e.target.value)} placeholder={searchPlaceholder} aria-label={searchPlaceholder} className="h-9 pl-8 max-md:h-11" />
+            </label>
+          ) : undefined
         }
         extras={extras}
         onSignedOut={onSignedOut}

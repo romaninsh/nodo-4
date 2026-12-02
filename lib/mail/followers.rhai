@@ -82,6 +82,109 @@ fn subscribe_adding(followers, follower_subtypes, model, res_id, partner_id, sub
     }
 }
 
+// ---- P05, a project's followers and its tasks (agents/chunks/P05-project-chatter/notes/
+// follow-a-project.md, task-follow-from-project.md).
+
+// The ids of follower `fid`'s subtypes.
+fn subtype_ids(follower_subtypes, fid) {
+    let out = [];
+    for s in subtype_rows(follower_subtypes, fid) { out.push(parse_int(`${s.mail_message_subtype_id}`)); }
+    out
+}
+
+// The task subtypes for a person's project subtypes `chosen` (ids), as Odoo maps them when a
+// project follower follows its tasks: a project subtype becomes its parent task subtype (Task
+// Created 40 → 29, Task Stage Changed 41 → 30...), a generic one stays when it is internal or a
+// default (Messages, Notes, Activities, Important), others go. `subtypes` are rows of table
+// `subtype`. The same mapping as table/project.yaml `follower_map` (SQL): change them together.
+fn task_subtypes(subtypes, chosen) {
+    let by_id = #{};
+    for s in subtypes { by_id[`${s.id}`] = s; }
+    let out = [];
+    for raw in chosen {
+        let s = by_id[`${raw}`];
+        if s == () { continue; }
+        let sid = if s.res_model == "project.project" && s.parent_id != () {
+            parse_int(`${s.parent_id}`)
+        } else if s.res_model == () && (s.internal == true || s["default"] == true) {
+            parse_int(`${s.id}`)
+        } else { () };
+        if sid != () && !out.contains(sid) { out.push(sid); }
+    }
+    out
+}
+
+// Follower `fid`'s subtypes become exactly `ids` (rows added and removed, the follower row
+// written: write_uid / write_date by the follower table's normalise hook). `me` is the writer.
+fn replace_subtypes(followers, follower_subtypes, fid, ids, me) {
+    let have = [];
+    for s in subtype_rows(follower_subtypes, fid) {
+        let sid = parse_int(`${s.mail_message_subtype_id}`);
+        if ids.contains(sid) { have.push(sid); } else { follower_subtypes.delete(s.id); }
+    }
+    for sid in ids {
+        if !have.contains(sid) { follower_subtypes.insert(#{ mail_followers_id: fid, mail_message_subtype_id: sid }); }
+    }
+    followers.patch(fid, #{ write_uid: me });
+}
+
+// A follower and its subtype rows, gone.
+fn remove_follower(followers, follower_subtypes, fid) {
+    for s in subtype_rows(follower_subtypes, fid) { follower_subtypes.delete(s.id); }
+    followers.delete(fid);
+}
+
+// The follower rows of `partner_id` on the ACTIVE tasks of project `project_id` (any state,
+// sub-tasks with that project included; archived ones not), as Odoo's project.task_ids reaches
+// them. `tasks` is table("task").
+fn project_tasks_followed(followers, tasks, project_id, partner_id) {
+    let ids = [];
+    for t in tasks.where("project_id", project_id).where("active", true).list() { ids.push(parse_int(`${t.id}`)); }
+    let out = [];
+    if ids.len() == 0 { return out; }
+    for f in followers.where("res_model", "project.task").where("partner_id", partner_id).list() {
+        if ids.contains(parse_int(`${f.res_id}`)) { out.push(f); }
+    }
+    out
+}
+
+// The subtypes a person gets when they follow task `t` without naming any (Odoo's
+// project.task.message_subscribe): the task subtypes of their preferences on the task's
+// project when they follow it with at least one, else the task defaults. `subtypes` are rows of
+// table `subtype`.
+fn task_follow_subtypes(followers, follower_subtypes, subtypes, t, partner_id, internal_user) {
+    if t != () && t.project_id != () {
+        let pf = follower_of(followers, "project.project", parse_int(`${t.project_id}`), partner_id);
+        if pf != () {
+            let chosen = subtype_ids(follower_subtypes, pf.id);
+            if chosen.len() > 0 {
+                let mapped = task_subtypes(subtypes, chosen);
+                if mapped.len() > 0 { return mapped; }
+            }
+        }
+    }
+    default_subtypes(subtypes, "project.task", internal_user)
+}
+
+// The subtypes a new follower of record (model, `t`) gets when nobody names any (Follow, Add
+// Followers, an activity's assignee): on a project task, task_follow_subtypes; elsewhere the
+// model's defaults.
+fn subscribe_subtypes(followers, follower_subtypes, subtypes, model, t, partner_id, internal_user) {
+    if model == "project.task" { return task_follow_subtypes(followers, follower_subtypes, subtypes, t, partner_id, internal_user); }
+    default_subtypes(subtypes, model, internal_user)
+}
+
+// The subtypes a follower of `model` may pick (the preferences dialog's list): generic ones
+// and the model's own, not hidden; on a project, Task Waiting only when it uses task
+// dependencies (Odoo's _mail_get_message_subtypes). `record` is the record row (a project's
+// allow_task_dependencies).
+fn offered(s, model, record) {
+    if s == () || s.hidden == true { return false; }
+    if s.res_model != () && s.res_model != model { return false; }
+    if s.xml_name == "mt_project_task_waiting" && !(record != () && record.allow_task_dependencies == true) { return false; }
+    true
+}
+
 // The partners following (model, res_id) with `subtype_id` who are active internal users,
 // without `except_partner` (the author) and without repeats, in follower order: who gets an
 // inbox notification for a message of that subtype. `people` is table("person").

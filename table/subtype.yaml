@@ -15,3 +15,11 @@ columns:
   - { name: default, type: bool }
   - { name: hidden, type: bool }
   - { name: sequence, type: int }
+  # P05: a project subtype's task subtype (Task Created 40 → 29...), and the subtype's name in
+  # Odoo's data (a project's Task Waiting, mt_project_task_waiting, is offered only with task
+  # dependencies).
+  - { name: parent_id, type: int }
+  - name: xml_name
+    type: string
+    expr: >-
+      sql::expr("(SELECT d.name FROM ir_model_data d WHERE d.model = 'mail.message.subtype' AND d.res_id = mail_message_subtype.id ORDER BY d.id LIMIT 1)")

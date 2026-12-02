@@ -70,18 +70,6 @@ cases:
     record: { id: 213 }
     read: { visible: false }
 
-  - name: Marc, a follower only, is offered Send message on the to-do
-    as: users.demo
-    record: { id: 213 }
-    action: post_message
-    expect: offered
-
-  - name: Marc, a follower only, is offered Unfollow on the to-do
-    as: users.demo
-    record: { id: 213 }
-    action: unfollow
-    expect: offered
-
   # Chunk 09: a project task Marc follows opens for its chatter (Odoo lets a follower read it);
   # it never shows on his board (tests/access/todo.yaml).
   - name: A project task Marc follows opens for its chatter

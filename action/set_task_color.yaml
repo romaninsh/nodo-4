@@ -4,11 +4,11 @@
 # message; nothing when it is unchanged. The range is the `task` hook's. Who may: Odoo's task
 # rules (lib/task_access.rhai).
 # Spec: agents/chunks/P01-boards/notes/card-actions.md; agents/chunks/10-colour/notes/colour-picker.md.
-# A row action of the board's cards (`board_task`); the body works on the `task` row.
+# A row action of the cards (`work_card`, the project board's and My Tasks'); the body works on the `task` row.
 # Returns #{ color }.
 kind: script
 label: Set colour
-table: board_task
+table: work_card
 # atomic: kept alike with set_color (one write today).
 atomic: true
 params:

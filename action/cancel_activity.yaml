@@ -1,33 +1,36 @@
 # yaml-language-server: $schema=./action-schema-1.json
-# Cancel an open activity: Odoo's Delete (unlink), immediate, no message. The answer carries
-# the deleted row (`restore`) for the toast's Undo, which calls restore_activity with it (Q-A6).
+# Cancel an open activity of a record (`model` + `res_id`): Odoo's Delete (unlink), immediate,
+# no message. Who may: as edit_activity. The deleted row is kept in nodo's own SQLite
+# (activity_undo) and the answer carries only its `undo` token, for the toast's Undo, which
+# calls restore_activity with it (Q-A6; P05 architecture review #2: nothing of the row comes
+# back from the client).
 # Spec: agents/chunks/04-activities/notes/schedule-edit-cancel.md.
 kind: script
 label: Cancel activity
-table: todo
 atomic: true
 params:
+  model: { type: string }
+  res_id: { type: int }
   activity_id: { type: int, required: false }
 body: |
-  import "task_access" as acc;
+  import "mail/records" as rec;
   let me = session.uid;
-  if me == () { fail("Sign in first"); }
-  let tid = parse_int(`${row.id}`);
-  let t = acc::require_todo(table("todo_user"), table("todo"), tid, me);
-
-  let a = if args.activity_id == () { () } else { table("activity").get(args.activity_id) };
-  if a == () || a.res_model != "project.task" || `${a.res_id}` != `${tid}` { fail("That activity is not on this to-do"); }
+  let ctx = rec::chatter(rec::handles(table("todo_detail"), table("todo_user"), table("follower"), table("person"), table("project")), args.model, args.res_id, me);
+  let a = rec::activity_on(table("activity"), ctx, args.activity_id);
+  rec::require_activity_change(ctx, a, me);
   if a.active == false { fail("This activity is already done"); }
   let aid = parse_int(`${a.id}`);
 
-  // The row as stored, for Undo (stored columns only; ids as ints).
+  // The row as stored, for Undo (stored columns only; ids as ints), kept on the server.
   let restore = #{ id: aid };
-  for k in ["res_id", "activity_type_id", "user_id", "create_uid"] {
+  for k in ["res_id", "res_model_id", "activity_type_id", "user_id", "create_uid"] {
     if a[k] != () { restore[k] = parse_int(`${a[k]}`); }
   }
-  for k in ["res_name", "summary", "note", "date_deadline", "user_tz", "automated", "technical_usage", "phone", "create_date"] {
+  for k in ["res_model", "res_name", "summary", "note", "date_deadline", "user_tz", "automated", "technical_usage", "phone", "create_date"] {
     if a[k] != () { restore[k] = a[k]; }
   }
   // Its activity_attachment_rel rows go with it (ON DELETE CASCADE; none today: files are postponed).
   table("activity").delete(aid);
-  #{ id: aid, restore: restore }
+  let token = random_string(32, "0123456789abcdef");
+  table("activity_undo").insert(#{ token: token, model: ctx.model, res_id: ctx.res_id, activity_id: aid, payload: restore, cancelled_by: me, cancelled_at: now() });
+  #{ id: aid, undo: token }
