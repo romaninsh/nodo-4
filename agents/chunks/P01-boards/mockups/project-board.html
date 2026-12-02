@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>P01 wireframe: a project's board (/project/1) and the task card</title>
+<style>
+  body { font: 14px/1.4 system-ui, sans-serif; margin: 0; background: #f6f6f8; color: #222; }
+  .note { background: #fffbe6; border: 1px dashed #c9a800; padding: 8px 12px; margin: 12px; font-size: 13px; }
+  header { display: flex; gap: 10px; align-items: center; padding: 8px 12px; background: #fff; border-bottom: 1px solid #ddd; }
+  .seg { display: inline-flex; border: 1px solid #bbb; border-radius: 6px; overflow: hidden; } .seg span { padding: 4px 10px; } .seg .on { background: #714b67; color: #fff; }
+  .btn { background: #714b67; color: #fff; border-radius: 5px; padding: 4px 12px; font-weight: 600; }
+  .search { flex: 1; max-width: 420px; border: 1px solid #bbb; border-radius: 18px; padding: 5px 12px; color: #888; }
+  .chip { border: 1px solid #bbb; border-radius: 14px; padding: 3px 10px; font-size: 13px; background: #fff; }
+  .chip.on { background: #efe6ee; border-color: #714b67; }
+  .strip { display: flex; gap: 14px; align-items: center; padding: 8px 12px; background: #fff; border-bottom: 1px solid #ddd; flex-wrap: wrap; }
+  .muted { color: #777; font-size: 12px; } .red { color: #c22; font-weight: 600; }
+  .pill { border-radius: 10px; padding: 1px 8px; font-size: 12px; font-weight: 600; background: #d8f2dc; color: #1e7a32; }
+  .sb { border: 1px solid #ccc; border-radius: 6px; padding: 3px 10px; font-size: 12px; background: #fff; }
+  .sb.later { border-style: dashed; color: #aaa; }
+  .bar { display: flex; gap: 8px; align-items: center; padding: 8px 12px; }
+  .board { display: flex; gap: 12px; padding: 0 12px 12px; align-items: flex-start; }
+  .col { width: 290px; background: #ecebef; border-radius: 8px; padding: 8px; flex-shrink: 0; }
+  .col h3 { margin: 0; font-size: 15px; display: flex; align-items: center; gap: 6px; }
+  .col h3 .plus { margin-left: auto; font-size: 18px; }
+  .prog { display: flex; height: 7px; border-radius: 4px; overflow: hidden; background: #ddd; width: 75%; margin: 6px 0; }
+  .card { background: #fff; border-radius: 6px; border: 1px solid #ddd; padding: 9px 10px 8px 13px; margin-top: 8px; position: relative; }
+  .card .line { position: absolute; left: 0; top: 0; bottom: 0; width: 4px; border-radius: 6px 0 0 6px; }
+  .t { font-weight: 600; font-size: 15px; } .row { font-size: 13px; color: #555; margin-top: 2px; }
+  .tag { display: inline-block; border-radius: 9px; padding: 0 7px; font-size: 11px; margin: 4px 3px 0 0; }
+  .foot { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 13px; }
+  .av { display: inline-flex; width: 22px; height: 22px; border-radius: 50%; background: #e3d7e1; font-size: 9px; align-items: center; justify-content: center; }
+  .state { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #bbb; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; }
+  .s-cr { border-color: #e89b00; color: #e89b00; } .s-ap { border-color: #2e9a4b; color: #2e9a4b; }
+  .s-dn { background: #2e9a4b; border-color: #2e9a4b; color: #fff; } .s-cx { border-color: #c22; color: #c22; } .s-wt { border-color: #2a7ab8; color: #2a7ab8; }
+  .stars { color: #f3b400; letter-spacing: -1px; } .stars .off { color: #ccc; }
+  .folded { width: 38px; background: #ecebef; border-radius: 8px; writing-mode: vertical-rl; padding: 10px 8px; color: #555; }
+  .dim { opacity: .5; }
+  .quick { background: #fff; border: 2px solid #714b67; border-radius: 6px; padding: 8px; margin-top: 8px; }
+  .quick .in { border-bottom: 1px solid #714b67; padding: 3px 0; color: #999; }
+  .anat { display: grid; grid-template-columns: 330px 1fr; gap: 16px; margin: 12px; background: #fff; border: 1px solid #ddd; padding: 12px; }
+  .anat ol { margin: 0; padding-left: 20px; font-size: 13px; } .anat li { margin-bottom: 4px; }
+  .num { display: inline-block; background: #714b67; color: #fff; border-radius: 50%; width: 16px; height: 16px; font-size: 10px; text-align: center; line-height: 16px; margin-right: 4px; }
+  .env { font-size: 12px; color: #714b67; }
+  .toast { position: relative; margin: 8px 12px; background: #333; color: #fff; padding: 8px 12px; border-radius: 6px; width: 520px; }
+  h2 { margin: 18px 12px 6px; font-size: 15px; }
+</style>
+</head>
+<body>
+<div class="note"><b>Wireframe, P01.</b> Office Design's board at <code>/project/1</code>, as Mitchell Admin, with Odoo's demo tasks and the
+analyst's 232/233. Odoo: <code>shots/02-odoo-office-design-board.png</code>. Spec: <code>notes/project-board.md</code>, <code>card-actions.md</code>,
+<code>quick-add-task.md</code>, <code>move-task.md</code>. Built on the shared board (<code>notes/shared-board.md</code>): columns, drag, keys and phone are To-do's.</div>
+
+<header>
+  <div class="seg"><span>To-do</span><span class="on">Project</span></div>
+  <span class="btn">+ New</span>
+  <span class="muted">Projects /</span> <b style="font-size:17px">Office Design</b>
+  <div class="search">🔍 <span class="chip on" style="padding:0 6px">Open ✕</span> Search tasks…</div>
+  <span class="seg"><span class="on" title="Kanban">▦</span></span><span class="muted">(List, Calendar, Activity: P13)</span>
+  <span style="margin-left:auto" class="muted">⌨ · Mitchell Admin · ⎋</span>
+</header>
+<div class="strip">
+  <span style="color:#f3b400;font-size:18px">★</span>
+  <span>👤 Joel Willis</span>
+  <span class="pill">On Track</span><span class="muted">Weekly review · 4 days ago</span>
+  <span>Sep 26 → Dec 11 <span class="muted">· ends in 9 days</span></span>
+  <span class="muted">Manager</span><span class="av">MD</span>
+  <span style="margin-left:auto"></span>
+  <span class="sb" style="border-color:#714b67"><b>22</b> Tasks</span>
+  <span class="sb later">⚑ 1/3 Milestones · P09</span><span class="sb later">Updates · P12</span><span class="sb later">☺ 3.7/5 · P03</span><span class="sb later">⏱ Time · Timesheets</span><span class="sb later">Sales order · Sales</span>
+</div>
+<div class="bar">
+  <span class="chip on">Open</span><span class="chip">My Tasks</span><span class="chip">Unassigned</span><span class="chip">Starred</span><span class="chip">Late</span><span class="chip">Closed</span>
+  <span style="margin-left:auto" class="muted">Group by: <b>Stage ▾</b> (Priority · Deadline)</span>
+</div>
+
+<div class="board">
+  <div class="col">
+    <h3>New <span class="env" title="Moving a task here emails the customer: Request Acknowledgment">✉</span> <span class="muted">3</span><span class="plus">+</span></h3>
+    <div class="prog"><i style="width:100%;background:#cfcfcf"></i></div>
+    <div class="quick"><div class="in">Task title… (#tag @person !)</div>
+      <div class="muted" style="margin-top:6px">Assignees: <span class="chip">+ add</span></div>
+      <div style="margin-top:6px"><span class="btn">Add</span> <span class="chip">Edit</span> <span class="muted" style="float:right">Esc</span></div>
+      <div class="muted" style="margin-top:4px">✉ Adding here queues "Reception of …" to Joel Willis</div></div>
+    <div class="card"><div class="t">Impl9: convert to Office Design</div><div class="row">👤 Joel Willis</div>
+      <span class="tag" style="background:#d8f2dc">Design</span>
+      <div class="foot">🕒 <span class="stars"><span class="off">☆☆☆</span></span><span style="margin-left:auto" class="av">MA</span><span class="state"></span></div></div>
+    <div class="card"><div class="t">AnalystP01: stage moves</div><div class="row">👤 Joel Willis</div>
+      <div class="foot">🕒 <span class="stars"><span class="off">☆☆☆</span></span><span style="margin-left:auto"></span><span class="state s-cr">!</span></div></div>
+  </div>
+
+  <div class="col">
+    <h3>In Progress <span class="muted">7</span><span class="plus">+</span></h3>
+    <div class="prog"><i style="width:14%;background:#2e9a4b"></i><i style="width:14%;background:#e89b00"></i><i style="width:72%;background:#cfcfcf"></i></div>
+    <div class="card"><span class="line" style="background:#f06050"></span>
+      <div class="t">Energy Certificate</div><div class="row">👤 Joel Willis</div>
+      <div class="row">⚑ Final Phase - 11/28/2028</div><div class="row red">📅 2 days ago</div><div class="row red">⏱ -35h</div>
+      <div class="foot">✉<span class="stars">★<span class="off">☆☆</span></span><span style="margin-left:auto" class="av">MA</span><span class="state"></span></div></div>
+    <div class="card"><span class="line" style="background:#6cc1ed"></span>
+      <div class="t">Meeting Room Furniture</div><div class="row">👤 Joel Willis</div><div class="row">⚑ Final Phase - 11/28/2028</div><div class="row" style="color:#2e9a4b">⏱ 14h</div>
+      <div class="foot">🕒 <span class="stars"><span class="off">☆☆☆</span></span><span style="margin-left:auto" class="av">MD</span><span class="state s-ap">✓</span></div></div>
+    <div class="card"><div class="t">Black Chairs for managers</div><div class="row">👤 Joel Willis</div><div class="row">⚑ Final Phase - 11/28/2028</div><div class="row red">📅 13 days ago</div>
+      <span class="tag" style="background:#eadcf3">New Feature</span>
+      <div class="foot">🕒 <span class="stars"><span class="off">☆☆☆</span></span><span style="margin-left:auto" class="av">MD</span><span class="state s-cr">!</span></div></div>
+  </div>
+
+  <div class="col">
+    <h3>Done <span class="env" title="Moving a task here asks the customer for a rating">☺</span> <span class="muted">5</span><span class="plus">+</span></h3>
+    <div class="prog"><i style="width:100%;background:#cfcfcf"></i></div>
+    <div class="muted" style="font-size:11px">Moving here doesn't mark tasks done: use the state button.</div>
+    <div class="card"><div class="t">Chair Cabinet</div><div class="row">👤 Joel Willis</div><div class="row">📅 In 2 days</div><div class="row" style="color:#2e9a4b">⏱ 24h</div>
+      <div class="foot">🕒 <span title="1 of its sub-tasks closed">↳ 0/1</span> <span class="stars"><span class="off">☆☆☆</span></span><span style="margin-left:auto" class="av">MA</span><span class="state"></span></div></div>
+    <div class="card dim"><div class="t">Office planning (Done)</div><div class="row">👤 Joel Willis</div>
+      <div class="foot"><span class="stars"><span class="off">☆☆☆</span></span><span style="margin-left:auto" class="av">MD</span><span class="state s-dn">✔</span></div></div>
+    <div class="muted">(shown with Closed on; dimmed)</div>
+  </div>
+  <div class="folded">Cancelled (1) ›</div>
+</div>
+
+<div class="toast">Moved to Done. Joel Willis will be asked for a rating (queued). <u>Undo</u> isn't offered: the move is written.</div>
+
+<h2>Card anatomy (TaskCard on the shared CardShell)</h2>
+<div class="anat">
+  <div class="card" style="margin:0"><span class="line" style="background:#f06050"></span>
+    <div class="muted"><span class="num">1</span>↳ Parent task (sub-tasks only, P08)</div>
+    <div class="t"><span class="num">2</span>Energy Certificate <span style="float:right" class="muted">⋮</span></div>
+    <div class="row"><span class="num">3</span>👤 Joel Willis</div>
+    <div class="row"><span class="num">4</span>⚑ Final Phase - 11/28/2028</div>
+    <div class="row red"><span class="num">5</span>📅 2 days ago</div>
+    <div class="row red"><span class="num">6</span>⏱ -35h</div>
+    <div class="row"><span class="num">7</span>☺ 5/5 (P03)</div>
+    <div><span class="num">8</span><span class="tag" style="background:#d9ecfb">Bug</span><span class="tag" style="background:#d8f2dc">Design</span></div>
+    <div class="foot"><span class="num">9</span>✉ <span class="num">10</span>↳ 0/1 <span class="num">11</span><span class="stars">★<span class="off">☆☆</span></span><span style="margin-left:auto"><span class="num">12</span><span class="av">MA</span><span class="av">+2</span></span><span class="num">13</span><span class="state"></span></div>
+  </div>
+  <ol>
+    <li>Parent link, only on a sub-task shown on the board (P08 decides when they show).</li>
+    <li>Title, bold; ⋮ on hover (phone: always, or long press): Colour (Q-B4); Duplicate (P02), Share task (P14) later. Colour line on the left edge.</li>
+    <li>Customer, when set.</li>
+    <li>Milestone "name - date", only when the project uses milestones; red when its date passed, it isn't reached and the task is open.</li>
+    <li>Deadline, relative ("2 days ago" red, "Today" amber, "In 2 days" grey); hidden on closed tasks (Odoo).</li>
+    <li>Time remaining, only when the project logs time and the task has allocated hours; red when negative. Read-only.</li>
+    <li>Rating smiley, only when the stage rates and ratings exist (P03 fills it).</li>
+    <li>Tags A-Z, colour 0 hidden, +N after 8 (To-do's chips).</li>
+    <li>Activity badge (the slot; task activities come with P05).</li>
+    <li>Sub-task counter closed/all when it has sub-tasks (click: P08).</li>
+    <li>Priority stars 0-3: click sets, click the lit top star clears (To-do's rule). Keys 0-3.</li>
+    <li>Assignees: two avatars, then +N.</li>
+    <li>State button: grey ring In Progress, orange ! Changes Requested, green ✓ Approved, green ✔ Done, red ✕ Cancelled, blue ⏸ Waiting. Click: menu In Progress / Changes Requested / Approved / Cancelled / Done. Done and Cancelled dim the card.</li>
+  </ol>
+</div>
+
+<h2>State menu (from the state button, or key S on a focused card)</h2>
+<div style="margin:0 12px;background:#fff;border:1px solid #ccc;border-radius:6px;width:220px;padding:4px 0">
+  <div style="padding:4px 10px"><span class="state"></span> In Progress ✓</div>
+  <div style="padding:4px 10px"><span class="state s-cr">!</span> Changes Requested</div>
+  <div style="padding:4px 10px"><span class="state s-ap">✓</span> Approved</div>
+  <div style="padding:4px 10px"><span class="state s-cx">✕</span> Cancelled</div>
+  <div style="padding:4px 10px"><span class="state s-dn">✔</span> Done</div>
+</div>
+
+<h2>Phone (390 px)</h2>
+<div style="width:390px;border:1px solid #999;margin:12px;background:#fff">
+  <header><span class="btn">+</span><b>Office Design</b><span class="pill">On Track</span><span style="margin-left:auto">🔍 ⋯</span></header>
+  <div style="display:flex;gap:4px;padding:6px;overflow:hidden">
+    <span class="chip">New 3</span><span class="chip on" style="background:#714b67;color:#fff">In Progress 7</span><span class="chip">Done 5</span><span class="chip">Cancelled 1</span></div>
+  <div style="padding:0 8px 8px"><div class="card"><div class="t">Energy Certificate</div><div class="row">👤 Joel Willis</div><div class="row red">📅 2 days ago</div>
+    <div class="foot"><span class="stars">★<span class="off">☆☆</span></span><span style="margin-left:auto" class="av">MA</span><span class="state" style="width:32px;height:32px"></span></div></div>
+    <div class="muted">Swipe for the next stage; long press for the card's sheet (Move to…, Colour, State).</div></div>
+</div>
+</body>
+</html>

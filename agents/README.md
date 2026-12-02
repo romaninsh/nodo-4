@@ -259,6 +259,18 @@ Records added or changed in the Odoo demo while studying features (and by our pr
 - architecture batch C check (2026-12-02): to-do 231 "ArchC: quick add check" (Mitchell + Marc,
   Inbox) by nodo-4's quick add after the writer refactor; rows match the earlier pattern (rel rows
   2:5 and 5:12, followers 3 and 6, Task Created + Marc's assigned notice, one inbox notification)
+- P01 analyst (2026-12-02 01:12-01:18), through Odoo's UI as Mitchell in an isolated tab
+  (closed after): project.task 232 "AnalystP01: stage moves" (Office Design, quick add in New,
+  no assignee; followers 709-711; dragged New → In Progress → Done → Cancelled, then form New →
+  Changes Requested on the card → form In Progress; messages 5332-5341; rating_rating 9 (Joel,
+  unanswered); mail_notification 341-343 and mail_mail 303-305, Odoo's failed emails to Joel);
+  233 "AnalystP01: quick add for Marc" (quick add in In Progress with Marc; rel 237 in his
+  Inbox 12; followers 712-713; messages 5342-5344; notification 344, mail_mail 306; then form
+  → Cancelled). The drop resequenced In Progress (tasks 30, 31, 32, 33, 34, 38, 39 got new
+  `sequence` and write stamps, 01:13:11) and Done (26, 27, 28, 29, 44, 01:13:26). Project 15
+  ACME starred and unstarred (rel row added and removed; its write_uid now 2, write_date
+  2026-12-02 01:18:01, was OdooBot 2026-11-28). Both tasks left in place for the user to look
+  at with Q-B1..B8. Screenshots in agents/chunks/P01-boards/shots/ (git-ignored)
 
 ## Decisions
 - **Project area answers (the user, 2026-12-02; detail in agents/project-questions.md):** all
@@ -267,6 +279,11 @@ Records added or changed in the Odoo demo while studying features (and by our pr
   a full page from links; projects look like an overview, not cards. **Emails are event-driven:**
   actions emit events, a separate processor renders templates and sends; email is never in the
   critical path of a save (Convert to Task moves onto this path in P03).
+- **Notifications (the user, 2026-12-02, P01 Q-B1/B2):** every notice writes Odoo's Postgres rows
+  exactly as Odoo would (nothing sent) and ALWAYS an event row in nodo's SQLite (losses on crash or
+  deploy accepted; a real event system comes later). A separate processor delivers (email, push
+  later; retries, bounces, preferences). Made consistent in P01 for To-do and Convert to Task too.
+  P01 ships as one PR (over 50 files allowed).
 - **Architecture review (the user, 2026-12-02):** an architect (vantage-rebuild 7b) reviews every
   part before its PR, and the whole app once before each new area. Before Project: the whole
   To-do app (agents/architecture-review.md); its fixes go in their own PR(s) (branch

@@ -1,0 +1,372 @@
+# Part P01 (Project: projects overview and a project's board). Drafts written by the analyst
+# from what Odoo wrote for tasks 232 and 233 in Office Design (2026-12-02, agents/README.md
+# "Test records"); every expected row below is one Odoo wrote, except the `outbox` rows, which
+# are nodo's own (the user's event-driven email rule, agents/README.md Decisions 2026-12-02).
+# Spec: agents/chunks/P01-boards/notes/move-task.md, events.md, card-actions.md,
+# quick-add-task.md, task-panel.md, projects-overview.md.
+#
+# DRAFT: every root carries `skip:` until its actions and tables exist (move_task,
+# set_task_state, set_task_priority, quick_add_task, toggle_favorite; tables task_stage,
+# project_stage, project_favorite, outbox). The implementer removes each `skip:` as the action
+# lands, moves the `before:` rows of the new tables into tests/fixtures/project_board.json, and
+# runs the step once to read its writes (scenario-tests.md, "Results").
+#
+# Fixture `project_board` (read-only SELECTs, 2026-12-02 01:15 UTC): people, partners, companies,
+# subtypes, personal stages and template 28 as in `convert`; projects 1 (Office Design: portal,
+# customer Joel Willis 8, followers Marc Messages / Mitchell none), 2 (R&D, team members only)
+# and 13 (AGR, company 1); Office Design tasks 30, 32, 34, 33 (In Progress, Odoo's order),
+# 29 (Done), 232 (New; followers 709-711, Task Created 5332, Reception 5333) and 233 (In
+# Progress, Marc assigned in his Inbox 12; notice 5343).
+fixtures: project_board
+vars:
+  t232: { record: task, id: 232 }
+  t233: { record: task, id: 233 }
+  t30: { record: task, id: 30 }
+  t32: { record: task, id: 32 }
+  t33: { record: task, id: 33 }
+  t34: { record: task, id: 34 }
+  office: { record: project, id: 1 }
+
+scenarios:
+
+  # ---- Drag a card to another stage (move-task.md) -------------------------------------------
+  # Odoo, 01:13:11: 232 New → In Progress, dropped at the top of the column (message 5334).
+  move-to-in-progress:
+    skip: "Draft (P01): move_task, task_stage and project_stage don't exist yet"
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-12-02T01:13:11Z
+    steps:
+      - step: Mitchell drags AnalystP01 from New to the top of In Progress
+        before: |
+          set("task_stage", 1, #{ name: #{ en_US: "New" }, label: "New", sequence: 1, fold: false, mail_template_id: 28, rating_active: false, rating_status: "stage", active: true });
+          set("task_stage", 2, #{ name: #{ en_US: "In Progress" }, label: "In Progress", sequence: 10, fold: false, rating_active: false, rating_status: "stage", active: true });
+          set("task_stage", 3, #{ name: #{ en_US: "Done" }, label: "Done", sequence: 20, fold: false, rating_active: true, rating_status: "stage", rating_template_id: 29, active: true });
+          set("task_stage", 4, #{ name: #{ en_US: "Cancelled" }, label: "Cancelled", sequence: 30, fold: true, rating_active: false, rating_status: "stage", active: true });
+          for s in [1, 2, 3, 4] { set("project_stage", `1:${s}`, #{ project_id: 1, type_id: s }); }
+        do: { record: $t232, action: move_task, args: { stage_id: 2 } }
+        assert:
+          - t232.stage_id == 2
+          - t232.state == "01_in_progress"
+          - '`${t232.date_last_stage_update}`.contains("2026-12-02T01:13:11")'
+          - t232.date_end == ()
+          # 30 seconds in New count as 0 whole minutes (mail.tracking.duration.mixin)
+          - 't232.duration_tracking["1"] == 0'
+          - t232.duration_tracking.s == 2
+          - 't232.duration_tracking.d == "2026-12-02 01:13:11"'
+          - t232.write_uid == 2
+          # Odoo's resequence of the drop: the whole column renumbered from 0, in board order
+          - t232.sequence == 0
+          - t30.sequence == 1
+          - t32.sequence == 2
+          - t34.sequence == 3
+          - t33.sequence == 4
+          # one tracking message, posted with Stage Changed under the newest message (5333)
+          - 'table("message").where("res_id", 232).where("subtype_id", 30).count() == 1'
+          - 'table("message").where("res_id", 232).where("subtype_id", 30).first().body == "<div>New → <b>In Progress</b> <i>(Stage)</i>\n</div>"'
+          - 'table("message").where("res_id", 232).where("subtype_id", 30).first().message_type == "tracking"'
+          - 'table("message").where("res_id", 232).where("subtype_id", 30).first().parent_id == 5333'
+          - 'table("message").where("res_id", 232).where("subtype_id", 30).first().record_company_id == 1'
+          - 'table("message").where("res_id", 232).where("subtype_id", 30).first().email_add_signature == true'
+          # nobody follows Stage Changed, and In Progress sends nothing: no notice, no event
+          - 'table("notification").count() == 0'
+          - 'table("outbox").count() == 0'
+          # personal columns are never touched by a project stage move
+          - 'table("task_user").get(237).stage_id == 12'
+        what_if: [move-into-done-asks-rating, move-into-new-sends-template, move-resets-changes-requested, move-into-folded-stage, move-tells-stage-followers, move-refusals]
+
+  # Odoo, 01:13:26: In Progress → Done (rating stage): rating request 5335 to Joel, then 5336.
+  move-into-done-asks-rating:
+    steps:
+      - step: Mitchell drags AnalystP01 to Done
+        do: { record: $t232, action: move_task, args: { stage_id: 3 } }
+        assert:
+          - t232.stage_id == 3
+          # Done is a stage, not the state: the task stays In Progress, as in Odoo
+          - t232.state == "01_in_progress"
+          - t232.date_end == ()
+          - 'table("message").where("res_id", 232).where("subtype_id", 30).first().body == "<div>New → <b>Done</b> <i>(Stage)</i>\n</div>"'
+          # Odoo's rating request becomes an event; P03's processor writes rating_rating, the
+          # message and the email
+          - 'table("outbox").count() == 1'
+          - 'table("outbox").first().kind == "rating_request"'
+          - 'table("outbox").first().model == "project.task"'
+          - 'table("outbox").first().res_id == 232'
+          - 'table("outbox").first().template_id == 29'
+          - 'table("outbox").first().state == "pending"'
+          - 'table("outbox").first().payload.partner_id == 8'
+          - 'table("outbox").first().payload.stage_id == 3'
+          - 'table("outbox").first().payload.author_uid == 2'
+          - 'table("outbox").first().action == "move_task"'
+          # no rating row yet (table `rating` comes with P03)
+        what_if: [no-rating-without-customer]
+
+  no-rating-without-customer:
+    steps:
+      - step: The same move on a task with no customer asks no rating
+        # a step's own `before` replaces the inherited one: the stages again, then the change
+        before: |
+          set("task_stage", 3, #{ name: #{ en_US: "Done" }, label: "Done", sequence: 20, fold: false, rating_active: true, rating_status: "stage", rating_template_id: 29, active: true });
+          set("project_stage", "1:3", #{ project_id: 1, type_id: 3 });
+          set(t232, #{ partner_id: () });
+        assert:
+          - t232.stage_id == 3
+          - 'table("outbox").count() == 0'
+
+  # Odoo, 01:14:49: Cancelled → New: tracking 5338, then the template message 5339.
+  move-into-new-sends-template:
+    steps:
+      - step: Mitchell moves a task from In Progress back to New
+        do: { record: $t30, action: move_task, args: { stage_id: 1 } }
+        assert:
+          - t30.stage_id == 1
+          - 'table("message").where("res_id", 30).where("subtype_id", 30).first().body == "<div>In Progress → <b>New</b> <i>(Stage)</i>\n</div>"'
+          - 'table("outbox").count() == 1'
+          - 'table("outbox").first().kind == "stage_template"'
+          - 'table("outbox").first().template_id == 28'
+          - 'table("outbox").first().res_id == 30'
+          # what the template is rendered with is kept as it was at the move
+          - 'table("outbox").first().payload.task_name == "Energy Certificate"'
+          - 'table("outbox").first().payload.partner_id == 8'
+          - 'table("outbox").first().payload.tracking_message_id == table("message").where("res_id", 30).where("subtype_id", 30).first().id'
+          # the message itself is the processor's (P03): nothing but the tracking now
+          - 'table("message").where("res_id", 30).where("message_type", "auto_comment").count() == 0'
+
+  # Odoo, 01:15:26: Changes Requested + New → In Progress: one message, State line first.
+  move-resets-changes-requested:
+    steps:
+      - step: Black Chairs (Changes Requested) is dragged to Done
+        do: { record: $t33, action: move_task, args: { stage_id: 3 } }
+        assert:
+          - t33.stage_id == 3
+          - t33.state == "01_in_progress"
+          - 'table("message").where("res_id", 33).where("subtype_id", 30).first().body == "<div>Changes Requested → <b>In Progress</b> <i>(State)</i><br>In Progress → <b>Done</b> <i>(Stage)</i>\n</div>"'
+
+  # Odoo, 01:13:42 and 01:16:59: into the folded Cancelled stage: date_end stamped.
+  move-into-folded-stage:
+    steps:
+      - step: Mitchell moves AnalystP01 into Cancelled (folded)
+        do: { record: $t232, action: move_task, args: { stage_id: 4 } }
+        assert:
+          - t232.stage_id == 4
+          - '`${t232.date_end}`.contains("2026-12-02T01:13:11")'
+          # a stage is not the state: still In Progress (Odoo 233)
+          - t232.state == "01_in_progress"
+          - 'table("outbox").count() == 0'
+      - step: Back to In Progress clears date_end
+        clock: +2m
+        do: { record: $t232, action: move_task, args: { stage_id: 2 } }
+        assert:
+          - t232.date_end == ()
+          - 't232.duration_tracking["4"] == 2'
+
+  move-tells-stage-followers:
+    steps:
+      - step: Marc follows AnalystP01's Stage Changed (by email); Mitchell moves it
+        before: |
+          set("task_stage", 1, #{ name: #{ en_US: "New" }, label: "New", sequence: 1, fold: false, mail_template_id: 28, active: true });
+          set("task_stage", 2, #{ name: #{ en_US: "In Progress" }, label: "In Progress", sequence: 10, fold: false, active: true });
+          set("project_stage", "1:1", #{ project_id: 1, type_id: 1 });
+          set("project_stage", "1:2", #{ project_id: 1, type_id: 2 });
+          set("follower_subtype", "710:30", #{ mail_followers_id: 710, mail_message_subtype_id: 30 });
+        assert:
+          # Marc's notice is an email: written as an event for P03 (Q-B2 recommendation)
+          - 'table("outbox").count() == 1'
+          - 'table("outbox").first().kind == "notify_email"'
+          - 'table("outbox").first().message_id == table("message").where("res_id", 232).where("subtype_id", 30).first().id'
+          - 'table("outbox").first().partner_ids == [6]'
+
+  move-refusals:
+    steps:
+      - step: Into a stage of no project of this task (a personal column)
+        do: { record: $t232, action: move_task, args: { stage_id: 5 } }
+        fails: "That stage isn't one of this project's"
+      - step: Monica (no Project access) tries
+        as: { app: nodo, uid: 6, name: "Monica Light" }
+        do: { record: $t232, action: move_task, args: { stage_id: 2 } }
+        fails: "Only project users can change tasks"
+
+  # Odoo: a drop inside the same column writes the column's sequences only.
+  reorder-in-column:
+    skip: "Draft (P01): move_task doesn't exist yet"
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-12-02T01:20:00Z
+    steps:
+      - step: Mitchell drops Meeting Room Furniture below Energy Certificate
+        before: |
+          set("task_stage", 2, #{ name: #{ en_US: "In Progress" }, label: "In Progress", sequence: 10, fold: false, active: true });
+          set("project_stage", "1:2", #{ project_id: 1, type_id: 2 });
+        do: { record: $t34, action: move_task, args: { stage_id: 2, after_id: 30 } }
+        assert:
+          - t34.stage_id == 2
+          - t30.sequence == 1
+          - t34.sequence == 2
+          - t32.sequence == 3
+          - 'table("message").where("res_id", 34).count() == 0'
+          - '`${t34.date_last_stage_update}`.contains("2026-11-28")'
+
+  # ---- The state button and the stars on a card (card-actions.md) ----------------------------
+  # Odoo, 01:15:10: 232 In Progress → Changes Requested from the card (message 5340).
+  set-state-from-card:
+    skip: "Draft (P01): set_task_state doesn't exist yet"
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-12-02T01:15:10Z
+    steps:
+      - step: Mitchell picks Changes Requested on AnalystP01's state button
+        do: { record: $t232, action: set_task_state, args: { state: "02_changes_requested" } }
+        assert:
+          - t232.state == "02_changes_requested"
+          - '`${t232.date_last_stage_update}`.contains("2026-12-02T01:15:10")'
+          # the stage and its time are untouched
+          - t232.stage_id == 1
+          - 't232.duration_tracking.d == "2026-12-02 01:12:41"'
+          - 'table("message").where("res_id", 232).where("subtype_id", 32).first().body == "<div>In Progress → <b>Changes Requested</b> <i>(State)</i>\n</div>"'
+          - 'table("message").where("res_id", 232).where("subtype_id", 32).first().parent_id == 5333'
+        what_if: [set-state-refusals]
+
+  set-state-refusals:
+    steps:
+      - step: A state the menu doesn't offer
+        do: { record: $t232, action: set_task_state, args: { state: "04_waiting_normal" } }
+        fails: "Pick In Progress, Changes Requested, Approved, Cancelled or Done"
+
+  set-priority-from-card:
+    skip: "Draft (P01): set_task_priority doesn't exist yet"
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-12-02T01:30:00Z
+    steps:
+      - step: Mitchell clicks the first star on AnalystP01
+        do: { record: $t232, action: set_task_priority, args: { priority: "1" } }
+        assert:
+          - t232.priority == "1"
+          # logged as a note, as To-do's set_priority (same model, same tracking)
+          - 'table("message").where("res_id", 232).where("subtype_id", 2).where("message_type", "tracking").first().body == "<div>Low priority → <b>Medium priority</b> <i>(Priority)</i>\n</div>"'
+      - step: Clicking the lit star again clears it
+        do: { record: $t232, action: set_task_priority, args: { priority: "1" } }
+        assert:
+          - t232.priority == "0"
+
+  # ---- Quick add in a column (quick-add-task.md) ---------------------------------------------
+  # Odoo, 01:12:41: "AnalystP01: stage moves" in Office Design's New, no assignee (task 232).
+  quick-add-in-new:
+    skip: "Draft (P01): quick_add_task, task_stage and project_stage don't exist yet"
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-12-02T01:12:41Z
+    steps:
+      - step: Mitchell adds a task in Office Design's New column
+        before: |
+          set("task_stage", 1, #{ name: #{ en_US: "New" }, label: "New", sequence: 1, fold: false, mail_template_id: 28, active: true });
+          set("task_stage", 2, #{ name: #{ en_US: "In Progress" }, label: "In Progress", sequence: 10, fold: false, active: true });
+          set("project_stage", "1:1", #{ project_id: 1, type_id: 1 });
+          set("project_stage", "1:2", #{ project_id: 1, type_id: 2 });
+        do: { action: quick_add_task, args: { project_id: 1, stage_id: 1, name: "Order the oak samples" } }
+        vars:
+          added: { record: task, from: 'result.id' }
+        assert:
+          - added.project_id == 1
+          - added.stage_id == 1
+          - added.state == "01_in_progress"
+          - added.priority == "0"
+          - added.sequence == 10
+          - added.partner_id == 8
+          - added.partner_phone == "(683)-556-5104"
+          - added.company_id == ()
+          - added.access_token.len() == 36
+          - added.date_assign == ()
+          - '`${added.date_last_stage_update}`.contains("2026-12-02T01:12:41")'
+          - 'added.duration_tracking.s == 1'
+          - 'added.duration_tracking.d == "2026-12-02 01:12:41"'
+          - 'table("task_user").where("task_id", result.id).count() == 0'
+          # followers: Mitchell (as he follows the project: no subtypes) and Marc (Messages,
+          # from the project's followers); Joel joins when P03 posts the Reception email
+          - 'table("follower").where("res_model", "project.task").where("res_id", result.id).count() == 2'
+          - 'table("message").where("res_id", result.id).where("subtype_id", 29).first().body == "<div><p>This new task has been created in the \"Office Design\" project.</p></div>"'
+          - 'table("outbox").count() == 1'
+          - 'table("outbox").first().kind == "stage_template"'
+          - 'table("outbox").first().template_id == 28'
+          - 'table("outbox").first().action == "quick_add_task"'
+        what_if: [quick-add-with-assignee, quick-add-keywords, quick-add-refusals]
+
+  # Odoo, 01:15:44: In Progress with Marc in the Assignees box (task 233, notice 5343).
+  quick-add-with-assignee:
+    steps:
+      - step: Mitchell adds a task for Marc in In Progress
+        do: { action: quick_add_task, args: { project_id: 1, stage_id: 2, name: "Measure the meeting room", user_ids: [5] } }
+        assert:
+          - 'table("task").get(result.id).stage_id == 2'
+          - '`${table("task").get(result.id).date_assign}`.contains("2026-12-02T01:12:41")'
+          # Marc's row in his first personal column (Inbox 12)
+          - 'table("task_user").where("task_id", result.id).first().user_id == 5'
+          - 'table("task_user").where("task_id", result.id).first().stage_id == 12'
+          - 'table("message").where("res_id", result.id).where("message_type", "user_notification").count() == 1'
+          # Marc reads notices by email: an event for P03 (Q-B2 recommendation); In Progress
+          # has no template
+          - 'table("outbox").count() == 1'
+          - 'table("outbox").first().kind == "notify_email"'
+          - 'table("outbox").first().partner_ids == [6]'
+
+  quick-add-keywords:
+    steps:
+      - step: '"#Design !" in the title adds the tag and a star, as To-do''s quick add'
+        do: { action: quick_add_task, args: { project_id: 1, stage_id: 1, name: "Pick a carpet #Design !" } }
+        assert:
+          - 'table("task").get(result.id).name == "Pick a carpet"'
+          - 'table("task").get(result.id).priority == "1"'
+          - 'table("task_tag").where("project_task_id", result.id).count() == 1'
+
+  quick-add-refusals:
+    steps:
+      - step: No title
+        do: { action: quick_add_task, args: { project_id: 1, stage_id: 1, name: "  " } }
+        fails: "Give the task a title"
+      - step: A stage of another project's board
+        do: { action: quick_add_task, args: { project_id: 1, stage_id: 5, name: "Wrong column" } }
+        fails: "That stage isn't one of this project's"
+      - step: Monica (no Project access)
+        as: { app: nodo, uid: 6, name: "Monica Light" }
+        do: { action: quick_add_task, args: { project_id: 1, stage_id: 1, name: "Not allowed" } }
+        fails: "Only project users can change tasks"
+
+  # ---- Favourite star on the projects overview (projects-overview.md) ------------------------
+  # Odoo, 01:17:52 and 01:18:01 on project 15: the rel row, and the project's write stamps.
+  favourite-toggle:
+    skip: "Draft (P01): toggle_favorite and project_favorite don't exist yet"
+    session: { app: nodo, uid: 5, name: "Marc Demo" }
+    clock: 2026-12-02T01:17:52Z
+    steps:
+      - step: Marc stars Office Design
+        do: { record: $office, action: toggle_favorite }
+        assert:
+          - result.favorite == true
+          - 'table("project_favorite").where("project_id", 1).where("user_id", 5).count() == 1'
+          - office.write_uid == 5
+          - '`${office.write_date}`.contains("2026-12-02T01:17:52")'
+          - 'table("message").where("model", "project.project").count() == 0'
+      - step: Marc unstars it
+        clock: +9s
+        do: { record: $office, action: toggle_favorite }
+        assert:
+          - result.favorite == false
+          - 'table("project_favorite").where("project_id", 1).where("user_id", 5).count() == 0'
+          - '`${office.write_date}`.contains("2026-12-02T01:18:01")'
+
+  # ---- The side panel's Save (task-panel.md) -------------------------------------------------
+  panel-saves-stage:
+    skip: "Draft (P01): save_task doesn't take stage_id yet"
+    session: { app: nodo, uid: 2, name: "Mitchell Admin" }
+    clock: 2026-12-02T01:15:26Z
+    steps:
+      - step: In the panel Mitchell picks In Progress on the stage bar and Saves
+        before: |
+          set("task_stage", 1, #{ name: #{ en_US: "New" }, label: "New", sequence: 1, fold: false, mail_template_id: 28, active: true });
+          set("task_stage", 2, #{ name: #{ en_US: "In Progress" }, label: "In Progress", sequence: 10, fold: false, active: true });
+          set("project_stage", "1:1", #{ project_id: 1, type_id: 1 });
+          set("project_stage", "1:2", #{ project_id: 1, type_id: 2 });
+          set(t232, #{ state: "02_changes_requested" });
+        do: { record: $t232, action: save_task, args: { stage_id: 2 } }
+        assert:
+          # the same writer as move_task (lib/task/stage.rhai): one message, State then Stage
+          - t232.stage_id == 2
+          - t232.state == "01_in_progress"
+          - 'table("message").where("res_id", 232).where("subtype_id", 30).first().body == "<div>Changes Requested → <b>In Progress</b> <i>(State)</i><br>New → <b>In Progress</b> <i>(Stage)</i>\n</div>"'
+          # the panel doesn't reorder the column
+          - t232.sequence == 10

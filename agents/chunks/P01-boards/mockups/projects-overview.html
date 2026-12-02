@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>P01 wireframe: Projects overview (/project)</title>
+<style>
+  body { font: 14px/1.4 system-ui, sans-serif; margin: 0; background: #f6f6f8; color: #222; }
+  .note { background: #fffbe6; border: 1px dashed #c9a800; padding: 8px 12px; margin: 12px; font-size: 13px; }
+  header { display: flex; gap: 10px; align-items: center; padding: 8px 12px; background: #fff; border-bottom: 1px solid #ddd; }
+  .seg { display: inline-flex; border: 1px solid #bbb; border-radius: 6px; overflow: hidden; }
+  .seg span { padding: 4px 10px; } .seg .on { background: #714b67; color: #fff; }
+  .search { flex: 1; max-width: 420px; border: 1px solid #bbb; border-radius: 18px; padding: 5px 12px; color: #888; }
+  .chip { border: 1px solid #bbb; border-radius: 14px; padding: 3px 10px; font-size: 13px; background: #fff; }
+  .chip.on { background: #efe6ee; border-color: #714b67; }
+  .bar { display: flex; gap: 8px; align-items: center; padding: 10px 12px; }
+  table { width: calc(100% - 24px); margin: 0 12px 12px; border-collapse: collapse; background: #fff; border: 1px solid #ddd; }
+  th { text-align: left; font-size: 12px; color: #666; font-weight: 600; padding: 8px; border-bottom: 1px solid #ddd; }
+  td { padding: 10px 8px; border-bottom: 1px solid #eee; vertical-align: top; }
+  .group td { background: #f0eef2; font-weight: 600; font-size: 12px; color: #555; padding: 6px 8px; }
+  .name { font-weight: 600; font-size: 15px; color: #222; text-decoration: none; }
+  .muted { color: #777; font-size: 12px; }
+  .pill { display: inline-block; border-radius: 10px; padding: 1px 8px; font-size: 12px; font-weight: 600; }
+  .on_track { background: #d8f2dc; color: #1e7a32; } .at_risk { background: #ffe9c7; color: #9a5b00; }
+  .off_track { background: #fbd9d9; color: #a22; } .on_hold { background: #d9ecfb; color: #1b5d8f; }
+  .done { background: #eadcf3; color: #6b3a8f; } .none { background: #eee; color: #777; }
+  .prog { width: 120px; height: 8px; background: #e5e5e5; border-radius: 4px; overflow: hidden; display: inline-block; vertical-align: middle; }
+  .prog i { display: block; height: 100%; background: #3aa05a; }
+  .red { color: #c22; font-weight: 600; } .tag { display: inline-block; border-radius: 9px; padding: 0 6px; font-size: 11px; margin-right: 3px; }
+  .av { display: inline-flex; width: 24px; height: 24px; border-radius: 50%; background: #e3d7e1; font-size: 10px; align-items: center; justify-content: center; margin-left: -4px; border: 2px solid #fff; }
+  .av.mgr { box-shadow: 0 0 0 2px #714b67; margin-left: 0; margin-right: 6px; }
+  .star { color: #f3b400; font-size: 18px; } .star.off { color: #bbb; }
+  .expand td { background: #faf9fb; }
+  .sb { display: inline-block; border: 1px solid #ccc; border-radius: 6px; padding: 4px 10px; margin-right: 6px; background: #fff; font-size: 12px; }
+  .sb.later { border-style: dashed; color: #999; }
+  .phone { width: 390px; border: 1px solid #999; margin: 12px; background: #fff; }
+  .pcard { border-bottom: 1px solid #eee; padding: 10px 12px; }
+  h2 { margin: 18px 12px 6px; font-size: 15px; }
+</style>
+</head>
+<body>
+<div class="note"><b>Wireframe, P01.</b> The Projects overview at <code>/project</code>: rows, not cards (the user, Q-P5:
+"design for ergonomics"). Same people and projects as Odoo's demo, as Mitchell Admin. Spec: <code>notes/projects-overview.md</code>.
+Every figure has a word next to it; colour is never the only signal. Odoo's kanban: <code>shots/01-odoo-projects.png</code>.</div>
+
+<header>
+  <div class="seg"><span>To-do</span><span class="on">Project</span></div>
+  <b style="font-size:17px">Projects</b>
+  <div class="search">🔍 Search projects or customers…</div>
+  <span style="margin-left:auto" class="muted">Mitchell Admin · ⌨ · ⎋ Sign out</span>
+</header>
+<div class="bar">
+  <span class="chip">My projects</span><span class="chip">Favourites</span><span class="chip">Followed</span><span class="chip">Late</span>
+  <span style="margin-left:auto" class="muted">Sort: <b>Odoo's order ▾</b> (name · ends soonest · status)</span>
+</div>
+
+<table>
+  <thead><tr><th></th><th>Project</th><th>Status</th><th>Progress</th><th>Open</th><th>Milestones</th><th>Dates</th><th>Team</th><th></th></tr></thead>
+  <tbody>
+  <tr class="group"><td colspan="9">★ Favourites (6)</td></tr>
+  <tr>
+    <td><span class="star">★</span></td>
+    <td><a class="name" href="project-board.html">Office Design</a><div class="muted">Joel Willis</div><span class="tag" style="background:#fbd9d9">External</span></td>
+    <td><span class="pill on_track">On Track</span><div class="muted">Weekly review · Marc Demo · 4 days ago</div></td>
+    <td><span class="prog"><i style="width:19%"></i></span><div class="muted">5 of 27 done · update says 50%</div></td>
+    <td><b>22 tasks</b><div><span class="red">3 late</span> · 1 mine</div></td>
+    <td>1 / 3<div class="muted">next: Second Phase, Feb 15 2028</div></td>
+    <td>Sep 26 → Dec 11<div class="muted">ends in 9 days</div></td>
+    <td><span class="av mgr" title="Manager: Marc Demo">MD</span><span class="av">MA</span><span class="av">MD</span></td>
+    <td>⌄ ⋯</td>
+  </tr>
+  <tr class="expand">
+    <td></td>
+    <td colspan="8"><span class="muted">At a glance:</span>
+      <span class="sb">☺ Rating 3.7 / 5</span>
+      <span class="sb later">Updates (P12)</span><span class="sb later">Milestones (P09)</span>
+      <span class="sb later">Time (Timesheets)</span><span class="sb later">Sales order (Sales)</span><span class="sb later">Customer view (P14)</span>
+      <span class="muted">· dashed = room kept for later parts, not shown to users until built</span></td>
+  </tr>
+  <tr>
+    <td><span class="star">★</span></td>
+    <td><a class="name" href="#">AGR - S00035 - Acme Corporation - Sales Order</a><div class="muted">Acme Corporation · My Company (San Francisco)</div></td>
+    <td><span class="pill none">No status</span><div class="muted">no update yet</div></td>
+    <td><span class="prog"><i style="width:21%"></i></span><div class="muted">3 of 14 done</div></td>
+    <td><b>11 tasks</b><div class="muted">0 late</div></td>
+    <td><span class="red">1 / 3 late</span><div class="muted">next: Phase 2, was Nov 30</div></td>
+    <td>Nov 9 → Jan 4, 2027<div class="muted">ends in 33 days</div></td>
+    <td><span class="av mgr">MA</span><span class="av">MA</span><span class="av">MD</span><span class="av">+2</span></td>
+    <td>⌄ ⋯</td>
+  </tr>
+  <tr>
+    <td><span class="star">★</span></td>
+    <td><a class="name" href="#">Renovations</a><span class="tag" style="background:#d9ecfb">Experiment</span><span class="tag" style="background:#ffe9c7">Internal</span></td>
+    <td><span class="pill done">Done</span><div class="muted">Status · Mitchell Admin · 4 days ago</div></td>
+    <td><span class="prog"><i style="width:40%"></i></span><div class="muted">2 of 5 done · update says 100%</div></td>
+    <td><b>3 tasks</b></td>
+    <td class="muted">—</td>
+    <td>Sep 28 → Nov 23<div class="red">ended 9 days ago, 3 open</div></td>
+    <td><span class="av mgr">MA</span></td>
+    <td>⌄ ⋯</td>
+  </tr>
+  <tr>
+    <td><span class="star">★</span></td>
+    <td><a class="name" href="#">Research &amp; Development</a><div class="muted">Team members only</div><span class="tag" style="background:#ffe9c7">Internal</span></td>
+    <td><span class="pill on_hold">On Hold</span><div class="muted">Weekly review · Mitchell Admin · 4 days ago</div></td>
+    <td><span class="prog"><i style="width:38%"></i></span><div class="muted">5 of 13 done</div></td>
+    <td><b>8 tasks</b><div class="red">2 late</div></td>
+    <td class="muted">0 / 0</td>
+    <td class="muted">no dates</td>
+    <td><span class="av mgr">MA</span><span class="av">MD</span></td>
+    <td>⌄ ⋯</td>
+  </tr>
+  <tr class="group"><td colspan="9">All projects (2 more)</td></tr>
+  <tr>
+    <td><span class="star off">☆</span></td>
+    <td><a class="name" href="#">After-Sales Services</a><div class="muted">Team members only</div></td>
+    <td><span class="pill at_risk">At Risk</span><div class="muted">Review of the situation · Mitchell Admin · 4 days ago</div></td>
+    <td><span class="prog"><i style="width:0%"></i></span><div class="muted">0 of 3 done</div></td>
+    <td><b>3 services</b></td>
+    <td class="muted">—</td><td class="muted">no dates</td>
+    <td><span class="muted">no manager</span></td>
+    <td>⌄ ⋯</td>
+  </tr>
+  <tr>
+    <td><span class="star off">☆</span></td>
+    <td><a class="name" href="#">DPC - S00036 - Ready Mat - Sales Order</a><div class="muted">Ready Mat · My Company (San Francisco)</div></td>
+    <td><span class="pill off_track">Off Track</span><div class="muted">Weekly review · Mitchell Admin · 4 days ago</div></td>
+    <td><span class="prog"><i style="width:18%"></i></span><div class="muted">2 of 11 done · update says 5%</div></td>
+    <td><b>9 tasks</b><div class="red">4 late</div></td>
+    <td>0 / 2</td>
+    <td>Oct 26 → Dec 21<div class="muted">ends in 19 days</div></td>
+    <td><span class="av mgr">MA</span><span class="av">MD</span></td>
+    <td>⌄ ⋯</td>
+  </tr>
+  </tbody>
+</table>
+<p class="muted" style="margin:0 12px">Click a name or a row: the project's board. ☆ toggles my favourite at once (Odoo writes the project's write stamps too).
+⋯ menu in P01: "Open board". The "3 late" opens the board with the Late filter. Status is read-only until P12.
+Figures shown read-only from other areas: rating (P03 adds requests), time remaining (Timesheets, only with timesheets on).</p>
+
+<h2>Phone (390 px)</h2>
+<div class="phone">
+  <header><div class="seg"><span>To-do</span><span class="on">Project</span></div><b>Projects</b><span style="margin-left:auto">🔍</span></header>
+  <div class="pcard"><span class="star">★</span> <b>Office Design</b> <span class="pill on_track">On Track</span>
+    <div class="muted">Joel Willis · ends in 9 days</div>
+    <span class="prog" style="width:100%"><i style="width:19%"></i></span>
+    <div>22 tasks · <span class="red">3 late</span> · 1 mine <span style="float:right">⌄</span></div></div>
+  <div class="pcard"><span class="star">★</span> <b>AGR - S00035 - Acme Corporation…</b> <span class="pill none">No status</span>
+    <div class="muted">Acme Corporation · ends in 33 days</div>
+    <span class="prog" style="width:100%"><i style="width:21%"></i></span>
+    <div>11 tasks · <span class="red">milestone late</span> <span style="float:right">⌄</span></div></div>
+</div>
+
+<h2>Empty and error states</h2>
+<table><tbody>
+<tr><td><b>No project readable</b></td><td>"No projects yet." (managers: "Projects are created from Odoo until P06 brings New.")</td></tr>
+<tr><td><b>Filtered to nothing</b></td><td>"No project matches these filters." + Clear filters</td></tr>
+<tr><td><b>Star refused / failed</b></td><td>The star flips back; red alert bar "Could not change your favourite: &lt;reason&gt;"</td></tr>
+<tr><td><b>Loading</b></td><td>Six grey placeholder rows</td></tr>
+</tbody></table>
+</body>
+</html>
