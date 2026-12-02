@@ -133,10 +133,34 @@ entities:
     observe: project_column
     deny: { actions: [insert, update, delete] }
     params:
-      columns: [project_id, type_id, label, name_local, sequence, fold, has_template, template_name, rates, rank]
-      filter: [project_id]
+      columns: [project_id, type_id, label, name_local, sequence, fold, has_template, template_name, rates, rank,
+        # P07: the column menu's Edit and Delete dialogs (the stage's settings, who else uses
+        # it). Every change is a row action below; add_stage and unarchive_stage are top level.
+        mail_template_id, rating_template_id, rating_active, rating_status, rating_status_period,
+        auto_validation_state, show_rating_active, other_projects, other_project_names, active]
+      # active: a board shows only active stages (Odoo's board); an archived one keeps its link row.
+      filter: [project_id, active]
       default_sort: rank
+      row_actions: [save_stage, move_stage, delete_stage, archive_stage]
     api: { sortable: [rank] }
+  # P07: a column's task counts, read only while its Delete… dialog is open (they follow task
+  # writes; the board's column list doesn't).
+  - name: project_column_counts
+    observe: project_column_counts
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [project_id, type_id, task_count, archived_task_count, other_task_count, task_count_all]
+      filter: [project_id, type_id]
+  # P07: the emails a column may send ("Email the customer when a task arrives", "Rating
+  # email"): the task templates, read-only.
+  - name: task_emails
+    observe: mail_template
+    deny: { actions: [insert, update, delete] }
+    params:
+      columns: [label, model]
+      filter: [model]
+      default_sort: label
+    api: { sortable: [label] }
   - name: my_assignments
     observe: todo_user
     deny: { actions: [insert, update, delete] }
@@ -223,7 +247,10 @@ entities:
     deny: { actions: [insert, update, delete] }
     params:
       # Chunk 09: is_project_user shows "Convert to Task" (Project users only, as Odoo).
-      columns: [login, partner_id, partner.name, active, share, is_regular, is_project_manager, is_project_user]
+      # P07 (P06 review #10, #15): can_create_project / can_manage_columns, true only on my own
+      # row, from the session's manager flag (the same fact the actions' gates read).
+      columns: [login, partner_id, partner.name, active, share, is_regular, is_project_manager, is_project_user,
+        can_create_project, can_manage_columns]
       filter: [active, share, is_regular]
       default_sort: login
   # My inbox notifications on the chatter's messages ("Mark as Read"), and (chunk 09) the email
@@ -320,7 +347,9 @@ actions: [sign_in, sign_out, quick_add, multi_edit, ensure_my_columns, create_to
   send_again, follow, unfollow, add_followers, remove_follower, set_follower_subtypes, delete_attachment,
   schedule_activity, edit_activity, mark_activity_done, cancel_activity, restore_activity,
   # P06: projects created, saved, archived, unarchived and deleted (each body: managers only).
-  create_project, save_project, archive_project, unarchive_project, delete_project]
+  create_project, save_project, archive_project, unarchive_project, delete_project,
+  # P07: a project board's "+ Add column" and the Undo after archiving a column.
+  add_stage, unarchive_stage]
 auth:
   local:
     session:

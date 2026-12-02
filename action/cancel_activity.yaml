@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=./action-schema-1.json
 # Cancel an open activity of a record (`model` + `res_id`): Odoo's Delete (unlink), immediate,
 # no message. Who may: as edit_activity. The deleted row is kept in nodo's own SQLite
-# (activity_undo) and the answer carries only its `undo` token, for the toast's Undo, which
+# (table/undo.yaml, kind "activity", lib/undo.rhai) and the answer carries only its `undo` token, for the toast's Undo, which
 # calls restore_activity with it (Q-A6; P05 architecture review #2: nothing of the row comes
 # back from the client).
 # Spec: agents/chunks/04-activities/notes/schedule-edit-cancel.md.
@@ -14,6 +14,7 @@ params:
   activity_id: { type: int, required: false }
 body: |
   import "mail/records" as rec;
+  import "undo" as un;
   let me = session.uid;
   let ctx = rec::chatter(rec::handles(table("todo_detail"), table("todo_user"), table("follower"), table("person"), table("project")), args.model, args.res_id, me);
   let a = rec::activity_on(table("activity"), ctx, args.activity_id);
@@ -31,6 +32,5 @@ body: |
   }
   // Its activity_attachment_rel rows go with it (ON DELETE CASCADE; none today: files are postponed).
   table("activity").delete(aid);
-  let token = random_string(32, "0123456789abcdef");
-  table("activity_undo").insert(#{ token: token, model: ctx.model, res_id: ctx.res_id, activity_id: aid, payload: restore, cancelled_by: me, cancelled_at: now() });
+  let token = un::issue(table("undo"), "activity", ctx.model, ctx.res_id, aid, restore, me);
   #{ id: aid, undo: token }

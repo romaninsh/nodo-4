@@ -28,13 +28,14 @@ invariants:
         table.before_delete(|id, row| if row.user_id != me { throw "You can only delete your own columns" } else { throw "Delete a column from its menu, so its to-dos move to another column" });
       } else if table_name == "task_stage" {
         // P01: the stages of projects, the ones without an owner; everyone reads them (Odoo).
-        // Read-only until P07 (columns of a project board).
+        // P07: written only by a board's column actions and create_project (body-checked, in
+        // the shared list below: each refuses anyone but a project manager).
         // `where("user_id", "is", null())` doesn't load here ("'null' is a reserved keyword",
         // FEEDBACK.md); the Project actions that read stages are exceptions below.
         table.with_condition(sql::expr("user_id IS NULL"));
-        table.before_insert(|record| throw "Project stages can't be changed here yet");
-        table.before_update(|record, stored| throw "Project stages can't be changed here yet");
-        table.before_delete(|id, row| throw "Project stages can't be changed here yet");
+        table.before_insert(|record| throw "Columns are changed from a project's board");
+        table.before_update(|record, stored| throw "Columns are changed from a project's board");
+        table.before_delete(|id, row| throw "Columns are changed from a project's board");
       } else {
         throw `table ${table_name} has a user_id that means something else here; give it its own rule in table/${table_name}.yaml`;
       }

@@ -85,7 +85,7 @@ export function MoveNote(p: MoveNoteProps) {
 }
 const MoveNoteLoaded = observer(({ projectId, project, stageId, stageName, state, hadCustomer, children }: MoveNoteProps) => {
   const db = useDb();
-  const cols = useCollection(db.project_columns.where({ project_id: Number(projectId) }));
+  const cols = useCollection(db.project_columns.where({ project_id: Number(projectId), active: true }));
   if (!project || cols.loadState === "loading") return <>{children(undefined)}</>;
   const kept = cols.items.some((c) => String(c.type_id) === stageId);
   const resets = !!state && !["01_in_progress", "1_done", "1_canceled", "04_waiting_normal"].includes(state);

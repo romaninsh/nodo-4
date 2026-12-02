@@ -164,7 +164,7 @@ fn new_todo_row(name, priority, at) {
 }
 
 // The user's first active personal stage by (sequence, id), from their stage rows; () when
-// they have none (task/assignees.rhai first_column then inserts m::default_stages).
+// they have none (task/assignees.rhai first_column then inserts board/stage.rhai default_personal).
 fn first_stage(stages) {
     let first = ();
     for s in stages {

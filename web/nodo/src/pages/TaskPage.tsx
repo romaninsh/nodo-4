@@ -24,7 +24,7 @@ export const TaskPage = observer(({ uid, creating }: { uid: number; creating?: b
 // A new task's stage bar comes from its project's stages (a task has its own).
 const NewTask = observer(({ projectId, uid }: { projectId: string; uid: number }) => {
   const db = useDb();
-  const cols = useCollection(db.project_columns.where({ project_id: Number(projectId) }).sort("rank", "asc"));
+  const cols = useCollection(db.project_columns.where({ project_id: Number(projectId), active: true }).sort("rank", "asc"));
   const stages = cols.items.map((c) => ({ id: Number(c.type_id), name: c.name_local ?? c.label ?? "", fold: !!c.fold }));
   return <TaskForm projectId={projectId} newColumns={stages} uid={uid} />;
 });

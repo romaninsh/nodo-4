@@ -1,0 +1,408 @@
+# P07: columns on a project board (the project's stages, project_task_type with no owner,
+# linked to projects by project_task_type_rel), as Odoo 20's project and sale_project write
+# them. Spec: agents/chunks/P07-columns/notes/ (add-column.md, edit-column.md, reorder.md,
+# delete-and-archive.md, groundwork.md).
+#
+# The user's answers (2026-12-02): Q-P7-1 (a) a change applies to every project sharing the
+# column; Q-P7-2 (B) archiving a column with tasks archives THIS project's tasks and, when the
+# column is shared, takes it off this board only; Q-P7-3 (a) Undo brings back exactly what was
+# archived, from a record kept on the server (table/undo.yaml), never from the client's rows.
+#
+# Actions: add_stage(project_id, label) → #{ id, project_id } (top level);
+# save_stage(label, fold?, mail_template_id?, rating_active?, rating_template_id?,
+# auto_validation_state?), move_stage(after_id?), delete_stage(), archive_stage() → #{ stage_id,
+# task_ids, archived_stage, unlinked, undo } (row actions on project_column, id
+# "<project>:<stage>"); unarchive_stage(project_id, undo) (top level).
+# project_column's other columns (label, sequence, rates…) are SQL expressions, which scenario
+# tests don't compute: the asserts read the stage (task_stage) instead.
+#
+# Fixture `project_board`: Office Design (1, billable), Research & Development (2, not
+# billable), AGR (13, billable); stages 1 New (template 28), 2 In Progress, 3 Done (ratings,
+# template 29), 4 Cancelled (folded), linked to 1 and 2 (1-4) and 13 (1-3); Office Design's
+# tasks 232 (New), 30, 32, 33, 34, 233 (In Progress), 29 (Done). People from `base`: Mitchell
+# (2) project manager, Marc (5) project user.
+fixtures: [base, project_board]
+vars:
+  od_new:         { record: project_column, id: "1:1" }
+  od_in_progress: { record: project_column, id: "1:2" }
+  od_done:        { record: project_column, id: "1:3" }
+  od_cancelled:   { record: project_column, id: "1:4" }
+  rd_cancelled:   { record: project_column, id: "2:4" }
+  c30:            { record: work_card, id: 30 }
+  c33:            { record: work_card, id: 33 }
+
+scenarios:
+
+  # Architecture review #1: an archived column (its link row kept, as Odoo keeps it) is no
+  # longer one of the project's stages: new tasks, a repeating task's next occurrence and moves
+  # go to the active ones, as Odoo's default stage and stage domain (active_test) do.
+  archived-first-column:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
+    clock: 2026-12-02T16:30:00Z
+    steps:
+      - step: New is Office Design's alone (R&D and AGR let go of it); Mitchell archives it with its task
+        before: |
+          table("project_column").delete("2:1");
+          table("project_column").delete("13:1");
+        do: { action: archive_stage, record: $od_new }
+        assert:
+          - 'result.archived_stage == true'
+          - 'table("task_stage").get(1).active == false'
+          - 'table("project_column").where("project_id", 1).where("type_id", 1).count() == 1'
+      - step: A quick add with no column lands in the next active one, In Progress
+        do: { action: quick_add_task, args: { project_id: 1, name: "After the archive" } }
+        assert:
+          - 'table("task").where("name", "After the archive").first().stage_id == 2'
+      - step: So does a task made in the full form without a stage
+        do: { action: create_task, args: { project_id: 1, name: "From the form" } }
+        assert:
+          - 'table("task").get(result.id).stage_id == 2'
+      - step: A card can't be moved into the archived column
+        do: { record: $c30, action: move_task, args: { stage_id: 1 } }
+        fails: "That stage isn't one of this project's"
+      - step: A repeating task closed in Done comes back in In Progress, not in the archived New
+        before: |
+          set("project", 1, #{ allow_recurring_tasks: true });
+          set("task_recurrence", 3, #{ repeat_interval: 1, repeat_unit: "week", repeat_type: "forever" });
+          set("task", 33, #{ recurring_task: true, recurrence_id: 3, stage_id: 3, state: "01_in_progress", date_deadline: "2026-12-10T09:00:00Z" });
+        do: { record: $c33, action: set_task_state, args: { state: "1_done" } }
+        assert:
+          - 'table("task").where("recurrence_id", 3).count() == 2'
+          - 'table("task").where("recurrence_id", 3).where("state", "01_in_progress").first().stage_id == 2'
+
+  # Odoo's add on project 20 (stage 53, 2026-12-02 15:53:51): name {en_US}, no owner, linked to
+  # this project only, fold NULL, the rating defaults, deadline now + 30 days. Ours: last =
+  # this board's highest sequence + 1, nothing else renumbered (Odoo renumbers every column).
+  add-column:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
+    clock: 2026-12-02T15:53:51Z
+    steps:
+      - step: Mitchell adds "Waiting on customer" to Office Design
+        do: { action: add_stage, args: { project_id: 1, label: "  Waiting on customer " } }
+        assert:
+          - result.id != ()
+          - 'table("task_stage").get(result.id).label == "Waiting on customer"'
+          - 'table("task_stage").get(result.id).user_id == ()'
+          - 'table("task_stage").get(result.id).sequence == 31'
+          - 'table("task_stage").get(result.id).fold == ()'
+          - 'table("task_stage").get(result.id).active == true'
+          - 'table("task_stage").get(result.id).rating_status == "stage"'
+          - 'table("task_stage").get(result.id).rating_status_period == "monthly"'
+          - 'table("task_stage").get(result.id).auto_validation_state == false'
+          - 'table("task_stage").get(result.id).rotting_threshold_days == 0'
+          # linked to Office Design only
+          - 'table("project_column").where("type_id", result.id).count() == 1'
+          - 'table("project_column").where("type_id", result.id).first().project_id == 1'
+          # the shared columns keep their numbers (Odoo would rewrite all four)
+          - 'table("task_stage").get(1).sequence == 1'
+          - 'table("task_stage").get(4).sequence == 30'
+          # no task, no message
+          - 'table("message").count() == 4'
+
+  add-empty:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
+    steps:
+      - step: A blank name adds nothing
+        do: { action: add_stage, args: { project_id: 1, label: "   " } }
+        fails: "Give the column a name"
+
+  add-not-manager:
+    session: { app: nodo, uid: 5, name: "Marc Demo", is_project_manager: false }
+    steps:
+      - step: Marc, a project user, can't add a column
+        do: { action: add_stage, args: { project_id: 1, label: "Marc's column" } }
+        fails: "Only project managers can add columns"
+
+  # Odoo's Edit dialog on stage 50 (15:54:23): name and Fold by Default, one row, no message.
+  edit-column:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
+    clock: 2026-12-02T15:54:23Z
+    steps:
+      - step: Mitchell renames In Progress, folds it by default and has it email the customer
+        do: { action: save_stage, record: $od_in_progress, args: { label: "Doing", fold: true, mail_template_id: 28 } }
+        assert:
+          - 'table("task_stage").get(2).label == "Doing"'
+          - 'table("task_stage").get(2).fold == true'
+          - 'table("task_stage").get(2).mail_template_id == 28'
+          - 'table("task_stage").get(2).sequence == 10'
+          - 'table("task").get(30).stage_id == 2'
+          - 'table("message").count() == 4'
+      - step: Unticking Fold by default writes false (Odoo), and "None" clears the email
+        do: { action: save_stage, record: $od_in_progress, args: { label: "Doing", fold: false, mail_template_id: 0 } }
+        assert:
+          - 'table("task_stage").get(2).fold == false'
+          - 'table("task_stage").get(2).mail_template_id == ()'
+      - step: An empty name is refused
+        do: { action: save_stage, record: $od_in_progress, args: { label: "" } }
+        fails: "Give the column a name"
+      - step: Only an email of tasks can be picked
+        do: { action: save_stage, record: $od_in_progress, args: { label: "Doing", mail_template_id: 9999 } }
+        fails: "Pick an email of tasks"
+
+  # Q-P7-1 (a): a shared column is one row; renaming it on Office Design renames it on R&D.
+  rename-shared-column:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
+    steps:
+      - step: Mitchell renames New on Office Design's header (name only; fold untouched)
+        do: { action: save_stage, record: $od_new, args: { label: "Inbox" } }
+        assert:
+          - 'table("task_stage").get(1).label == "Inbox"'
+          - 'table("task_stage").get(1).fold == false'
+          - 'table("task_stage").get(1).mail_template_id == 28'
+          # one stage, so every board that uses it (R&D, AGR) shows the new name; no copy made
+          - 'table("task_stage").count() == 4'
+          - 'table("project_column").where("type_id", 1).count() == 3'
+
+  # sale_project: the rating fields only for a stage of a billable project; a rating needs its
+  # email. Company-wide subtypes are not flipped (as Q-P6-2).
+  ratings-on:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
+    steps:
+      - step: Mitchell has In Progress ask for a rating and set the state from the reply
+        do: { action: save_stage, record: $od_in_progress, args: { label: "In Progress", rating_active: true, rating_template_id: 29, auto_validation_state: true } }
+        assert:
+          - 'table("task_stage").get(2).rating_active == true'
+          - 'table("task_stage").get(2).rating_template_id == 29'
+          - 'table("task_stage").get(2).auto_validation_state == true'
+          - 'table("task_stage").get(2).rating_status == "stage"'
+      - step: Ratings off keeps the chosen email (Odoo keeps it)
+        do: { action: save_stage, record: $od_in_progress, args: { label: "In Progress", rating_active: false } }
+        assert:
+          - 'table("task_stage").get(2).rating_active == false'
+          - 'table("task_stage").get(2).rating_template_id == 29'
+
+  ratings-need-template:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
+    steps:
+      - step: Ratings without a rating email are refused
+        do: { action: save_stage, record: $od_in_progress, args: { label: "In Progress", rating_active: true } }
+        fails: "Pick the rating email"
+
+  ratings-not-billable:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
+    steps:
+      - step: Cancelled, once only R&D (not billable) uses it, can't ask for ratings
+        # show_rating_active is the stage's SQL fact (a billable project uses it), which the
+        # scenario store doesn't compute: set as Postgres would answer once Office Design is gone.
+        before: |
+          table("project_column").delete("1:4");
+          set("task_stage", 4, #{ show_rating_active: false });
+        do: { action: save_stage, record: $rd_cancelled, args: { label: "Cancelled", rating_active: true, rating_template_id: 29 } }
+        fails: "Ratings need a billable project"
+
+  edit-not-manager:
+    session: { app: nodo, uid: 5, name: "Marc Demo", is_project_manager: false }
+    steps:
+      - step: Marc can't rename a column
+        do: { action: save_stage, record: $od_new, args: { label: "Mine now" } }
+        fails: "Only project managers can change columns"
+      - step: Marc can't move one
+        do: { action: move_stage, record: $od_cancelled, args: { after_id: 2 } }
+        fails: "Only project managers can change columns"
+
+  # Odoo's resequence; ours writes only the rows whose sequence changes.
+  move-column:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
+    steps:
+      - step: Mitchell drags Cancelled between In Progress and Done
+        do: { action: move_stage, record: $od_cancelled, args: { after_id: 2 } }
+        assert:
+          - 'table("task_stage").get(1).sequence == 1'
+          - 'table("task_stage").get(2).sequence == 10'
+          - 'table("task_stage").get(4).sequence == 20'
+          - 'table("task_stage").get(3).sequence == 21'
+      - step: Move left on New (first) puts it first again (nothing changes)
+        do: { action: move_stage, record: $od_new }
+        assert:
+          - 'table("task_stage").get(1).sequence == 1'
+
+  move-not-on-board:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
+    steps:
+      - step: The column to drop after must be on this board
+        do: { action: move_stage, record: $od_cancelled, args: { after_id: 9999 } }
+        fails: "That column isn't on this board"
+
+  # Odoo's wizard on an empty stage (53, 15:55): Delete removes the stage and its link rows.
+  # Q-P7-2 (B): a shared empty column only leaves this board.
+  delete-empty-column:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
+    steps:
+      - step: Mitchell adds a column and deletes it again
+        do: { action: add_stage, args: { project_id: 1, label: "AP7 Waiting" } }
+        vars:
+          waiting: { record: project_column, from: 'table("project_column").where("type_id", result.id).first().id' }
+      - step: The empty column goes, with its link row
+        do: { action: delete_stage, record: $waiting }
+        assert:
+          - 'table("task_stage").where("label", "AP7 Waiting").count() == 0'
+          - 'table("project_column").where("project_id", 1).count() == 4'
+      - step: An empty shared column (Cancelled, also on R&D) only leaves Office Design's board
+        do: { action: delete_stage, record: $od_cancelled }
+        assert:
+          - 'table("task_stage").get(4).active == true'
+          - 'table("project_column").where("project_id", 1).where("type_id", 4).count() == 0'
+          - 'table("project_column").where("project_id", 2).where("type_id", 4).count() == 1'
+
+  delete-refused-with-tasks:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
+    steps:
+      - step: A column holding tasks (archived ones count) can't be deleted
+        before: |
+          set("task", 29, #{ active: false });
+        do: { action: delete_stage, record: $od_done }
+        fails: "This column still holds tasks; archive it instead"
+
+  # Odoo's Archive Stages on stage 51 (15:55:19): the stage and its tasks `active` false, the
+  # link row kept, no message. Office Design's own column (not shared): exactly Odoo's.
+  archive-column-with-tasks:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
+    clock: 2026-12-02T15:55:19Z
+    steps:
+      - step: Mitchell adds "Tests" to Office Design
+        do: { action: add_stage, args: { project_id: 1, label: "Tests" } }
+        vars:
+          tests: { record: project_column, from: 'table("project_column").where("type_id", result.id).first().id' }
+      - step: Two tasks sit in it; Mitchell archives it
+        before: |
+          set("task", 30, #{ stage_id: tests.type_id });
+          set("task", 32, #{ stage_id: tests.type_id });
+        do: { action: archive_stage, record: $tests }
+        assert:
+          - 'result.archived_stage == true'
+          - 'result.unlinked == false'
+          - 'result.task_ids.len() == 2'
+          - 'table("task").get(30).active == false'
+          - 'table("task").get(32).active == false'
+          - 'table("task").get(30).stage_id == result.stage_id'
+          - 'table("task_stage").get(result.stage_id).active == false'
+          # the link row stays, as Odoo leaves it
+          - 'table("project_column").where("type_id", result.stage_id).count() == 1'
+          - 'table("message").count() == 4'
+
+  # Q-P7-2 (B): a shared column with tasks: Office Design's tasks archived, the column leaves
+  # Office Design's board only; R&D keeps it and its tasks.
+  archive-shared-column:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
+    steps:
+      - step: Mitchell archives In Progress on Office Design while R&D has a task in it
+        before: |
+          set("task", 233, #{ project_id: 2 });
+        do: { action: archive_stage, record: $od_in_progress }
+        assert:
+          - 'result.unlinked == true'
+          - 'result.archived_stage == false'
+          - 'table("task").get(30).active == false'
+          - 'table("task").get(33).active == false'
+          - 'table("task").get(34).active == false'
+          # R&D's task and column untouched
+          - 'table("task").get(233).active == true'
+          - 'table("task_stage").get(2).active == true'
+          - 'table("project_column").where("project_id", 1).where("type_id", 2).count() == 0'
+          - 'table("project_column").where("project_id", 2).where("type_id", 2).count() == 1'
+
+  # Q-P7-3 (a): Undo brings back the column and exactly the tasks the archive took.
+  undo-archive:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
+    clock: 2026-12-02T15:56:00Z
+    steps:
+      - step: Task 34 was archived on its own before; Mitchell archives In Progress
+        before: |
+          set("task", 34, #{ active: false });
+        do: { action: archive_stage, record: $od_in_progress }
+        assert:
+          # In Progress is shared (R&D, AGR): Office Design's active tasks in it go, 34 was already archived
+          - 'result.unlinked == true'
+          - 'result.task_ids.len() == 4'
+          # what Undo needs, kept on the server; the answer carries the token
+          - 'result.undo.len() == 32'
+          - 'table("undo").where("token", result.undo).first().issued_by == 2'
+          - 'table("undo").where("token", result.undo).first().ref_id == 2'
+      - step: Mitchell clicks Undo on the toast (the web sends the token)
+        do: |
+          actions.unarchive_stage(#{ project_id: 1, undo: table("undo").where("kind", "stage").where("ref_id", 2).first().token })
+        assert:
+          - 'result.tasks == 4'
+          - 'table("project_column").where("project_id", 1).where("type_id", 2).count() == 1'
+          - 'table("task").get(30).active == true'
+          - 'table("task").get(33).active == true'
+          - 'table("task").get(233).active == true'
+          # archived on its own: stays archived (Odoo's unarchive wizard would bring it back)
+          - 'table("task").get(34).active == false'
+          - 'table("undo").where("kind", "stage").where("ref_id", 2).first().restored_at != ()'
+      - step: A second Undo with the same token does nothing more
+        do: |
+          actions.unarchive_stage(#{ project_id: 1, undo: table("undo").where("kind", "stage").where("ref_id", 2).first().token })
+        fails: "That column is already back"
+
+  # Odoo's own case (stage 51): an unshared column archived with its tasks, then Undo puts the
+  # stage and its tasks back.
+  undo-archive-own-column:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
+    clock: 2026-12-02T15:56:00Z
+    steps:
+      - step: Mitchell adds "Tests" to Office Design
+        do: { action: add_stage, args: { project_id: 1, label: "Tests" } }
+        vars:
+          tests: { record: project_column, from: 'table("project_column").where("type_id", result.id).first().id' }
+      - step: Task 30 sits in it; Mitchell archives it
+        before: |
+          set("task", 30, #{ stage_id: tests.type_id });
+        do: { action: archive_stage, record: $tests }
+        assert:
+          - 'result.archived_stage == true'
+      - step: Undo
+        do: |
+          actions.unarchive_stage(#{ project_id: 1, undo: table("undo").where("kind", "stage").first().token })
+        assert:
+          - 'table("task_stage").get(tests.type_id).active == true'
+          - 'table("task").get(30).active == true'
+          - 'table("project_column").where("type_id", tests.type_id).count() == 1'
+
+  # Nothing of the Undo comes from the client: only the archiving person's own token, for the
+  # same project, within two minutes.
+  undo-refused:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
+    clock: 2026-12-02T15:56:00Z
+    steps:
+      - step: Mitchell archives In Progress
+        do: { action: archive_stage, record: $od_in_progress }
+      - step: An Undo arrives with a token nodo never gave
+        do: { action: unarchive_stage, args: { project_id: 1, undo: "0123456789abcdef0123456789abcdef" } }
+        fails: "This column can't be brought back from here any more"
+      - step: An Undo arrives without a token
+        do: { action: unarchive_stage, args: { project_id: 1 } }
+        fails: "This column can't be brought back from here any more"
+      - step: The token sent for another project
+        do: |
+          actions.unarchive_stage(#{ project_id: 2, undo: table("undo").where("kind", "stage").first().token })
+        fails: "That column isn't on this board"
+      - step: Another project manager sends Mitchell's token
+        as: { app: nodo, uid: 6, name: "Another Manager", is_project_manager: true }
+        before: |
+          set("person", 6, #{ partner_id: 7, is_project_manager: true, is_project_user: true, company_ids: [1, 2] });
+        do: |
+          actions.unarchive_stage(#{ project_id: 1, undo: table("undo").where("kind", "stage").first().token })
+        fails: "This column can't be brought back from here any more"
+      - step: Three minutes later the Undo is gone
+        # The scenario clock moves; never sleep() in a step (a long sleep hung the desktop's
+        # test run for 30+ minutes on 2026-12-02).
+        clock: +3m
+        do: |
+          actions.unarchive_stage(#{ project_id: 1, undo: table("undo").where("kind", "stage").first().token })
+        fails: "This column can't be brought back from here any more"
+      - step: Marc, a project user, can't use Undo at all
+        as: { app: nodo, uid: 5, name: "Marc Demo", is_project_manager: false }
+        do: |
+          actions.unarchive_stage(#{ project_id: 1, undo: table("undo").where("kind", "stage").first().token })
+        fails: "Only project managers can change columns"
+
+  archive-not-manager:
+    session: { app: nodo, uid: 5, name: "Marc Demo", is_project_manager: false }
+    steps:
+      - step: Marc can't archive a column
+        do: { action: archive_stage, record: $od_in_progress }
+        fails: "Only project managers can change columns"
+      - step: Marc can't delete one
+        do: { action: delete_stage, record: $od_cancelled }
+        fails: "Only project managers can change columns"

@@ -270,7 +270,7 @@ scenarios:
           - result.undo.len() == 32
       - step: Marc clicks Undo
         do: |
-          actions.restore_activity(#{ model: "project.task", res_id: 63, undo: table("activity_undo").where("activity_id", 900).first().token })
+          actions.restore_activity(#{ model: "project.task", res_id: 63, undo: table("undo").where("kind", "activity").where("ref_id", 900).first().token })
         assert:
           # as it was when he cancelled (his own by then), created by Mitchell
           - lift_call_900 != ()
@@ -283,7 +283,7 @@ scenarios:
       - step: Monica, who reads the task, sends Marc's token
         as: { app: nodo, uid: 6, name: "Monica Light" }
         do: |
-          actions.restore_activity(#{ model: "project.task", res_id: 63, undo: table("activity_undo").where("activity_id", 900).first().token })
+          actions.restore_activity(#{ model: "project.task", res_id: 63, undo: table("undo").where("kind", "activity").where("ref_id", 900).first().token })
         fails: "This activity can't be brought back any more"
 
   task-reader-and-activities:
@@ -354,7 +354,7 @@ scenarios:
           - mitchells_budget == ()
       - step: Mitchell clicks Undo
         do: |
-          actions.restore_activity(#{ model: "project.project", res_id: 3, undo: table("activity_undo").where("activity_id", 902).first().token })
+          actions.restore_activity(#{ model: "project.project", res_id: 3, undo: table("undo").where("kind", "activity").where("ref_id", 902).first().token })
         assert:
           - mitchells_budget != ()
           - mitchells_budget.res_model_id == 2149

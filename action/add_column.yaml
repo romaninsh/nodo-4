@@ -10,8 +10,7 @@ table: personal_stage
 params:
   label: { type: string }
 body: |
-  import "tags" as tg;
-  import "odoo_mail" as m;
+  import "board/stage" as stg;
   let me = session.uid;
   if me == () { fail("Sign in first"); }
   let label = if args.label == () { "" } else { `${args.label}` };
@@ -22,18 +21,7 @@ body: |
     if s.active == false || s.sequence == () { continue; }
     if top == () || s.sequence > top { top = s.sequence; }
   }
-  let row = tg::new_tag(label, session.lang, ());
-  let id = table("personal_stage").insert(#{
-    name: row.name,
-    user_id: me,
-    active: true,
-    sequence: if top == () { 1 } else { top + 1 },
-    rating_status: "stage",
-    rating_status_period: "monthly",
-    rotting_threshold_days: 0,
-    auto_validation_state: false,
-    rating_request_deadline: m::seconds(now().add_days(30)),
-  });
+  let id = table("personal_stage").insert(stg::new_stage(label, session.lang, me, if top == () { 1 } else { top + 1 }, (), now()));
   // Changes nothing in Postgres (label is name.en_US); gives the scenario tests' store the
   // English name, as lib/tags.rhai:create does.
   table("personal_stage").patch(id, #{ label: label });

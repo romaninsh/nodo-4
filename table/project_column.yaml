@@ -5,11 +5,13 @@
 # "Request Acknowledgment"); `rates`: it asks for a rating. Both show as a cue on the column
 # title (the user's Q-B6).
 # Spec: agents/chunks/P01-boards/notes/project-board.md, "Data". P06: create_project links a new
-# project's four first columns (Q-P6-1); nothing else writes here.
+# project's four first columns (Q-P6-1). P07: a board's column actions add and remove link rows
+# (add_stage, delete_stage, archive_stage, unarchive_stage), delete_project removes its own;
+# nothing else writes here. The menu and dialogs read the stage's settings and the counts below.
 datasource: odoo
 table: project_task_type_rel
 title: Project column
-deny: { actions: [update, delete, delete_all] }
+deny: { actions: [update, delete_all] }
 columns:
   - { name: id, type: string, flags: [id], expr: 'sql::concat([sql::ident("project_id"), ":", sql::ident("type_id")])' }
   - { name: project_id, type: int, label: Project, references: project }
@@ -49,6 +51,53 @@ columns:
     label: Asks for a rating
     expr: >-
       sql::expr("(SELECT coalesce(st.rating_active, false) AND st.rating_status = 'stage' AND st.rating_template_id IS NOT NULL FROM project_task_type st WHERE st.id = project_task_type_rel.type_id)")
+  # P07: the stage's settings for the Edit dialog (edit-column.md).
+  - name: mail_template_id
+    type: int
+    expr: >-
+      sql::expr("(SELECT st.mail_template_id FROM project_task_type st WHERE st.id = project_task_type_rel.type_id)")
+  - name: rating_template_id
+    type: int
+    expr: >-
+      sql::expr("(SELECT st.rating_template_id FROM project_task_type st WHERE st.id = project_task_type_rel.type_id)")
+  - name: rating_active
+    type: bool
+    expr: >-
+      sql::expr("(SELECT coalesce(st.rating_active, false) FROM project_task_type st WHERE st.id = project_task_type_rel.type_id)")
+  - name: rating_status
+    type: string
+    expr: >-
+      sql::expr("(SELECT st.rating_status FROM project_task_type st WHERE st.id = project_task_type_rel.type_id)")
+  - name: rating_status_period
+    type: string
+    expr: >-
+      sql::expr("(SELECT st.rating_status_period FROM project_task_type st WHERE st.id = project_task_type_rel.type_id)")
+  - name: auto_validation_state
+    type: bool
+    expr: >-
+      sql::expr("(SELECT coalesce(st.auto_validation_state, false) FROM project_task_type st WHERE st.id = project_task_type_rel.type_id)")
+  - name: active
+    type: bool
+    expr: >-
+      sql::expr("(SELECT coalesce(st.active, false) FROM project_task_type st WHERE st.id = project_task_type_rel.type_id)")
+  # sale_project's show_rating_active: a billable project uses the stage.
+  - name: show_rating_active
+    type: bool
+    expr: >-
+      sql::expr("EXISTS (SELECT 1 FROM project_task_type_rel r JOIN project_project p ON p.id = r.project_id WHERE r.type_id = project_task_type_rel.type_id AND p.allow_billable)")
+  # Q-P7-1: the other projects using the column ("Also used by …"): how many, and up to three
+  # names of those I can read (Odoo's project read rule, as table/project_record.yaml); one I
+  # can't read is counted, not named.
+  - name: other_projects
+    type: int
+    expr: >-
+      sql::expr("(SELECT count(*) FROM project_task_type_rel r WHERE r.type_id = project_task_type_rel.type_id AND r.project_id <> project_task_type_rel.project_id)")
+  - name: other_project_names
+    type: string
+    expr: >-
+      sql::expr("(SELECT string_agg(x.n, '|' ORDER BY x.n) FROM (SELECT p.name->>'en_US' AS n FROM project_task_type_rel r JOIN project_project p ON p.id = r.project_id WHERE r.type_id = project_task_type_rel.type_id AND r.project_id <> project_task_type_rel.project_id AND (p.company_id IS NULL OR p.company_id = ANY(CAST({} AS integer[]))) AND ({} OR p.privacy_visibility IN ('employees', 'portal') OR EXISTS (SELECT 1 FROM project_allowed_internal_users_rel m WHERE m.project_project_id = p.id AND m.res_users_id = {})) ORDER BY p.name->>'en_US' LIMIT 3) x)", [{ let s = "{"; if session.company_ids != () { for c in session.company_ids { if s != "{" { s += ","; } s += `${c}`; } } s + "}" }, session.is_project_manager == true || session.is_project_manager == 1, if session.uid == () { 0 } else { session.uid }])
+  # The Delete… dialog's task counts are table/project_column_counts.yaml (review #2: only an
+  # open dialog listens to task writes).
   # Odoo's column order (sequence, id) as one sortable key.
   - name: rank
     type: string
@@ -66,6 +115,7 @@ invariants:
     script: |
       table.where(|c| c.ref("project_row").exists());
       table.before_insert(|record| throw "A project's columns are changed from its board");
+      table.before_delete(|id, row| throw "A project's columns are changed from its board");
     exceptions:
       # Each body checks the task or project itself (lib/task_access.rhai, lib/convert.rhai);
       # an assignee or follower of a task may read it in a project they can't read.
@@ -79,3 +129,10 @@ invariants:
       - { type: action, name: duplicate_task, when: 'session.uid != ()' }
       # P06 (create: the four first columns); each body checks project manager rights.
       - { type: action, name: create_project, when: 'session.uid != ()' }
+      # P07: the board's column actions that add or remove this project's link row (each body
+      # checks project manager rights and the project), and delete_project's own link rows.
+      - { type: action, name: add_stage, when: 'session.uid != ()' }
+      - { type: action, name: delete_stage, when: 'session.uid != ()' }
+      - { type: action, name: archive_stage, when: 'session.uid != ()' }
+      - { type: action, name: unarchive_stage, when: 'session.uid != ()' }
+      - { type: action, name: delete_project, when: 'session.uid != ()' }

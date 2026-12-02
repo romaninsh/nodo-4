@@ -1,9 +1,10 @@
 # yaml-language-server: $schema=./action-schema-1.json
 # Undo of cancel_activity (Q-A6): the deleted row back with its own id and values
 # (create_uid / create_date kept, write_* now). No notice and no follower change: the cancel
-# removed neither. The row is the one cancel_activity kept in nodo's SQLite (activity_undo),
-# found by the `undo` token it answered with: only for the person who cancelled it, on the same
-# record (`model` + `res_id`), once, within two minutes. Nothing of the row comes from the
+# removed neither. The row is the one cancel_activity kept in nodo's SQLite (table/undo.yaml,
+# kind "activity"), found by the `undo` token it answered with (lib/undo.rhai): only for the
+# person who cancelled it, on the same record (`model` + `res_id`), once, within two minutes.
+# Nothing of the row comes from the
 # client (P05 architecture review #2). The assignee must still be on a to-do (the activity
 # table's hook).
 # Spec: agents/chunks/04-activities/notes/schedule-edit-cancel.md.
@@ -17,25 +18,21 @@ params:
   undo: { type: string, required: false }
 body: |
   import "mail/records" as rec;
+  import "undo" as un;
   let me = session.uid;
   let ctx = rec::chatter(rec::handles(table("todo_detail"), table("todo_user"), table("follower"), table("person"), table("project")), args.model, args.res_id, me);
   let tid = ctx.res_id;
-  let gone = "This activity can't be brought back any more";
-
-  let token = if args.undo == () { "" } else { `${args.undo}` };
-  if token == "" { fail(gone); }
-  let u = table("activity_undo").where("token", token).first();
-  if u == () || parse_int(`${u.cancelled_by}`) != parse_int(`${me}`) { fail(gone); }
-  if u.model != ctx.model || parse_int(`${u.res_id}`) != tid { fail(`That activity is not on this ${rec::what(ctx)}`); }
-  if u.restored_at != () { fail("That activity is already there"); }
-  // Two minutes, the toast's lifetime and then some.
+  let u = un::redeem(table("undo"), args.undo, "activity", ctx.model, tid, me, #{
+    gone: "This activity can't be brought back any more",
+    scope: `That activity is not on this ${rec::what(ctx)}`,
+    already: "That activity is already there",
+  });
   let at = now();
-  if date(u.cancelled_at).add_minutes(2) < at { fail(gone); }
   // Still allowed to plan here (a person can lose access between the cancel and the Undo).
   rec::require(ctx, "activity");
 
   let a = u.payload;
-  let aid = parse_int(`${u.activity_id}`);
+  let aid = parse_int(`${u.ref_id}`);
   if table("activity").get(aid) != () { fail("That activity is already there"); }
   let back = #{
     id: aid,
@@ -57,5 +54,5 @@ body: |
   back.write_uid = me;
   back.write_date = at;
   table("activity").insert(back);
-  table("activity_undo").patch(u.id, #{ restored_at: at });
+  un::done(table("undo"), u.id);
   #{ id: aid }

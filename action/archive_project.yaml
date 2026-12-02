@@ -12,7 +12,7 @@ params:
 body: |
   import "project" as pj;
   import "project/lifecycle" as lc;
-  let c = pj::require_manage(table("project"), table("person"), args.id, session.uid, session.is_project_manager, "archive");
+  let c = pj::require_manage(table("project"), table("person"), args.id, session.uid, session.is_project_manager, "archive projects");
   if c.p.active != true { fail("This project is already archived"); }
   let n = lc::set_active(#{ projects: table("project"), tasks: table("task") }, c.p, false, c.author.id, now());
   #{ id: c.p.id, tasks: n }

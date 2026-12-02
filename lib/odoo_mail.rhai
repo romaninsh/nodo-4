@@ -590,24 +590,3 @@ fn tracking_date(d) {
     if d == () || `${d}` == "" { return (); }
     date(`${d}`.sub_string(0, 10)).format("%b %-d, %Y")
 }
-
-// Odoo's seven default personal stages for a user who has none.
-fn default_stages(user_id, at) {
-    let names = ["Inbox", "Today", "This Week", "This Month", "Later", "Done", "Cancelled"];
-    let out = [];
-    for i in 0..names.len() {
-        out.push(#{
-            label: names[i],
-            sequence: i + 1,
-            fold: i >= 5,
-            user_id: user_id,
-            active: true,
-            rating_status: "stage",
-            rating_status_period: "monthly",
-            rotting_threshold_days: 0,
-            auto_validation_state: false,
-            rating_request_deadline: seconds(at.add_days(30)),
-        });
-    }
-    out
-}

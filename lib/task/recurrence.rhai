@@ -152,7 +152,13 @@ fn create_next(w, task, author, at) {
     }
     if !should_repeat(task, rec, newest) { return (); }
     let project = w.projects.get(parse_int(`${task.project_id}`));
-    let first = first_stage(w.columns.where("project_id", parse_int(`${task.project_id}`)).list());
+    // P07 review #1: only the project's active stages (an archived column keeps its link row).
+    let active = [];
+    for c in w.columns.where("project_id", parse_int(`${task.project_id}`)).list() {
+        let s = w.stages.get(parse_int(`${c.type_id}`));
+        if s != () && s.active != false { active.push(c); }
+    }
+    let first = first_stage(active);
     let sid = if first == () { parse_int(`${task.stage_id}`) } else { first };
     let srow = w.stages.get(sid);
     let stage = #{ id: sid, fold: srow != () && srow.fold == true };

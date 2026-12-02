@@ -422,3 +422,44 @@
   action importing them with "'is_shared' is a reserved keyword", pointing at an unrelated line
   of the action's body (line 10 of create_project).
 - **Wanted**: the lib file and line in the message.
+
+## `sleep()` in a scenario step's `before:` hangs the desktop's test run (P07)
+- **Happened**: `before: sleep(180000);` in tests/scenarios/project_columns.yaml (meant as "three
+  minutes later") made the desktop's `test_run` stop producing events and hold the app at
+  100-200% CPU for 30+ minutes (2026-12-02 ~16:57 onwards; still busy after the step was fixed).
+  The scenario-tests reference says `sleep(…)` only advances the scenario clock.
+- **Workaround**: a step-level `clock: +3m` instead; the same file then runs green in seconds
+  with `vantage-server test --file …` (39 steps). Run new scenario files on their own through the
+  CLI with a time limit first.
+- **Wanted**: `sleep` advances the clock in O(1), or it is refused above a sane limit; a
+  `test_run` that can be cancelled (and a per-step time limit) so one bad step can't hold the
+  desktop.
+- **Since (P07 implementer, 2026-12-02 ~18:05)**: the whole suite through the CLI (23 files, 618
+  steps) green in a few minutes; the desktop's `test_run` was not used.
+
+## A count column over another table goes stale unless the whole table is listened to (P07)
+- **Happened**: `project_column` (project_task_type_rel) had `expr:` counts over `project_task`
+  (the Delete… dialog's "Archive column and 2 tasks"). After Odoo unarchived a stage and then its
+  tasks, the board kept "0 tasks" until a reload: the table listened only to project_task_type and
+  the link table. Listening to `project_task` fixed it, but then every task write anywhere
+  re-read every open board's and task page's column list.
+- **Workaround**: the counts moved to their own small table (`project_column_counts`, listening
+  to `project_task`), which only an open Delete… dialog reads; `project_column` listens to the
+  stage and link tables only (P07 architecture review #2).
+- **Wanted**: a narrower invalidation for `listen:` (e.g. only when the changed row's
+  `stage_id` / `project_id` match a loaded row), or `expr:` columns declaring the tables they
+  read so only those columns are refreshed.
+
+## Script results aren't typed in the generated bindings (P07)
+- **Happened**: `vantage-client generate` types a `kind: script` row action's method as
+  `Promise<ActionResult<Row>>` (`project_columns.archive_stage()`), and in practice that method
+  answers with the row, not the body's map, so archive_stage's `undo` token was lost (found end
+  to end: Undo said "can't be brought back"). The run (`$run.<action>.start({}).done`) carries the
+  body's answer, typed `unknown`. The web app casts it in about 30 places
+  (`out.value as { id: … }`).
+- **Workaround**: P07 reads answers through `web/nodo/src/lib/runResult.ts` (runtime-checked
+  `resultText(value, "undo")`, no cast) and uses the run, not the row method, when it needs the
+  answer. The older casts elsewhere are unchanged.
+- **Wanted**: a `returns:` (or inferred) result type for script actions in the schema, so the
+  bindings type `done`'s `value`; and a row method that answers with the body's value or says it
+  answers with the row.

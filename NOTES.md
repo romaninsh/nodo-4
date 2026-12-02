@@ -252,3 +252,24 @@ Mitchell and Marc).
   the live copy lagged behind a row that had just left that list (FEEDBACK.md).
 - Task half of P05 review #7 (can_* columns on the task entity) stays for P07: the project
   chatter reads the server's verdicts (`projectPerms`), tasks still use `chatterPerms(role)`.
+
+### Columns on a project board (P07)
+
+Measured on 2026-12-02 (psql `EXPLAIN ANALYZE` on odoo3-db; project 20 and Office Design in an
+isolated tab as Mitchell and Marc, 1440×900).
+
+| screen / action | queries | slowest | notes |
+|---|---|---|---|
+| project board, column read (`project_columns`, active only) | one, as P01 | 0.38 ms on Office Design with the new counts, shared-column names and billable check | correlated subqueries on 4-8 rows |
+| Edit dialog | `task_emails` (2 rows), only when the dialog opens | under 1 ms | the stage's settings come with the column row |
+| add / rename / move / delete / archive / Undo | one action each (atomic where it writes more than one row) | each under a second, board updated live | move writes only the stages whose number changes |
+
+- The Delete… dialog's task counts are their own table (`project_column_counts`, listening to
+  `project_task`), read only while the dialog is open; the board's column list listens to the
+  stage and link tables only (architecture review #2). One extra query when the dialog opens.
+- A board shows active stages only (`active` filter on `project_columns`, also the task page
+  and its stage picker); the table itself keeps the archived stage's link row visible, as
+  `unarchive_stage` needs it.
+- Not done in P07 (groundwork.md, "these are not columns features"): the task entity's can_*
+  verdicts and `Chatter` taking `verdicts`, and the form-value helpers (`lib/formValues.ts`).
+  Left for their own small PR, as groundwork.md allows.

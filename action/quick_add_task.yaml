@@ -48,11 +48,12 @@ body: |
   prj::require_usable(project, author);
   // My Tasks (P04): one of my active columns, or refused.
   let column = if args.personal_stage_id == () { () } else { acc::require_my_column(table("personal_stage"), args.personal_stage_id, me) };
-  // No stage given (My Tasks): the project's first stage, as Odoo picks it outside the board.
+  // No stage given (My Tasks): the project's first active stage, as Odoo picks it outside the board.
   let stage_id = args.stage_id;
   if stage_id == () {
-    stage_id = project.first_stage_id;
-    if stage_id == () { fail("This project has no stages yet"); }
+    let first = st::first_project_stage(table("project_column"), table("task_stage"), project.id);
+    if first == () { fail("This project has no stages yet"); }
+    stage_id = first.id;
   }
   let stage = st::project_stage(table("project_column"), table("task_stage"), project.id, stage_id);
   let sid = parse_int(`${stage.id}`);

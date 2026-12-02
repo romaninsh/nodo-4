@@ -3,8 +3,8 @@
 // Writers take table handles: `stages` is table("personal_stage"), `assignees` the link table
 // (todo_user, task_user), `followers` / `follower_subtypes` as in mail/followers.rhai.
 import "board" as b;
-import "odoo_mail" as m;
 import "mail/followers" as fl;
+import "board/stage" as stg;
 
 // The personal columns of `uid`, made sure of: when they have no active one, Odoo's seven
 // default columns are inserted (with `extra` merged into each, #{} for none). Returns
@@ -13,7 +13,7 @@ fn ensure_columns(stages, uid, at, extra) {
     let first = b::first_stage(stages_of(stages, uid));
     if first != () { return #{ first: first, created: 0 }; }
     let n = 0;
-    for s in m::default_stages(uid, at) {
+    for s in stg::default_personal(uid, at) {
         s.mixin(extra);
         let sid = stages.insert(s);
         if first == () { first = sid; }
