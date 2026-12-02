@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { safeBody } from "@/lib/chatter";
 import { utc, type Revision } from "@/lib/todoForm";
 import { Avatar } from "./ChipFields";
 
@@ -133,8 +134,8 @@ export function VersionHistory({
               ) : html === "" ? (
                 <p className="text-muted-foreground">The To-do description was empty at the time.</p>
               ) : (
-                // Sanitised on the server when it was saved (html::sanitize).
-                <div dangerouslySetInnerHTML={{ __html: html }} />
+                // Sanitised on the server when it was saved, and again here (safeBody).
+                <div className="safe-html" dangerouslySetInnerHTML={{ __html: safeBody(html) }} />
               )}
             </div>
           </div>

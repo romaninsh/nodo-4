@@ -1,15 +1,16 @@
 # yaml-language-server: $schema=./table-schema-1.json
-# Odoo project.project, read-only (chunk 09): the projects a to-do can be converted into, with
-# what a conversion needs from them (first stage and its email template, company, customer,
-# sales order item, privacy). Creating projects belongs to the Project area (Q-V4).
-# Spec: agents/chunks/09-convert/notes/convert.md, sale-line.md.
+# Odoo project.project (chunk 09): the projects a to-do can be converted into, with what a
+# conversion needs from them (first stage and its email template, company, customer, sales order
+# item, privacy). P06: written by the project actions only (create_project, save_project,
+# archive_project, unarchive_project, delete_project) and toggle_favorite's stamps.
+# Spec: agents/chunks/09-convert/notes/convert.md, sale-line.md; agents/chunks/P06-project-edit/.
 datasource: odoo
 table: project_project
 title: Project
-# Read-only but for toggle_favorite, which stamps write_uid / write_date as Odoo's star does.
-deny: { actions: [insert, delete, delete_all] }
+# Written only by the body-checked project actions (the rule below refuses the rest).
+deny: { actions: [delete_all] }
 columns:
-  - { name: id, type: int, flags: [id] }
+  - { name: id, type: int, flags: [id, auto] }
   - { name: name, type: json, flags: [hidden] }
   - { name: label, type: string, label: Name, flags: [title, searchable], nested_path: name.en_US }
   - { name: company_id, type: int, references: company }
@@ -31,7 +32,7 @@ columns:
   - { name: allow_billable, type: bool, label: Billable }
   - { name: sale_line_id, type: int, label: Sales order item }
   - { name: reinvoiced_sale_order_id, type: int }
-  - { name: privacy_visibility, type: string, enum: [followers, employees, portal] }
+  - { name: privacy_visibility, type: string, enum: [followers, invited_users, employees, portal] }
   - { name: sequence, type: int }
   - { name: active, type: bool }
   - { name: is_template, type: bool }
@@ -199,6 +200,19 @@ columns:
       sql::expr("(SELECT coalesce(jsonb_agg(r.project_tags_id ORDER BY r.project_tags_id), '[]'::jsonb) FROM project_project_project_tags_rel r WHERE r.project_project_id = project_project.id)")
   - { name: write_uid, type: int }
   - { name: write_date, type: timestamp }
+  # ---- P06: what creating, saving and deleting a project writes and checks
+  # (agents/chunks/P06-project-edit/notes/new-project.md, project-form.md, archive-and-delete.md).
+  - { name: description, type: string }
+  - { name: account_id, type: int }
+  - { name: alias_id, type: int }
+  - { name: stage_id, type: int }
+  - { name: date_last_stage_update, type: timestamp }
+  - { name: duration_tracking, type: json }
+  - { name: timesheet_product_id, type: int }
+  - { name: billing_type, type: string }
+  - { name: access_token, type: string, flags: [hidden] }
+  - { name: create_uid, type: int }
+  - { name: create_date, type: timestamp }
   # The overview's order: favourites first, then Odoo's (sequence, name, id).
   - name: overview_rank
     type: string
@@ -211,7 +225,7 @@ columns:
       sql::expr("lpad(coalesce(sequence, 0)::text, 10, '0') || '|' || lower(coalesce(name->>'en_US', '')) || '|' || lpad(id::text, 10, '0')")
 # P01: the overview's figures follow tasks, stars, updates and milestones live.
 postgres:
-  listen: [project_project, project_favorite_user_rel, project_update, project_milestone, project_task]
+  listen: [project_project, project_favorite_user_rel, project_update, project_milestone, project_task, project_project_project_tags_rel, project_allowed_internal_users_rel]
 invariants:
   # Keyed on user_id (the project manager, P01): this table's own rule in place of the
   # datasource's per-user one.
@@ -235,6 +249,23 @@ invariants:
       }
       cond += ")";
       table.with_condition(sql::expr(cond, params));
-      table.before_update(|record, stored| throw "Projects can't be changed here yet");
-    # Body-checked actions, one shared list for every root rule (P02 review #1 Step B).
+    # Body-checked actions read projects past this rule (one shared list for every root read
+    # rule, P02 review #1 Step B). The write guards are the rule below, lifted only for writers.
     exceptions: !include ../lib/access/body_checked_actions.yaml
+  # P06 (PR #25 review): who writes a project, apart from the read rule. Only the actions that
+  # write project_project lift it; every other body-checked action reads past the rule above but
+  # can't write here. (An inline `deny: insert / delete` would refuse create_project and
+  # delete_project too: these guards do that job for everyone else.)
+  id:
+    script: |
+      table.before_insert(|record| throw "Projects are created with New project");
+      table.before_update(|record, stored| throw "Projects are changed from the project page only");
+      table.before_delete(|id, row| throw "Projects are deleted from the project page only");
+    exceptions:
+      - { type: action, name: create_project, when: 'session.uid != ()' }
+      - { type: action, name: save_project, when: 'session.uid != ()' }
+      - { type: action, name: archive_project, when: 'session.uid != ()' }
+      - { type: action, name: unarchive_project, when: 'session.uid != ()' }
+      - { type: action, name: delete_project, when: 'session.uid != ()' }
+      # The star stamps the project's write_uid / write_date, as Odoo's is_favorite inverse.
+      - { type: action, name: toggle_favorite, when: 'session.uid != ()' }

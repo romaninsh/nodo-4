@@ -10,7 +10,15 @@ columns:
   - { name: name, type: string, flags: [title] }
   - { name: email, type: string }
   - { name: phone, type: string }
+  # P06: a new project's alias takes its company's alias domain (mail.alias.mixin).
+  - { name: alias_domain_id, type: int }
   # Odoo's company website is its partner's.
   - name: website
     type: string
     expr: sql::expr("(SELECT p.website FROM res_partner p WHERE p.id = res_company.partner_id)")
+  # P06: one of the companies I work for (session.company_ids, set at sign-in): the project
+  # page's Company picker offers these, and only when there are several (Odoo's multi-company).
+  - name: is_mine
+    type: bool
+    expr: >-
+      sql::expr("id = ANY(CAST({} AS integer[]))", [{ let s = "{"; if session.company_ids != () { for c in session.company_ids { if s != "{" { s += ","; } s += `${c}`; } } s + "}" }])

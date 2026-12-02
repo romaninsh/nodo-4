@@ -1,0 +1,130 @@
+# P06, creating and editing projects: who reads the new tables, and that nobody writes them, or a
+# project, directly (the project actions' bodies check "project manager":
+# tests/scenarios/project_edit.yaml). Projects: 1 Office Design (portal, collaborator 1 Joel),
+# 2 Research & Development (team-only: Mitchell is its one team member), 3 Renovations (all
+# employees, tags 3 and 5). Aliases 12 (R&D) and 13 (Renovations); analytic account 26
+# (Renovations).
+app: nodo
+table: collaborator
+cases:
+  - name: Marc reads the customer invited to a portal project
+    as: users.demo
+    record: { id: 1 }
+    read: { visible: true }
+
+  - name: Mitchell reads the customer invited to a portal project
+    as: users.admin
+    record: { id: 1 }
+    read: { visible: true }
+
+  - name: Nobody invites a customer directly
+    as: users.admin
+    insert: { project_id: 3, partner_id: 12, access_mode: view }
+    expect: refused
+
+  - name: Nobody removes an invited customer directly
+    as: users.admin
+    record: { id: 1 }
+    delete: true
+    expect: refused
+
+  - name: Mitchell reads R&D's team
+    table: project_member
+    as: users.admin
+    list: { count: 1, where: { project_project_id: 2 } }
+
+  - name: Marc can't read the team of a team-only project he isn't on
+    table: project_member
+    as: users.demo
+    list: { count: 0, where: { project_project_id: 2 } }
+
+  - name: Nobody joins a team directly
+    table: project_member
+    as: users.admin
+    insert: { project_project_id: 3, res_users_id: 5 }
+    expect: refused
+
+  - name: Marc reads Renovations' tags
+    table: project_tag
+    as: users.demo
+    list: { count: 2, where: { project_project_id: 3 } }
+
+  - name: Marc can't read the tags of the team-only project
+    table: project_tag
+    as: users.demo
+    list: { count: 0, where: { project_project_id: 2 } }
+
+  - name: Nobody tags a project directly
+    table: project_tag
+    as: users.admin
+    insert: { project_project_id: 3, project_tags_id: 6 }
+    expect: refused
+
+  - name: Mitchell, a project manager, reads a project's alias
+    table: alias
+    as: users.admin
+    record: { id: 13 }
+    read: { visible: true }
+
+  - name: Marc, a project user, reads no alias
+    table: alias
+    as: users.demo
+    record: { id: 13 }
+    read: { visible: false }
+
+  - name: Nobody adds an alias directly
+    table: alias
+    as: users.admin
+    insert: { alias_model_id: 2146, alias_parent_model_id: 2149, alias_defaults: "{}", alias_contact: everyone }
+    expect: refused
+
+  - name: Mitchell reads a project's analytic account
+    table: analytic_account
+    as: users.admin
+    record: { id: 26 }
+    read: { visible: true }
+
+  - name: Marc reads no analytic account
+    table: analytic_account
+    as: users.demo
+    record: { id: 26 }
+    read: { visible: false }
+
+  - name: Nobody renames an analytic account directly
+    table: analytic_account
+    as: users.admin
+    record: { id: 26 }
+    patch: { code: probe }
+    expect: refused
+
+  - name: Nobody creates a project directly
+    table: project
+    as: users.admin
+    insert: { name: { en_US: probe }, privacy_visibility: employees, alias_id: 13 }
+    expect: refused
+
+  - name: Nobody renames a project directly
+    table: project
+    as: users.admin
+    record: { id: 3 }
+    patch: { sequence: 11 }
+    expect: refused
+
+  - name: Nobody deletes a project directly
+    table: project
+    as: users.admin
+    record: { id: 3 }
+    delete: true
+    expect: refused
+
+  - name: Nobody adds a project's columns directly
+    table: project_column
+    as: users.admin
+    insert: { project_id: 3, type_id: 19 }
+    expect: refused
+
+  - name: Nobody adds a project stage directly
+    table: task_stage
+    as: users.admin
+    insert: { name: { en_US: probe }, rating_status: stage, rating_status_period: monthly }
+    expect: refused

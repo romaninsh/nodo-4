@@ -1,6 +1,7 @@
 // The chatter's view rules, pure: which bubble a message gets, the day separators, hidden
 // (deleted) messages, mentions in the composer, bodies made safe to show.
 // Spec: agents/chunks/03-chatter/notes/message-list.md, send-and-log.md.
+import DOMPurify from "dompurify";
 import { todoPath } from "./routes";
 
 export type ChatMessage = {
@@ -171,24 +172,163 @@ export function expandTracking(root: Element) {
   }
 }
 
-const DROP_TAGS = new Set(["SCRIPT", "STYLE", "IFRAME", "OBJECT", "EMBED", "FORM", "INPUT", "BUTTON", "TEXTAREA", "SELECT", "LINK", "META", "BASE"]);
+// ---- Stored HTML (messages, descriptions, versions, activity notes) is shown through ONE
+// allowlist sanitiser (DOMPurify, PR #25 security fix): only the tags and attributes Odoo's
+// editor and mail templates write; links http(s), mailto, tel or relative; images http(s),
+// relative or data:image/*; no svg, math, forms, frames, scripts, styles or event handlers.
+const ALLOWED_TAGS = [
+  "p", "div", "span", "br", "hr", "b", "strong", "i", "em", "u", "s", "strike", "del", "ins", "sub", "sup", "small", "big",
+  "code", "pre", "blockquote", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "a", "img", "font",
+  "table", "thead", "tbody", "tfoot", "tr", "th", "td", "caption", "colgroup", "col",
+];
+const ALLOWED_ATTR = ["href", "src", "alt", "title", "class", "style", "target", "rel", "width", "height", "colspan", "rowspan", "align", "valign", "color", "size", "face"];
+const FORBID_TAGS = ["svg", "math", "script", "style", "iframe", "frame", "object", "embed", "form", "input", "button", "textarea", "select", "option", "link", "meta", "base", "template", "noscript"];
+const FORBID_ATTR = ["formaction", "action", "xlink:href", "srcset", "background", "ping"];
 
-// A stored body made safe to show: no scripts, handlers or javascript: links; links open in a
-// new tab; Odoo's partner links become mention chips (we have no contact page).
+// A URL's scheme as the browser reads it: entities are already decoded by the parser; control
+// characters and whitespace (tab, newline, NUL…) are dropped, as browsers ignore them there.
+// Anything before a colon that comes ahead of the first "/", "?" or "#" counts as a scheme, even
+// one with odd characters (a NUL becomes U+FFFD in the parser): only known schemes pass.
+const schemeOf = (url: string): string | undefined => {
+  const plain = url.replace(/[\u0000- \u007f-\u009f�]/g, "").toLowerCase();
+  const colon = plain.indexOf(":");
+  if (colon < 0) return undefined;
+  const sep = plain.search(/[/?#]/);
+  if (sep >= 0 && sep < colon) return undefined;
+  return plain.slice(0, colon);
+};
+export const safeHref = (url: string) => {
+  const s = schemeOf(url);
+  return s === undefined || s === "http" || s === "https" || s === "mailto" || s === "tel";
+};
+export const safeSrc = (url: string) => {
+  const s = schemeOf(url);
+  if (s === undefined || s === "http" || s === "https") return true;
+  return s === "data" && /^data:image\/(png|jpe?g|gif|webp|bmp)[;,]/i.test(url.replace(/[\u0000- ]/g, ""));
+};
+
+// ---- No UI redressing (security review): inline styles keep only the text properties Odoo's
+// HTML uses (from the demo's stored messages and descriptions), never positioning, layering or
+// transforms; classes keep only Odoo's and its editor's, so no app (Tailwind) class gets in.
+const MAX_PX = 1200; // Odoo's mail layouts use 590-600px widths
+const LENGTH = /^-?\d*\.?\d+(px|em|rem|%|pt)?$/;
+const nonNegativeLengths = (v: string) => v.split(/\s+/).every((p) => p === "auto" || p === "inherit" || (LENGTH.test(p) && !p.startsWith("-")));
+const sizeOk = (v: string) => {
+  if (v === "auto" || v === "inherit" || v === "100%") return true;
+  const m = /^(\d*\.?\d+)(px|%)$/.exec(v);
+  if (!m) return false;
+  return m[2] === "%" ? Number(m[1]) <= 100 : Number(m[1]) <= MAX_PX;
+};
+const COLOR = /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\)|[a-z]+)$/i;
+const STYLE_RULES: Record<string, (v: string) => boolean> = {
+  color: (v) => COLOR.test(v),
+  "background-color": (v) => COLOR.test(v),
+  "font-family": (v) => /^[\w\s,'"-]+$/.test(v),
+  "font-size": (v) => sizeOk(v) || /^(small|medium|large|x-large|smaller|larger)$/.test(v),
+  "font-style": (v) => /^(normal|italic|oblique)$/.test(v),
+  "font-weight": (v) => /^(normal|bold|bolder|lighter|\d00)$/.test(v),
+  "text-align": (v) => /^(left|right|center|justify|start|end)$/.test(v),
+  "text-decoration": (v) => /^[a-z\s-]+$/.test(v),
+  "text-decoration-line": (v) => /^[a-z\s-]+$/.test(v),
+  "text-decoration-color": (v) => COLOR.test(v),
+  "text-decoration-style": (v) => /^[a-z]+$/.test(v),
+  "line-height": (v) => /^(normal|\d*\.?\d+(px|em|rem|%)?)$/.test(v),
+  "vertical-align": (v) => /^(baseline|top|middle|bottom|text-top|text-bottom|sub|super)$/.test(v),
+  "list-style-type": (v) => /^[a-z-]+$/.test(v),
+  "white-space": (v) => /^(normal|nowrap|pre|pre-wrap|pre-line)$/.test(v),
+  "border-collapse": (v) => /^(collapse|separate)$/.test(v),
+  display: (v) => /^(block|inline|inline-block|table|table-row|table-cell|list-item|none)$/.test(v),
+  width: sizeOk,
+  height: sizeOk,
+  "min-width": sizeOk,
+  "max-width": sizeOk,
+  "min-height": sizeOk,
+  "max-height": sizeOk,
+};
+for (const side of ["", "-top", "-right", "-bottom", "-left"]) {
+  STYLE_RULES[`margin${side}`] = nonNegativeLengths;
+  STYLE_RULES[`padding${side}`] = nonNegativeLengths;
+  STYLE_RULES[`border${side}`] = (v) => /^[\w\s#().,%-]+$/.test(v) && !/url|expression/i.test(v);
+}
+STYLE_RULES["border-radius"] = nonNegativeLengths;
+STYLE_RULES["border-color"] = (v) => v.split(/\s+/).every((c) => COLOR.test(c));
+STYLE_RULES["border-style"] = (v) => /^[a-z\s]+$/.test(v);
+STYLE_RULES["border-width"] = nonNegativeLengths;
+
+// The kept part of a style attribute ("" when nothing is kept).
+export function safeStyle(style: string): string {
+  const kept: string[] = [];
+  for (const decl of style.split(";")) {
+    const i = decl.indexOf(":");
+    if (i < 0) continue;
+    const prop = decl.slice(0, i).trim().toLowerCase();
+    const value = decl.slice(i + 1).replace(/!important/gi, "").trim();
+    const rule = STYLE_RULES[prop];
+    if (!rule || !value || /url\s*\(|expression|javascript:|@import|\\/i.test(value)) continue;
+    if (rule(value.toLowerCase())) kept.push(`${prop}: ${value}`);
+  }
+  return kept.join("; ");
+}
+
+// Odoo's and its editor's classes (from the demo's stored HTML): checklists, icon fonts, mail
+// templates, Odoo's text colours, Bootstrap text and spacing helpers, tables.
+const CLASS_EXACT = new Set([
+  "o_checklist", "o_checked", "oi", "fa", "fst-italic", "fw-bold", "fw-bolder", "fw-normal", "img-fluid", "oe-nested",
+  "oe_currency_value", "table", "table-bordered", "table-sm", "table-striped", "text-muted", "text-center", "text-end",
+  "text-start", "text-break", "lead", "small",
+]);
+const CLASS_PATTERNS = [/^oi-[\w-]+$/, /^fa-[\w-]+$/, /^o_mail_[\w-]+$/, /^o-mail-[\w-]+$/, /^text-o-color-\d$/, /^bg-o-color-\d$/, /^[mp][tbsexy]?-[0-5]$/];
+export function safeClass(cls: string): string {
+  return cls
+    .split(/\s+/)
+    .filter((c) => c && (CLASS_EXACT.has(c) || CLASS_PATTERNS.some((p) => p.test(c))))
+    .join(" ");
+}
+
+let hooked = false;
+function purifier() {
+  if (!hooked) {
+    hooked = true;
+    DOMPurify.addHook("uponSanitizeAttribute", (_node, data) => {
+      const name = data.attrName.toLowerCase();
+      if (name === "href" && !safeHref(data.attrValue)) data.keepAttr = false;
+      if (name === "src" && !safeSrc(data.attrValue)) data.keepAttr = false;
+      if (name === "style") {
+        data.attrValue = safeStyle(data.attrValue);
+        if (!data.attrValue) data.keepAttr = false;
+      }
+      if (name === "class") {
+        data.attrValue = safeClass(data.attrValue);
+        if (!data.attrValue) data.keepAttr = false;
+      }
+    });
+  }
+  return DOMPurify;
+}
+
+// Stored HTML through the allowlist, as a string (also the description editor's read-only view).
+export function purify(html: string): string {
+  return purifier().sanitize(html, {
+    ALLOWED_TAGS,
+    ALLOWED_ATTR,
+    ALLOW_DATA_ATTR: true, // Odoo's data-oe-*, data-o-datetime, data-icon
+    ALLOW_ARIA_ATTR: false,
+    FORBID_TAGS,
+    FORBID_ATTR,
+    ALLOW_UNKNOWN_PROTOCOLS: false,
+    KEEP_CONTENT: true,
+  });
+}
+
+// A stored body made safe to show (the allowlist above), then dressed: links open in a new
+// tab; Odoo's partner links become mention chips (we have no contact page); compact tracking
+// lines are spelled out; an activity's icon font span becomes our icon.
 export function safeBody(html: string): string {
-  const doc = new DOMParser().parseFromString(`<div>${html}</div>`, "text/html");
+  const doc = new DOMParser().parseFromString(`<div>${purify(html)}</div>`, "text/html");
   const root = doc.body.firstElementChild!;
   expandTracking(root);
   const walk = (el: Element) => {
     for (const child of [...el.children]) {
-      if (DROP_TAGS.has(child.tagName)) {
-        child.remove();
-        continue;
-      }
-      for (const a of [...child.attributes]) {
-        const n = a.name.toLowerCase();
-        if (n.startsWith("on") || ((n === "href" || n === "src") && /^\s*(javascript|data|vbscript):/i.test(a.value))) child.removeAttribute(a.name);
-      }
       if (child.tagName === "A") {
         if (child.classList.contains("o_mail_redirect")) {
           const chip = doc.createElement("span");
@@ -291,6 +431,25 @@ export function chatterPerms(role: ChatterRole): ChatterPerms {
     activities: all || task,
     post: role !== "project-reader",
     ...(role === "project-reader" ? { postReason: PROJECT_POST_REASON } : {}),
+  };
+}
+
+// A project's chatter from the server's verdicts (P06, P05 architecture review #7:
+// project_records.can_post, can_manage_followers, can_files, can_assign_others), not from a
+// role worked out here. Reading the project already means following it myself, keeping my own
+// preferences, pinning and editing my own messages.
+export type ProjectVerdicts = { post: boolean; manageFollowers: boolean; files: boolean };
+export function projectPerms(v: ProjectVerdicts): ChatterPerms {
+  return {
+    follow: true,
+    ownPrefs: true,
+    manageFollowers: v.manageFollowers,
+    editOwn: true,
+    pin: true,
+    files: v.files,
+    activities: v.post,
+    post: v.post,
+    ...(v.post ? {} : { postReason: PROJECT_POST_REASON }),
   };
 }
 

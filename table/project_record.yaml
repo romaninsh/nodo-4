@@ -1,6 +1,7 @@
 # yaml-language-server: $schema=./table-schema-1.json
-# A project as its own page shows it (P05, the project page and its chatter), read-only: the
-# details read-only and what I may do on its chatter. Its own key beside `project` because the
+# A project as its own page shows it (P05, the project page and its chatter; P06 makes it a form
+# for project managers): its fields and what the server says I may do there (can_*), so the web
+# never works out rights from a role (P05 architecture review #7). Its own key beside `project` because the
 # rule differs: Odoo's project READ rule, not the "usable" one (archived projects, templates and
 # a company's internal project are readable in Odoo, and their chatter too).
 # Spec: agents/chunks/P05-project-chatter/notes/record-table.md "project_record",
@@ -14,7 +15,7 @@ columns:
   - { name: name, type: json, flags: [hidden] }
   - { name: label, type: string, label: Name, flags: [title, searchable], nested_path: name.en_US }
   - { name: company_id, type: int }
-  - { name: privacy_visibility, type: string, label: Visibility, enum: [followers, employees, portal] }
+  - { name: privacy_visibility, type: string, label: Visibility, enum: [followers, invited_users, employees, portal] }
   - { name: active, type: bool }
   - { name: is_template, type: bool }
   - { name: allow_task_dependencies, type: bool, label: Task dependencies }
@@ -75,8 +76,89 @@ columns:
     type: bool
     expr: >-
       if session.is_project_manager == true || session.is_project_manager == 1 { sql::expr("true") } else { sql::expr("false") }
+  # P06 (groundwork.md "project_record"): the rest of the chatter's verdicts, the same rule
+  # (lib/mail/records.rhai `may`: write on a project = project managers).
+  - name: can_manage_followers
+    type: bool
+    expr: >-
+      if session.is_project_manager == true || session.is_project_manager == 1 { sql::expr("true") } else { sql::expr("false") }
+  - name: can_files
+    type: bool
+    expr: >-
+      if session.is_project_manager == true || session.is_project_manager == 1 { sql::expr("true") } else { sql::expr("false") }
+  - name: can_assign_others
+    type: bool
+    expr: >-
+      if session.is_project_manager == true || session.is_project_manager == 1 { sql::expr("true") } else { sql::expr("false") }
+  # The form (save_project): managers, on an active project (an archived one is read-only).
+  - name: can_edit
+    type: bool
+    expr: >-
+      if session.is_project_manager == true || session.is_project_manager == 1 { sql::expr("active IS TRUE") } else { sql::expr("false") }
+  - name: can_archive
+    type: bool
+    expr: >-
+      if session.is_project_manager == true || session.is_project_manager == 1 { sql::expr("active IS TRUE") } else { sql::expr("false") }
+  - name: can_unarchive
+    type: bool
+    expr: >-
+      if session.is_project_manager == true || session.is_project_manager == 1 { sql::expr("active IS NOT TRUE") } else { sql::expr("false") }
+  # What stops a delete, in the screen's words, said before the confirm (archive-and-delete.md)
+  # and by delete_project's refusal (lib/project/lifecycle.rhai reads this column): the ONE place
+  # the rule and its sentences live. Order: timesheets (hr_timesheet's check), then the RESTRICT
+  # foreign keys: customers invited, status updates, employee rates. NULL when it can go.
+  - name: delete_blocker
+    type: string
+    expr: >-
+      sql::expr("CASE WHEN EXISTS (SELECT 1 FROM account_analytic_line l WHERE l.project_id = project_project.id) THEN 'Can''t delete: it has timesheets. Archive it instead.' WHEN EXISTS (SELECT 1 FROM project_collaborator c WHERE c.project_id = project_project.id) THEN 'Can''t delete: it is shared with customers. Archive it instead.' WHEN EXISTS (SELECT 1 FROM project_update u WHERE u.project_id = project_project.id) THEN 'Can''t delete: it has status updates. Archive it instead.' WHEN EXISTS (SELECT 1 FROM project_sale_line_employee_map e WHERE e.project_id = project_project.id) THEN 'Can''t delete: it has employee rates. Archive it instead.' END")
+  # Every task, archived ones too (archive and delete name them).
+  - name: all_task_count
+    type: int
+    expr: >-
+      sql::expr("(SELECT count(*) FROM project_task t WHERE t.project_id = project_project.id)")
+  - name: archived_task_count
+    type: int
+    expr: >-
+      sql::expr("(SELECT count(*) FROM project_task t WHERE t.project_id = project_project.id AND NOT t.active)")
+  # The task ids of the dependency and repeat switches' confirms.
+  - name: waiting_task_count
+    type: int
+    expr: >-
+      sql::expr("(SELECT count(*) FROM project_task t WHERE t.project_id = project_project.id AND t.state = '04_waiting_normal')")
+  - name: recurring_task_count
+    type: int
+    expr: >-
+      sql::expr("(SELECT count(*) FROM project_task t WHERE t.project_id = project_project.id AND t.recurring_task)")
+  - name: collaborator_names
+    type: string
+    expr: >-
+      sql::expr("(SELECT string_agg(p.name, ', ' ORDER BY c.id) FROM project_collaborator c JOIN res_partner p ON p.id = c.partner_id WHERE c.project_id = project_project.id)")
+  # The form's display (project-form.md "Our design").
+  - name: partner_phone
+    type: string
+    expr: >-
+      sql::expr("(SELECT p.phone FROM res_partner p WHERE p.id = project_project.partner_id)")
+  - name: partner_email
+    type: string
+    expr: >-
+      sql::expr("(SELECT p.email FROM res_partner p WHERE p.id = project_project.partner_id)")
+  - name: company_name
+    type: string
+    expr: >-
+      sql::expr("(SELECT c.name FROM res_company c WHERE c.id = project_project.company_id)")
+  - { name: allow_milestones, type: bool, label: Milestones }
+  - { name: allow_recurring_tasks, type: bool, label: Recurring tasks }
+  - { name: allow_timesheets, type: bool, label: Timesheets }
+  - { name: allow_billable, type: bool, label: Billable }
+  - { name: allocated_hours, type: float, label: Allocated hours }
+  - { name: sale_line_id, type: int }
+  - name: sale_line_label
+    type: string
+    expr: >-
+      sql::expr("(SELECT so.name || ' - ' || l.name FROM sale_order_line l JOIN sale_order so ON so.id = l.order_id WHERE l.id = project_project.sale_line_id)")
+  - { name: write_date, type: timestamp }
 postgres:
-  listen: [project_project, mail_followers]
+  listen: [project_project, mail_followers, project_collaborator, project_allowed_internal_users_rel, project_project_project_tags_rel, project_task]
 invariants:
   # Keyed on user_id (the project manager): this table's own rule in place of the datasource's
   # per-user one.
@@ -100,3 +182,7 @@ invariants:
       }
       cond += ")";
       table.with_condition(sql::expr(cond, params));
+    # delete_project reads delete_blocker here (lib/project/lifecycle.rhai); its body checks the
+    # project's read rule itself (pj::require_manage). Nothing else needs it lifted.
+    exceptions:
+      - { type: action, name: delete_project, when: 'session.uid != ()' }

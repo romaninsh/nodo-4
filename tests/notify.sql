@@ -57,7 +57,11 @@ BEGIN
     'project_update',
     'project_milestone',
     -- P03, ratings (agents/chunks/P03-emails/notes/ratings.md): the card smiley, Last rating
-    'rating_rating'
+    'rating_rating',
+    -- P06, the editable project page: customers invited, team members, project tags
+    'project_collaborator',
+    'project_allowed_internal_users_rel',
+    'project_project_project_tags_rel'
   ] LOOP
     EXECUTE format('DROP TRIGGER IF EXISTS app_notify ON %I', t);
     EXECUTE format('CREATE TRIGGER app_notify AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON %I '

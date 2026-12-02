@@ -1,0 +1,542 @@
+# P06: creating, editing, archiving and deleting PROJECTS (project.project) as Odoo 20's
+# project, hr_timesheet, sale_project and sale_timesheet write them.
+# Spec: agents/chunks/P06-project-edit/notes/ (new-project.md, project-form.md,
+# visibility-and-team.md, settings.md, archive-and-delete.md, groundwork.md).
+#
+# Actions (top-level, `atomic: true`): create_project(name, partner_id?, date_start?, date?)
+# → #{ id }; save_project(id, …changed fields) → #{ id, write_date, events };
+# archive_project(id) / unarchive_project(id) / delete_project(id) → #{ id, tasks }.
+# New tables: alias (mail_alias), analytic_account (account_analytic_account), collaborator
+# (project_collaborator), project_member (project_allowed_internal_users_rel), project_tag
+# (project_project_project_tags_rel).
+#
+# Fixture `project_edit` (read with psql 2026-12-02): projects 1 Office Design (portal, customer
+# Joel Willis 8, manager Marc 5, billable, timesheets, milestones, dependencies, recurring) and
+# 3 Renovations (employees, manager Mitchell 2, no customer, milestones); Renovations' tasks
+# 62-65 (66 archived), Office Design's task 250; project followers 61, 62, 786; settings
+# web.base.url and analytic.project_plan (1). People, partners, companies and subtypes from
+# `base`. Added when building: the analytic accounts 24 (Office Design) and 26 (Renovations),
+# aliases 11 and 13, collaborator 1 (Office Design, Joel, view), the projects' update counts
+# (expr columns: 3 and 1, for the delete refusals), Office Design's waiting tasks 242, 243, 246
+# and its repeating tasks 38, 39 (for the feature switches), tag 5 "Internal", and the
+# project_defaults row (analytic.project_plan 1, its root 1, timesheet product 200, project
+# stage 1, the ir_model ids of tasks and projects).
+#
+# The user's answers (questions.md): four first columns (Q-P6-1); feature switches per project
+# only (Q-P6-2, nothing company-wide is written); a customer switches Billable on (Q-P6-3);
+# Unarchive brings every task back (Q-P6-7); the company is editable with Odoo's effects
+# (Q-P6-8). Duplicate (Q-P6-4) is P15's; no colour (Q-P6-6).
+fixtures: [base, project_edit]
+vars:
+  office: { record: project, id: 1 }
+  renovations: { record: project, id: 3 }
+  room2: { record: task, id: 66 }
+
+scenarios:
+
+  # Odoo's New project dialog (project 16, 2026-12-02 14:28): the analytic account (timesheets
+  # are on by default), the alias row with no name, the project with Odoo's defaults, the
+  # customer as collaborator (portal + customer), "Analytic Account created" and "Project
+  # created" notes, Mitchell following both as creator / manager.
+  manager-creates-a-project:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
+    clock: 2026-12-02T14:28:38Z
+    steps:
+      - step: Mitchell creates "Kitchen refit" for Acme Corporation, Dec 7 to Dec 31
+        do: { action: create_project, args: { name: "Kitchen refit", partner_id: 10, date_start: "2026-12-07", date: "2026-12-31" } }
+        assert:
+          - result.id != ()
+          - 'table("project").get(result.id).label == "Kitchen refit"'
+          - 'table("project").get(result.id).privacy_visibility == "portal"'
+          - 'table("project").get(result.id).user_id == 2'
+          - 'table("project").get(result.id).allow_timesheets == true'
+          # a customer marks it billable (sale_project's onchange)
+          - 'table("project").get(result.id).allow_billable == true'
+          - 'table("project").get(result.id).last_update_status == "to_define"'
+          - 'table("project").get(result.id).active == true'
+          # the analytic account: named after it, the project plan, the customer
+          - 'table("analytic_account").where("partner_id", 10).count() == 1'
+          - 'table("analytic_account").where("partner_id", 10).first().plan_id == 1'
+          # the alias: parent thread = the project, no name
+          - 'table("alias").where("alias_parent_thread_id", result.id).count() == 1'
+          - 'table("alias").where("alias_parent_thread_id", result.id).first().alias_name == ()'
+          - 'table("alias").where("alias_parent_thread_id", result.id).first().alias_defaults == "{''project_id'': " + result.id + "}"'
+          # the customer can see it: a collaborator in view mode
+          - 'table("collaborator").where("project_id", result.id).count() == 1'
+          - 'table("collaborator").where("project_id", result.id).first().access_mode == "view"'
+          # one "Project created" note; Mitchell follows (manager), with Discussions
+          - 'table("message").where("model", "project.project").where("res_id", result.id).count() == 1'
+          - 'table("message").where("model", "project.project").where("res_id", result.id).first().body == "<p>Project created</p>"'
+          - 'table("follower").where("res_model", "project.project").where("res_id", result.id).count() == 1'
+          - 'table("follower").where("res_model", "project.project").where("res_id", result.id).first().partner_id == 3'
+          - 'table("message").where("model", "account.analytic.account").count() == 1'
+          - 'table("follower").where("res_model", "account.analytic.account").first().partner_id == 3'
+          # the stage of projects, the timesheet product, the account and alias linked
+          - 'table("project").get(result.id).stage_id == 1'
+          - 'table("project").get(result.id).timesheet_product_id == 200'
+          - '`${table("project").get(result.id).account_id}` == `${table("analytic_account").where("partner_id", 10).first().id}`'
+          - '`${table("project").get(result.id).alias_id}` == `${table("alias").where("alias_parent_thread_id", result.id).first().id}`'
+          # the four first columns (Q-P6-1): New, In Progress, Done, Cancelled (folded)
+          - 'table("project_column").where("project_id", result.id).count() == 4'
+          - 'table("task_stage").where("label", "Cancelled").first().fold == true'
+          - 'table("task_stage").where("label", "New").first().sequence == 5'
+          # nobody is told: no notification, no event
+          - 'table("notification").count() == 0'
+          - 'table("outbox").count() == 0'
+
+  # Project 18 (14:35): no customer: not billable, no collaborator; still an account and alias.
+  create-without-a-customer:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
+    clock: 2026-12-02T14:35:00Z
+    steps:
+      - step: Mitchell creates "Office move" with no customer and no dates
+        do: { action: create_project, args: { name: "Office move" } }
+        assert:
+          - 'table("project").get(result.id).allow_billable == false'
+          - 'table("project").get(result.id).partner_id == ()'
+          - 'table("project").get(result.id).date_start == ()'
+          - 'table("collaborator").where("project_id", result.id).count() == 0'
+          - 'table("alias").where("alias_parent_thread_id", result.id).count() == 1'
+      - step: An empty name is refused
+        do: { action: create_project, args: { name: "  " } }
+        fails: "Give the project a name"
+      - step: One date without the other is refused
+        do: { action: create_project, args: { name: "Half dated", date_start: "2026-12-07" } }
+        fails: "Pick both dates, or neither"
+      - step: An end before the start is refused
+        do: { action: create_project, args: { name: "Backwards", date_start: "2026-12-31", date: "2026-12-07" } }
+        fails: "The end date can't be before the start date"
+
+  project-user-cannot-create:
+    session: { app: nodo, uid: 5, name: "Marc Demo", is_project_manager: false }
+    clock: 2026-12-02T14:00:00Z
+    steps:
+      - step: Marc tries to create a project
+        do: { action: create_project, args: { name: "Marc's own project" } }
+        fails: "Only project managers can create projects"
+
+  # Project 16 (14:29:47): rename, manager Mitchell → Marc, tag, description, visibility portal →
+  # Team members only, in one save: the manager notice first (user_notification to Marc), then
+  # ONE tracking note in Odoo's order (sequence, field name): Name, Visibility, Project Manager;
+  # the analytic account renamed with its own tracking note; Marc follows and becomes the only
+  # team member; the customer's collaborator is removed.
+  manager-edits-a-project:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
+    clock: 2026-12-02T14:29:47Z
+    steps:
+      - step: Mitchell renames Renovations, hands it to Marc, makes it team-only, tags and describes it
+        do:
+          action: save_project
+          args: { id: 3, name: "Renovations 2027", user_id: 5, privacy_visibility: "followers", tag_ids: [5], description: "<p>Second floor.</p>", label_tasks: "Jobs" }
+        assert:
+          - renovations.label == "Renovations 2027"
+          - renovations.user_id == 5
+          - renovations.privacy_visibility == "followers"
+          - renovations.write_uid == 2
+          - 'table("project_member").where("project_project_id", 3).count() == 1'
+          - 'table("project_member").where("project_project_id", 3).first().res_users_id == 5'
+          - 'table("project_tag").where("project_project_id", 3).count() == 1'
+          # Marc follows the project now, with Discussions
+          - 'table("follower").where("res_model", "project.project").where("res_id", 3).where("partner_id", 6).count() == 1'
+          # the notice to Marc, then the tracking note
+          - 'table("message").where("model", "project.project").where("res_id", 3).where("message_type", "user_notification").count() == 1'
+          - 'table("message").where("model", "project.project").where("res_id", 3).where("message_type", "user_notification").first().subject == "You have been assigned to Renovations 2027"'
+          - 'table("message").where("model", "project.project").where("res_id", 3).where("message_type", "tracking").count() == 1'
+          - 'table("message").where("model", "project.project").where("res_id", 3).where("message_type", "tracking").first().body == "<div>Renovations → <b>Renovations 2027</b> <i>(Name)</i><br>All internal users → <b>Team members only</b> <i>(Visibility)</i><br>Mitchell Admin → <b>Marc Demo</b> <i>(Project Manager)</i>\n</div>"'
+          - 'table("notification").where("res_partner_id", 6).count() == 1'
+          - result.events.len() == 1
+      - step: Saving the same values again writes nothing
+        do: { action: save_project, args: { id: 3, name: "Renovations 2027" } }
+        assert:
+          - 'table("message").where("model", "project.project").where("res_id", 3).count() == 2'
+
+  # Project 18 (14:39:54): customer from none to Ready Mat on a portal project, with dates:
+  # tracking lines Email, Phone, Expiration Date, Customer with "None" for the empty side;
+  # Billable on; a collaborator for Ready Mat. Here on Renovations (employees: no collaborator).
+  customer-on-an-internal-project:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
+    clock: 2026-12-02T14:39:54Z
+    steps:
+      - step: Mitchell gives Renovations the customer Ready Mat
+        do: { action: save_project, args: { id: 3, partner_id: 12 } }
+        assert:
+          - renovations.partner_id == 12
+          - renovations.allow_billable == true
+          - 'table("collaborator").where("project_id", 3).count() == 0'
+          - 'table("message").where("model", "project.project").where("res_id", 3).where("message_type", "tracking").first().body.contains("None → <b>Ready Mat</b> <i>(Customer)</i>")'
+          - 'table("message").where("model", "project.project").where("res_id", 3).where("message_type", "tracking").first().body.starts_with("<div>None → <b>")'
+
+  sharing-with-customers-invites-the-customer:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
+    clock: 2026-12-02T15:00:00Z
+    steps:
+      - step: Mitchell gives Renovations a customer and shares it with customers
+        do: { action: save_project, args: { id: 3, partner_id: 12, privacy_visibility: "portal" } }
+        assert:
+          - 'table("collaborator").where("project_id", 3).count() == 1'
+          - 'table("collaborator").where("project_id", 3).first().partner_id == 12'
+
+  # Project 16 (portal → followers): collaborators deleted, access tokens cleared on the project
+  # and every task; the manager becomes a team member.
+  going-private-revokes-customer-access:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
+    clock: 2026-12-02T15:00:00Z
+    steps:
+      - step: Mitchell makes Office Design visible to its team only
+        before: |
+          set("task", 250, #{ access_token: "0123456789abcdef0123456789abcdef" });
+        do: { action: save_project, args: { id: 1, privacy_visibility: "followers" } }
+        assert:
+          - office.privacy_visibility == "followers"
+          - 'table("collaborator").where("project_id", 1).count() == 0'
+          - 'table("task").get(250).access_token == ""'
+          - 'table("project_member").where("project_project_id", 1).where("res_users_id", 5).count() == 1'
+
+  planned-dates-both-or-neither:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
+    clock: 2026-12-02T15:00:00Z
+    steps:
+      - step: Clearing the end date clears both
+        do: { action: save_project, args: { id: 3, date: "" } }
+        assert:
+          - renovations.date == ()
+          - renovations.date_start == ()
+          - 'table("message").where("model", "project.project").where("res_id", 3).where("message_type", "tracking").first().body.contains("<i>(Expiration Date)</i>")'
+      - step: An end before the start is refused
+        do: { action: save_project, args: { id: 3, date_start: "2026-12-31", date: "2026-12-07" } }
+        fails: "The end date can't be before the start date"
+
+  project-user-cannot-edit:
+    session: { app: nodo, uid: 5, name: "Marc Demo", is_project_manager: false }
+    clock: 2026-12-02T15:00:00Z
+    steps:
+      - step: Marc tries to rename Renovations
+        do: { action: save_project, args: { id: 3, name: "Marc's renovations" } }
+        fails: "Only project managers can change projects"
+      - step: Marc tries to archive it
+        do: { action: archive_project, args: { id: 3 } }
+        fails: "Only project managers can archive projects"
+      - step: Marc tries to delete it
+        do: { action: delete_project, args: { id: 3 } }
+        fails: "Only project managers can delete projects"
+      - step: Marc tries to unarchive an archived project
+        before: |
+          set(renovations, #{ active: false });
+        do: { action: unarchive_project, args: { id: 3 } }
+        fails: "Only project managers can unarchive projects"
+
+  # A manager, but not of the project's company: every project action refuses (pj::require_manage).
+  manager-outside-the-company:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
+    clock: 2026-12-02T15:00:00Z
+    steps:
+      - step: Mitchell tries to change a project of a company he doesn't work for
+        before: |
+          set(renovations, #{ company_id: 99 });
+        do: { action: save_project, args: { id: 3, name: "Not mine" } }
+        fails: "You can't open this project"
+      - step: Nor archive it
+        before: |
+          set(renovations, #{ company_id: 99 });
+        do: { action: archive_project, args: { id: 3 } }
+        fails: "You can't open this project"
+      - step: Nor delete it
+        before: |
+          set(renovations, #{ company_id: 99 });
+        do: { action: delete_project, args: { id: 3 } }
+        fails: "You can't open this project"
+
+  # Architecture review #1: the description is sanitised as a task's (rf::description) and
+  # never loses Odoo's checklists or styles.
+  description-is-sanitised:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
+    clock: 2026-12-02T15:00:00Z
+    steps:
+      - step: A description with a script and an onerror handler is stored without them
+        do:
+          action: save_project
+          args: { id: 3, description: "<p>Second floor.</p><script>alert(1)</script><img src=\"x\" onerror=\"alert(1)\">" }
+        assert:
+          - renovations.description.contains("Second floor.")
+          - '!renovations.description.contains("<script")'
+          - '!renovations.description.contains("onerror")'
+          - '!renovations.description.contains("alert(1)")'
+      - step: Disguised schemes and svg are stored without them (the PR 25 security fix)
+        do:
+          action: save_project
+          args: { id: 3, description: "<p><a href=\"java&#09;script:alert(1)\">tab</a> <a href=\"&#x6A;avascript:alert(2)\">entity</a> <a href=\"JaVaScRiPt:alert(3)\">case</a> <a href=\"data:text/html,x\">data</a> <a href=\"https://example.com/\">ok</a></p><svg onload=\"alert(4)\"><a xlink:href=\"javascript:alert(5)\">s</a></svg><math><mi>m</mi></math><form><button formaction=\"javascript:alert(6)\">b</button></form><SCRIPT>alert(7)</SCRIPT>" }
+        assert:
+          - '!renovations.description.to_lower().contains("javascript")'
+          - '!renovations.description.contains("&#")'
+          - '!renovations.description.contains("data:text")'
+          - '!renovations.description.contains("<svg")'
+          - '!renovations.description.contains("<math")'
+          - '!renovations.description.contains("formaction")'
+          - '!renovations.description.contains("alert(")'
+          - renovations.description.contains("https://example.com/")
+      - step: A save that drops the checklist is refused
+        before: |
+          set(renovations, #{ description: "<ul class=\"o_checklist\"><li>Paint</li></ul>" });
+        do: { action: save_project, args: { id: 3, description: "<p>Paint</p>" } }
+        fails: "This change would remove the description's checklists and formatting"
+
+  # Project 16 at 14:31:59: archive writes active false on the project and on EVERY task
+  # (archived ones too), no message. Unarchive: Q-P6-7 decides task 66.
+  archive-and-unarchive:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
+    clock: 2026-12-02T14:31:59Z
+    steps:
+      - step: Mitchell archives Renovations
+        do: { action: archive_project, args: { id: 3 } }
+        assert:
+          - renovations.active == false
+          - 'table("task").get(62).active == false'
+          - 'table("task").get(65).active == false'
+          - room2.active == false
+          - 'table("message").where("model", "project.project").where("res_id", 3).count() == 0'
+          - result.tasks == 5
+      - step: Saving an archived project is refused
+        do: { action: save_project, args: { id: 3, name: "Renovations again" } }
+        fails: "This project is archived: unarchive it to change it"
+      - step: Mitchell unarchives it
+        do: { action: unarchive_project, args: { id: 3 } }
+        assert:
+          - renovations.active == true
+          - 'table("task").get(62).active == true'
+          # Q-P6-7: Room 2, archived on its own before, comes back too (as Odoo)
+          - room2.active == true
+          - result.tasks == 5
+
+  # Project 17 (a fresh one) at 14:32: the project, its tasks, its chatter, alias and empty
+  # account go; nothing else.
+  delete-a-new-project:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
+    clock: 2026-12-02T14:32:00Z
+    steps:
+      - step: Mitchell creates "Throwaway"
+        do: { action: create_project, args: { name: "Throwaway" } }
+        vars:
+          throwaway: { record: project, from: result.id }
+      - step: Mitchell deletes it
+        do: { action: delete_project, args: { id: $throwaway } }
+        assert:
+          - throwaway == ()
+          - 'table("alias").where("alias_parent_thread_id", result.id).count() == 0'
+          # its account went (only the fixture's 24 and 26 are left)
+          - 'table("analytic_account").count() == 2'
+          - result.tasks == 0
+          - 'table("message").where("model", "project.project").where("res_id", result.id).count() == 0'
+          - 'table("message").where("model", "account.analytic.account").count() == 0'
+          - 'table("follower").where("res_model", "project.project").where("res_id", result.id).count() == 0'
+
+  # Architecture review #2: Odoo's task unlink takes every sub-task, any depth, in any project
+  # (_get_all_subtasks): a project with a task, its sub-task in Renovations and that one's
+  # sub-task back in the project; all three go, leaves first.
+  delete-takes-every-sub-task:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
+    clock: 2026-12-02T14:32:00Z
+    steps:
+      - step: Mitchell creates "Tree"
+        do: { action: create_project, args: { name: "Tree" } }
+        vars:
+          tree: { record: project, from: result.id }
+      - step: Mitchell deletes it, with its task tree
+        before: |
+          set("task", 9101, #{ name: "Top", project_id: tree.id, parent_id: (), active: true, state: "01_in_progress" });
+          set("task", 9102, #{ name: "Middle, in Renovations", project_id: 3, parent_id: 9101, active: true, state: "01_in_progress" });
+          set("task", 9103, #{ name: "Bottom", project_id: tree.id, parent_id: 9102, active: false, state: "01_in_progress" });
+        do: { action: delete_project, args: { id: $tree } }
+        assert:
+          - tree == ()
+          - result.tasks == 3
+          - 'table("task").get(9101) == ()'
+          - 'table("task").get(9102) == ()'
+          - 'table("task").get(9103) == ()'
+          - 'table("task").get(62) != ()'
+
+  # Security review: a sub-task outside the project (here one with no project, which nobody may
+  # change as a project task) refuses the whole delete; nothing goes.
+  delete-refused-for-a-sub-task-i-cant-change:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
+    clock: 2026-12-02T14:32:00Z
+    steps:
+      - step: Mitchell creates "Loose"
+        do: { action: create_project, args: { name: "Loose" } }
+        vars:
+          loose: { record: project, from: result.id }
+      - step: Its task gets a sub-task with no project
+        before: |
+          set("task", 9201, #{ name: "Top", project_id: loose.id, parent_id: (), active: true, state: "01_in_progress" });
+          set("task", 9202, #{ name: "Loose end", project_id: (), parent_id: 9201, active: true, state: "01_in_progress" });
+        do: |
+          #{ ok: true }
+        assert:
+          - 'table("task").get(9202) != ()'
+      - step: Mitchell tries to delete it
+        do: { action: delete_project, args: { id: $loose } }
+        fails: "can't be deleted with this project: you can't change its sub-task \"Loose end\""
+      - step: Nothing was deleted
+        do: |
+          #{ ok: true }
+        assert:
+          - loose != ()
+          - 'table("task").get(9201) != ()'
+          - 'table("task").get(9202) != ()'
+
+  # PR #25 review: the partner rule is lifted in the project actions, so a customer's company is
+  # checked explicitly (mv::customer_allowed). Mitchell works for San Francisco only here; Ready
+  # Mat belongs to My US Company.
+  customer-of-another-company:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
+    clock: 2026-12-02T15:00:00Z
+    steps:
+      - step: Mitchell creates a project for a contact of another company
+        before: |
+          set("person", 2, #{ company_ids: [1] });
+          set("partner", 12, #{ company_id: 2 });
+        do: { action: create_project, args: { name: "Not my customer", partner_id: 12 } }
+        fails: "That customer belongs to another company"
+      - step: Nor puts that contact on Renovations
+        before: |
+          set("person", 2, #{ company_ids: [1] });
+          set("partner", 12, #{ company_id: 2 });
+        do: { action: save_project, args: { id: 3, partner_id: 12 } }
+        fails: "That customer belongs to another company"
+      - step: A customer of his own company gives the new project that company, as Odoo
+        before: |
+          set("person", 2, #{ company_ids: [1] });
+          set("partner", 12, #{ company_id: 1 });
+        do: { action: create_project, args: { name: "Ready Mat refit", partner_id: 12 } }
+        assert:
+          - 'table("project").get(result.id).company_id == 1'
+          - 'table("analytic_account").where("partner_id", 12).first().company_id == 1'
+      - step: Picking such a customer on a project without a company moves it there
+        do: { action: save_project, args: { id: 3, partner_id: 12 } }
+        assert:
+          - renovations.company_id == 1
+          - 'table("task").get(62).company_id == 1'
+
+  # The refusals come in delete_project's order: timesheets, customers, updates, rates. In the
+  # live database Office Design also has timesheets (so its page names those first); the fixture
+  # leaves them out to reach the customers' refusal.
+  delete-refused-while-shared:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
+    clock: 2026-12-02T15:00:00Z
+    steps:
+      - step: Mitchell tries to delete Office Design, shared with Joel Willis
+        do: { action: delete_project, args: { id: 1 } }
+        fails: "Can't delete: it is shared with customers. Archive it instead."
+
+  delete-refused-with-updates:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
+    clock: 2026-12-02T15:00:00Z
+    steps:
+      - step: Mitchell tries to delete Renovations, which has status updates
+        do: { action: delete_project, args: { id: 3 } }
+        fails: "Can't delete: it has status updates. Archive it instead."
+
+  # settings.md: dependencies off puts Office Design's waiting tasks back to In Progress, each
+  # with its own state tracking (subtype In Progress 31). The company-wide switch: Q-P6-2.
+  dependencies-off-frees-waiting-tasks:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
+    clock: 2026-12-02T15:00:00Z
+    steps:
+      - step: Mitchell switches task dependencies off on Office Design
+        do: { action: save_project, args: { id: 1, allow_task_dependencies: false } }
+        assert:
+          - office.allow_task_dependencies == false
+          - 'table("task").get(242).state == "01_in_progress"'
+          - 'table("message").where("model", "project.task").where("res_id", 242).where("subtype_id", 31).count() == 1'
+
+  recurring-off-stops-repeating:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
+    clock: 2026-12-02T15:00:00Z
+    steps:
+      - step: Mitchell switches recurring tasks off on Office Design
+        do: { action: save_project, args: { id: 1, allow_recurring_tasks: false } }
+        assert:
+          - office.allow_recurring_tasks == false
+          - 'table("task").where("project_id", 1).where("recurring_task", true).count() == 0'
+
+  # hr_timesheet write: Timesheets on for a project without an account creates one first.
+  timesheets-on-creates-the-account:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
+    clock: 2026-12-02T15:00:00Z
+    steps:
+      - step: Mitchell switches timesheets on for Renovations, which has no account here
+        before: |
+          set(renovations, #{ allow_timesheets: false, account_id: () });
+        do: { action: save_project, args: { id: 3, allow_timesheets: true } }
+        assert:
+          - renovations.allow_timesheets == true
+          - renovations.account_id != ()
+          - 'table("analytic_account").get(renovations.account_id).plan_id == 1'
+          - 'table("message").where("model", "account.analytic.account").first().body == "<p>Analytic Account created</p>"'
+
+  # The user's Q-P6-8 (settings.md "Company"): every task of Renovations moves to My US Company
+  # and loses the assignees who don't work there (Monica works for San Francisco only); the
+  # account follows; not tracked. A customer of another company refuses the change.
+  company-change-moves-the-tasks:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
+    clock: 2026-12-02T15:00:00Z
+    steps:
+      - step: Mitchell moves Renovations to My US Company
+        before: |
+          set("task_user", 9001, #{ task_id: 62, user_id: 6 });
+          set("task_user", 9002, #{ task_id: 62, user_id: 5 });
+        do: { action: save_project, args: { id: 3, company_id: 2 } }
+        assert:
+          - renovations.company_id == 2
+          - 'table("task").get(62).company_id == 2'
+          - room2.company_id == 2
+          - 'table("task_user").where("task_id", 62).where("user_id", 6).count() == 0'
+          - 'table("task_user").where("task_id", 62).where("user_id", 5).count() == 1'
+          - 'table("analytic_account").get(26).company_id == 2'
+          # Mitchell works there too: he stays the manager; nothing is tracked
+          - renovations.user_id == 2
+          - 'table("message").where("model", "project.project").where("res_id", 3).count() == 0'
+      - step: A company Mitchell doesn't work for is refused (security review)
+        before: |
+          set("person", 2, #{ company_ids: [1, 2] });
+        do: { action: save_project, args: { id: 3, company_id: 3 } }
+        fails: "Pick a company from the list"
+      - step: A customer of another company refuses the move
+        before: |
+          set("partner", 12, #{ company_id: 1 });
+          set(renovations, #{ partner_id: 12 });
+        do: { action: save_project, args: { id: 3, company_id: 3 } }
+        fails: "This customer belongs to My Company (San Francisco): pick that company or another customer"
+
+  # Q-P6-5's and the dialog's other refusals, and the manager rule (project-form.md step 1).
+  manager-must-work-for-the-company:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
+    clock: 2026-12-02T15:00:00Z
+    steps:
+      - step: Mitchell hands a My US Company project to Monica, who works in San Francisco only
+        before: |
+          set(renovations, #{ company_id: 2 });
+        do: { action: save_project, args: { id: 3, user_id: 6 } }
+        fails: "Pick a manager who works for My US Company"
+      - step: An empty name is refused on save
+        do: { action: save_project, args: { id: 3, name: "  " } }
+        fails: "Give the project a name"
+
+  # Tags by id and typed (created as the task form creates them), the team of an
+  # invited-customers project (invited_users, new in Odoo 20) with the manager kept in it.
+  tags-and-team:
+    session: { app: nodo, uid: 2, name: "Mitchell Admin", is_project_manager: true }
+    clock: 2026-12-02T15:00:00Z
+    steps:
+      - step: Mitchell tags Renovations and shares it with its team and invited customers
+        do: { action: save_project, args: { id: 3, tag_ids: [5], new_tags: ["Kitchens"], privacy_visibility: "invited_users", member_ids: [5] } }
+        assert:
+          - 'table("project_tag").where("project_project_id", 3).count() == 2'
+          - 'table("tag").where("label", "Kitchens").count() == 1'
+          - renovations.privacy_visibility == "invited_users"
+          # Marc as asked, and Mitchell, the manager
+          - 'table("project_member").where("project_project_id", 3).count() == 2'
+          - 'table("message").where("model", "project.project").where("res_id", 3).first().body == "<div>All internal users → <b>Team members and invited portal users</b> <i>(Visibility)</i>\n</div>"'
+      - step: Removing a tag keeps the other
+        do: { action: save_project, args: { id: 3, tag_ids: [5] } }
+        assert:
+          - 'table("project_tag").where("project_project_id", 3).count() == 1'

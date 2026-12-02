@@ -86,6 +86,8 @@
 }
 
 /* The description editor and the version viewer: plain HTML, Odoo-like spacing. */
+/* Stored HTML (safeBody): whatever its styles, it stays inside its own box (no overlays). */
+.safe-html { position: relative; overflow: hidden; contain: paint; overflow-wrap: anywhere; }
 .prose-todo ul { list-style: disc; padding-left: 1.5rem; }
 .prose-todo ol { list-style: decimal; padding-left: 1.5rem; }
 .prose-todo h1 { font-size: 1.5rem; font-weight: 600; }

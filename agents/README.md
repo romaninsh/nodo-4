@@ -24,6 +24,9 @@
   emails, stage templates, ratings); not committed; architecture and UX reviews not run.
 - Project P04 (branch project-04-my-tasks): built 2026-12-02 by the implementer (My Tasks, All
   Tasks, the shared pieces); not committed; architecture and UX reviews not run.
+- Project P06 (branch project-06-project-edit): built 2026-12-02 by the implementer (create,
+  edit with Settings, archive/unarchive/delete, convert's "+ New project…"); not committed;
+  architecture and UX reviews not run.
 - Next areas after To-do: Project, then CRM (Decisions, "Scope: all of Odoo").
 - Known tool glitch (2026-11-29): `run_data_script` answers "no project is open yet" since 03:04
   while ui_tree and test_run work; read the DB with psql instead.
@@ -394,9 +397,58 @@ Records added or changed in the Odoo demo while studying features (and by our pr
   Task 256 "ImplP03: rating check" star Medium and back from Office Design's board (work_card
   row action): tracking messages 5446, 5447, priority back to 0. As Marc: Renovations' page
   (posting greyed out), R&D's page refused. Screenshots in shots/nodo-*.png (git-ignored)
+- P06 analyst (2026-12-02 14:26-14:40), through Odoo's UI as Mitchell in an isolated tab
+  (closed after; viewport 1440×900): project 16 "AnalystP06: quick create" (New Project dialog,
+  customer Acme, alias name "AnalystP06 Quick": account 35, alias 45, collaborator 7, messages
+  5448-5449, followers 796-797); edited (renamed "AnalystP06: edited", manager Marc, tag
+  Internal, description, Team members only: messages 5450-5452, follower 798, member rel
+  (16, 5), notification 376 / mail_mail 329, collaborator 7 removed; res_partner 10's write
+  stamps bumped by the form at 14:29:47); Milestones / Dependencies / Recurring on; Billable off
+  (customer cleared, 5453); Timesheets off; a column "AnalystP06 Col" (project_task_type 43) and
+  task 264 (5454, followers 799-800); archived and unarchived (project and 264); duplicated as
+  17 (alias 46, task 265, 5455-5456, followers 801-804) and 17 deleted, then 16 deleted: all
+  their rows gone (account 35, aliases, messages, followers, tasks, notification, mail row)
+  EXCEPT stage 43, left with no project. KEPT for the questions: project 18 "AnalystP06: new
+  project, no columns" (New Project dialog, no customer: account 36, alias 47, messages
+  5457-5458, followers 805-806; then Billable on, customer Ready Mat, Dec 7 → Dec 31: message
+  5459, collaborator 8; res_partner 12's write stamps bumped at 14:39:54). Screenshots in
+  agents/chunks/P06-project-edit/shots/ (git-ignored)
+- P06 implementer (2026-12-02 15:15-15:21), by nodo's web in its own isolated tabs (closed
+  after): project 19 "ImplP06: throwaway project" (New project dialog, customer Ready Mat, Dec 7
+  → Dec 31: account 37, alias 48, collaborator 9, messages 5460-5461, followers 807-808, stages
+  44-47 New/In Progress/Done/Cancelled with their column links); edited on its page (renamed
+  "ImplP06: throwaway edited", manager Marc, Team members only, Milestones on, tasks named
+  "Jobs", company My US Company: notice 5462 with email notification 377 `ready`, tracking 5463,
+  account tracking 5464, follower 809, team member (19, 5), collaborator 9 removed); opened in
+  Odoo (isolated context, admin): form and board (four columns) normal; archived and unarchived
+  twice; deleted from its ⋮: project, account, alias, messages, followers, notification, team
+  row all gone; stages 44-47 left without a project, as Odoo leaves 43. nodo's SQLite outbox
+  keeps the notice's event (its message is gone; the sender skips it). As Marc: no New project,
+  no Archived chip, Renovations' page read-only. tests/notify.sql re-run (consent of
+  2026-11-28): triggers on project_collaborator, project_allowed_internal_users_rel,
+  project_project_project_tags_rel (24 tables), still no tables or columns
+- P06 implementer, PR #25 review checks (2026-12-02 ~16:10-16:14), through Odoo's UI as Mitchell
+  in an isolated tab (closed after): project 21 "ImplP06: customer company check" (New Project
+  dialog, customer Hungry Dog 44 of San Francisco: project and account 39 got company 1, alias
+  50 domain NULL; messages 5469-5470); its visibility set to All internal users (tracking 5471,
+  collaborator removed, project access_token written '' not NULL); then deleted from ⋮: project,
+  account, alias, messages gone
 
 
 ## Decisions
+- **Never rely on a lifted read as an access check (the user, 2026-12-02, PR #25 review):** an
+  action whose rules are lifted (the shared exception list) reads rows the person couldn't read
+  (another company's partner, a project they can't open). Every id an action takes from its
+  args is checked explicitly in the body against Odoo's rule (e.g. `mv::customer_allowed` for a
+  customer, `pj::readable` for a project); "the get returned a row" proves nothing.
+- **Access checks never rely on lifted reads (the user, 2026-12-02, review of PR #25):** an
+  action body must not treat a read of a table whose rule the shared exception list lifts as an
+  access check (e.g. `table("partner").get(pid)` returns any company's contact inside a listed
+  action). Check explicitly (company, readability) with lib helpers such as `customer_allowed`.
+  Stored HTML is always rendered through `safeBody`, wherever it came from.
+- **Child-table exceptions (the user, 2026-12-02, P06 review #3):** tables outside the root set
+  list only the actions that actually write them (tighter protection); the shared
+  body_checked_actions list stays for the root tables only.
 - **Step C spike failed (2026-12-02):** the task rule as relations gave the same ids but refused
   every task insert, failed live writes on untyped parameters, and couldn't express "company NULL
   or one of mine" from the session. Reverted; Step B's single shared exception list is the end

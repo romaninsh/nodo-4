@@ -27,3 +27,5 @@ invariants:
     exceptions:
       - { type: action, name: duplicate_task, when: 'session.uid != ()' }
       - { type: action, name: delete_task, when: 'session.uid != ()' }
+      # P06 (delete: the last task's repeat settings); each body checks project manager rights.
+      - { type: action, name: delete_project, when: 'session.uid != ()' }

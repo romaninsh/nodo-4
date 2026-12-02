@@ -39,3 +39,38 @@ fn readable(project, person) {
 fn writable(project, person) {
     readable(project, person) && person.is_project_manager == true
 }
+
+// ---- P06: create, save, archive, delete (agents/chunks/P06-project-edit/notes/).
+
+// A record id as the tables take it: an integer for Odoo's ids (given as a number or text), as
+// it is for anything else (the scenario tests' UUIDs of new rows).
+fn key(v) {
+    if type_of(v) == "i64" { return v; }
+    let s = `${v}`;
+    if s == "" || s.contains("-") { return v; }
+    parse_int(s)
+}
+
+// Am I a project manager? The session's flag, read once at sign-in (Decisions: group membership
+// is read at sign-in), the same fact project_record's can_* columns read, so the screen and the
+// actions agree (PR #25 review). A session row keeps the flag as 1 (SQLite).
+fn session_manager(flag) { flag == true || flag == 1 }
+
+// The person acting, with the session's manager flag in place of the live one.
+fn author_of(people, uid, manager_flag) {
+    if uid == () { fail("Sign in first"); }
+    let author = people.get(uid);
+    if author != () { author.is_project_manager = session_manager(manager_flag); }
+    author
+}
+
+// The project `id` for a project action (`what`: "change", "archive", "delete"…): refused
+// unless I am a project manager (the session's flag) who can read it. Returns #{ p, author }.
+fn require_manage(projects, people, id, uid, manager_flag, what) {
+    let author = author_of(people, uid, manager_flag);
+    if author == () || author.is_project_manager != true { fail(`Only project managers can ${what} projects`); }
+    if id == () || `${id}` == "" || `${id}` == "0" { fail("Which project?"); }
+    let p = projects.get(key(id));
+    if p == () || !readable(p, author) { fail("You can't open this project"); }
+    #{ p: p, author: author }
+}

@@ -163,7 +163,7 @@ export function ScheduleActivityDialog(p: ScheduleDialogProps) {
             </label>
             {p.formattedNote ? (
               <div>
-                <div className="prose-sm rounded-md border border-dashed bg-muted/50 p-2 text-sm" dangerouslySetInnerHTML={{ __html: safeHtml(p.formattedNote) }} />
+                <div className="safe-html prose-sm rounded-md border border-dashed bg-muted/50 p-2 text-sm" dangerouslySetInnerHTML={{ __html: safeHtml(p.formattedNote) }} />
                 <p className="mt-1 text-xs text-muted-foreground">This note has formatting that is kept as it is.</p>
               </div>
             ) : (

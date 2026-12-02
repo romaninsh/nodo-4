@@ -176,7 +176,7 @@ export function ActivityGallery() {
           <div className="p-3">
             <p className="text-xs text-muted-foreground">After Done: the message as the chatter draws Odoo's stored HTML</p>
             <div
-              className="text-sm"
+              className="safe-html text-sm"
               dangerouslySetInnerHTML={{
                 __html: safeBody(
                   '<div>\n    <p class="o_mail_activity_title mb-1">\n        <span class="oi oi-fw oi-filled" data-icon="phone"></span>\n        <span>Analyst4: call the plumber</span>\n    </p>\n    <div class="o_mail_activity_note pb-2">\n        <div class="fst-italic"><div data-oe-version="2.0">Ask about &lt;the&gt; leak &amp; price</div></div>\n    </div>\n    <div>\n            Called &lt;him&gt; &amp; agreed\n            <br>\n            second line\n    </div>\n</div>',

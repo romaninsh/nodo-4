@@ -6,9 +6,11 @@
 datasource: odoo
 table: project_task_type
 title: Task stage
-allow: { actions: [] }
+# P06: create_project writes a new project's four first stages (Q-P6-1); the datasource rule
+# refuses every other insert.
+deny: { actions: [delete, delete_all] }
 columns:
-  - { name: id, type: int, flags: [id] }
+  - { name: id, type: int, flags: [id, auto] }
   - { name: name, type: json, flags: [hidden] }
   - { name: label, type: string, label: English name, flags: [searchable], nested_path: name.en_US }
   - name: name_local
@@ -29,6 +31,8 @@ columns:
   # P03: the rating template's "sent weekly" line (periodic requests are around the request).
   - { name: rating_status_period, type: string }
   - { name: auto_validation_state, type: bool }
+  - { name: rotting_threshold_days, type: int }
+  - { name: rating_request_deadline, type: timestamp }
   - { name: create_uid, type: int }
   - { name: write_uid, type: int }
   - { name: create_date, type: timestamp }

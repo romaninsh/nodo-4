@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Unarchive a project (its page's banner and ⋮, P06): the project and EVERY task of it come
+# back, including tasks archived on their own before, as Odoo does (the user's Q-P6-7; the
+# confirm says so). Project managers only.
+# Spec: agents/chunks/P06-project-edit/notes/archive-and-delete.md.
+# atomic: the project and its tasks change together.
+# Returns #{ id, tasks }.
+kind: script
+label: Unarchive project
+atomic: true
+params:
+  id: { type: int }
+body: |
+  import "project" as pj;
+  import "project/lifecycle" as lc;
+  let c = pj::require_manage(table("project"), table("person"), args.id, session.uid, session.is_project_manager, "unarchive");
+  if c.p.active == true { fail("This project isn't archived"); }
+  let n = lc::set_active(#{ projects: table("project"), tasks: table("task") }, c.p, true, c.author.id, now());
+  #{ id: c.p.id, tasks: n }

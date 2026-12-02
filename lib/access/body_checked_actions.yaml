@@ -76,6 +76,14 @@
 # My Tasks (P04): my column of either kind (my own link row; Odoo's task rules for a task).
 - { type: action, name: move_my_card, when: 'session.uid != ()' }
 
+# Projects (P06): create, the editable project page, archive / unarchive / delete; each body
+# refuses anyone but a project manager who can read the project (lib/project.rhai).
+- { type: action, name: create_project, when: 'session.uid != ()' }
+- { type: action, name: save_project, when: 'session.uid != ()' }
+- { type: action, name: archive_project, when: 'session.uid != ()' }
+- { type: action, name: unarchive_project, when: 'session.uid != ()' }
+- { type: action, name: delete_project, when: 'session.uid != ()' }
+
 # Emails (P03): the admin's Send pending emails, run on the desktop by the sender named in
 # lib/mail/sender.rhai; its body refuses anyone else and skips gone records.
 - { type: action, name: send_pending_emails, when: 'session.uid != ()' }

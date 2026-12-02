@@ -83,6 +83,8 @@ invariants:
       # P02, the full task form: each body checks Odoo's task rules itself (lib/task_access.rhai).
       - { type: action, name: create_task, when: 'session.uid != ()' }
       - { type: action, name: duplicate_task, when: 'session.uid != ()' }
+      # P06 (save: tags typed on the project page); each body checks project manager rights.
+      - { type: action, name: save_project, when: 'session.uid != ()' }
 hook:
   normalise: |
     if session != () && session.uid != () {

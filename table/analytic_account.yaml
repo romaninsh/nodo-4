@@ -1,0 +1,51 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# A project's analytic account (account_analytic_account), as hr_timesheet writes it when a
+# project uses timesheets (P06): created with the project or when Timesheets is switched on,
+# renamed with it while no other project uses it, deleted with it when it has no lines. Project
+# managers read the accounts of projects. Accounting itself is around the request.
+# Spec: agents/chunks/P06-project-edit/notes/new-project.md, project-form.md, settings.md.
+datasource: odoo
+table: account_analytic_account
+title: Analytic account
+deny: { actions: [delete_all] }
+columns:
+  - { name: id, type: int, flags: [id, auto] }
+  - { name: name, type: json, flags: [hidden] }
+  - { name: label, type: string, label: Name, flags: [title, searchable], nested_path: name.en_US }
+  - { name: plan_id, type: int }
+  - { name: root_plan_id, type: int }
+  - { name: company_id, type: int }
+  - { name: partner_id, type: int }
+  - { name: code, type: string }
+  - { name: active, type: bool }
+  # Its analytic lines (timesheets and costs): an account with lines stays on delete.
+  - name: line_count
+    type: int
+    expr: >-
+      sql::expr("(SELECT count(*) FROM account_analytic_line l WHERE l.account_id = account_analytic_account.id)")
+  # The projects that use it: renamed and deleted only while one does.
+  - name: project_count
+    type: int
+    expr: >-
+      sql::expr("(SELECT count(*) FROM project_project p WHERE p.account_id = account_analytic_account.id)")
+  - { name: create_uid, type: int }
+  - { name: write_uid, type: int }
+  - { name: create_date, type: timestamp }
+  - { name: write_date, type: timestamp }
+invariants:
+  plan_id:
+    script: |
+      // Project managers read the accounts of projects; nobody else reads any.
+      if session.is_project_manager == true || session.is_project_manager == 1 {
+        table.with_condition(sql::expr("id IN (SELECT p.account_id FROM project_project p WHERE p.account_id IS NOT NULL)"));
+      } else {
+        table.where("id", -1);
+      }
+      table.before_insert(|record| throw "Projects are changed from the project page only");
+      table.before_update(|record, stored| throw "Projects are changed from the project page only");
+      table.before_delete(|id, row| throw "Projects are changed from the project page only");
+    exceptions:
+      # P06: each body checks project manager rights itself (lib/project.rhai).
+      - { type: action, name: create_project, when: 'session.uid != ()' }
+      - { type: action, name: save_project, when: 'session.uid != ()' }
+      - { type: action, name: delete_project, when: 'session.uid != ()' }

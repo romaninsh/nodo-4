@@ -72,7 +72,7 @@ export function ActivityList({ acts, today, loading, handlers, phone, demo, read
                     </span>
                   )}
                 </p>
-                {a.note && <div className="text-sm" dangerouslySetInnerHTML={{ __html: safeBody(a.note) }} />}
+                {a.note && <div className="safe-html text-sm" dangerouslySetInnerHTML={{ __html: safeBody(a.note) }} />}
                 <div className={cn("mt-0.5 flex gap-3", phone && "gap-2", readOnly && "hidden")}>
                   <button type="button" className={btn} onClick={() => setDoneFor(a.id)}>
                     <Check className="size-3.5" /> Done

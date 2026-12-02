@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# A project's team members (project_allowed_internal_users_rel): who besides project managers may
+# open a "Team members only" project. Odoo adds the manager whenever the project is team-only
+# (P06). Read as the project is (project_record's rule); written by save_project only.
+# Spec: agents/chunks/P06-project-edit/notes/visibility-and-team.md.
+datasource: odoo
+table: project_allowed_internal_users_rel
+title: Team member
+deny: { actions: [update, delete_all] }
+columns:
+  - { name: id, type: string, flags: [id], expr: 'sql::concat([sql::ident("project_project_id"), ":", sql::ident("res_users_id")])' }
+  - { name: project_project_id, type: int, label: Project, references: project_record }
+  - { name: res_users_id, type: int, label: User, references: person }
+references:
+  project_row: { table: project_record, kind: has_many, keys: { id: project_project_id } }
+invariants:
+  project_project_id:
+    script: |
+      table.where(|c| c.ref("project_row").exists());
+      table.before_insert(|record| throw "Projects are changed from the project page only");
+      table.before_delete(|id, row| throw "Projects are changed from the project page only");
+    exceptions:
+      # P06: each body checks project manager rights itself (lib/project.rhai).
+      - { type: action, name: save_project, when: 'session.uid != ()' }
+      - { type: action, name: delete_project, when: 'session.uid != ()' }
