@@ -261,6 +261,12 @@ Records added or changed in the Odoo demo while studying features (and by our pr
   2:5 and 5:12, followers 3 and 6, Task Created + Marc's assigned notice, one inbox notification)
 
 ## Decisions
+- **Project area answers (the user, 2026-12-02; detail in agents/project-questions.md):** all
+  optional parts in; around-the-request items become later chunks after P17; one shared board;
+  My Tasks shows to-dos and project tasks together; tasks open in a side panel from boards and as
+  a full page from links; projects look like an overview, not cards. **Emails are event-driven:**
+  actions emit events, a separate processor renders templates and sends; email is never in the
+  critical path of a save (Convert to Task moves onto this path in P03).
 - **Architecture review (the user, 2026-12-02):** an architect (vantage-rebuild 7b) reviews every
   part before its PR, and the whole app once before each new area. Before Project: the whole
   To-do app (agents/architecture-review.md); its fixes go in their own PR(s) (branch
